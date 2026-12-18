@@ -18,7 +18,7 @@
 | DC205 | security | low | medium | Bare exception handler |
 | DC206 | security | high | medium | Explicitly unverified TLS configuration |
 | DC207 | security | medium | medium | Potential dynamically constructed database query |
-| DC208 | security | medium | medium | Possible literal credential in a sensitive variable |
+| DC208 | security | medium | medium | Possible literal credential by sensitive context or known format |
 | DC209 | security | high | medium | Legacy fast hash applied to a password-like value |
 | DC210 | security | low | medium | Exception handler with only pass statements |
 | DC211 | security | high | medium | Modeled input-to-dangerous-sink path with trace |

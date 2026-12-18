@@ -15,7 +15,9 @@
 - [x] Initial statement CFG and reaching-definitions worklist.
 - [x] Initial try/except/else/finally CFG and compact terminal flow output.
 - [x] Initial receiver/field/method analysis in taint summaries.
-- [ ] Scope-aware local import resolution, richer object dispatch and call graph reachability.
+- [x] Local allocation-site aliases, single-inheritance method lookup and method call graph edges.
+- [x] Initial literal container slots and Boolean-edge refinement.
+- [ ] Interprocedural points-to, richer dynamic dispatch and scope-aware local imports.
 - Better module resolution, explicit entry points, framework-aware exclusions.
 - Incremental scanning, baselines, diff-aware reporting and project metrics.
 - Document and validate SARIF output.
@@ -27,6 +29,7 @@
 - [x] Initial bounded input-to-sink taint summaries and trace evidence.
 - [x] Selected environment, CLI, Flask, SQL and filesystem taint models; narrow SQL constraints.
 - [x] Interactive finding-family correlation and synthetic benchmark corpus.
+- [x] Source categories, credential format/entropy heuristics and real-project profiling.
 - [ ] Broader framework models, sanitizer contracts, exception precision and secret detection.
 - OSV/advisory-backed vulnerability checks and dependency graph.
 - Lockfile, optional groups and reproducibility support.

@@ -76,16 +76,5 @@ def analyze(source: Source):
         if isinstance(node, ast.ExceptHandler) and node.body and all(isinstance(stmt, ast.Pass) for stmt in node.body):
             yield issue("DC210", node, "Exception handler silently suppresses the exception.",
                         "Handle the expected failure explicitly or re-raise; log safely when appropriate.", "low")
-        # Scope of this heuristic is deliberately narrow; never emit literal values.
-        if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Constant):
-            value = node.value.value
-            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-            if isinstance(value, str) and len(value) >= 8 and value.strip():
-                for target in targets:
-                    if not isinstance(target, ast.Name):
-                        continue
-                    key = target.id.lower()
-                    if key in {"password", "passwd", "api_key", "access_token", "secret_key", "client_secret"} or key.endswith(("_password", "_api_key", "_access_token", "_secret_key", "_client_secret")):
-                        yield issue("DC208", node, "Possible hardcoded credential in a sensitive variable.",
-                                    "Check the literal; use a secret manager or environment configuration.", "medium")
-                        break
+    from .secrets import findings
+    yield from findings(source)

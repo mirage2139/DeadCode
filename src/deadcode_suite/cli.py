@@ -43,13 +43,14 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="deadcode-suite", description="Read-only Python and repository analysis")
     release = __version__
     parser.add_argument("--version", action="version", version=release)
-    parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", "graph", "flow", "taint", "benchmark", *CHECKS))
+    parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", "graph", "flow", "taint", "benchmark", "profile", *CHECKS))
     parser.add_argument("path", nargs="?", default=".")
+    parser.add_argument("--repeat", type=int, default=3, help="timed repetitions for profile")
     parser.add_argument("--format", choices=("text", "json"), default="text")
     parser.add_argument("--fail-on", choices=(*SEVERITIES, "never"), default="high")
     parser.add_argument("--plain", action="store_true", help="use stable plain text, without decoration")
     parser.add_argument("--no-animation", action="store_true", help="disable the live progress line")
-    parser.add_argument("--verbose", "-v", action="store_true", help="include recommendations in interactive results")
+    parser.add_argument("--verbose", "-v", action="store_true", help="include full traces and recommendations in interactive results")
     parser.add_argument("--min-severity", choices=SEVERITIES, default="info",
                         help="hide lower-severity findings (does not change exit status)")
     parser.add_argument("--context", action="store_true", help="show scanned source lines in text (may contain sensitive code)")
@@ -64,17 +65,32 @@ def main(argv=None) -> int:
     if args.context and args.format == "json":
         parser.error("--context is only supported for text output")
     snapshots = {} if args.context else None
+    context_redactions = set()
 
     def capture(source):
         if snapshots is not None:
             snapshots[source.path] = source.text
+            from .checks.secrets import findings
+            context_redactions.update((f.path, f.line) for f in findings(source))
 
     def view(report):
         visible = tuple(f for f in report.findings if SEVERITIES.index(f.severity) >= SEVERITIES.index(args.min_severity))
-        redacted = {(f.path, f.line) for f in report.findings if f.rule == "DC208"}
+        redacted = context_redactions | {(f.path, f.line) for f in report.findings if f.rule == "DC208"}
         return replace(report, findings=visible), len(report.findings) - len(visible), redacted
 
     try:
+        if args.command == "profile":
+            from .profiling import profile_project
+            result = profile_project(args.path, args.repeat)
+            if args.format == "json":
+                print(json.dumps(result, indent=2))
+            else:
+                print(f"DEADCODE PROFILE | {result['python_files']} Python files | {result['repeat']} runs")
+                for name, elapsed in result["stage_median_ms"].items():
+                    print(f"  {name}: {elapsed:.2f} ms")
+                print(f"Median: {result['median_ms']:.2f} ms | Python peak: {result['python_peak_bytes']/1048576:.2f} MiB")
+                print(f"{result['findings']} findings | {result['errors']} errors")
+            return 0 if result["complete"] else 2
         if args.command == "benchmark":
             from .benchmark import run_benchmark
             result = run_benchmark()

@@ -7,7 +7,7 @@ environment diagnostics and repository checks into a single read-only report.
 It is an early independent project, not a distribution of the existing
 [deadcode](https://pypi.org/project/deadcode/) package.
 
-> Status: pre-alpha (`0.1.0.dev5`). Install from this repository, not from PyPI.
+> Status: pre-alpha (`0.1.0.dev6`). Install from this repository, not from PyPI.
 > Findings are review candidates, not proof of vulnerabilities or dead code.
 
 ## Quick start
@@ -46,7 +46,7 @@ deadcode-suite audit .\broken_project --plain
 deadcode-suite audit .\broken_project --format json > report.json
 ```
 
-`--verbose` expands recommendations in interactive results. `--context` shows one neighboring line on each side from the scanned Python snapshot; it is opt-in and may reveal sensitive source. Files with a reported DC208 credential candidate have their snippets withheld. Do not share source-context output without reviewing it. `--min-severity medium` filters displayed findings, including JSON, but exit status still considers every finding. `--plain` retains
+`--verbose` expands recommendations and full traces in interactive results. Default interactive traces show endpoints and the number of hidden intermediate steps. Plain/JSON output retains full traces. `--context` shows one neighboring line on each side from the scanned Python snapshot; it is opt-in and may reveal sensitive source. Files with a reported DC208 credential candidate have their snippets withheld. Do not share source-context output without reviewing it. `--min-severity medium` filters displayed findings, including JSON, but exit status still considers every finding. `--plain` retains
 the original text output. Redirected output is always plain or JSON, never
 animated. Set `NO_COLOR` to suppress color. On Windows, virtual-terminal
 processing is enabled where supported; otherwise interactive reports use ASCII
@@ -78,8 +78,10 @@ deadcode-suite audit .\broken_project --closed-world
 deadcode-suite graph . --format json > graph.json
 ```
 
-The graph identifies project-local module-level functions, direct calls and
-function references under simple global bindings. It includes observed roots
+The graph identifies project-local module-level functions, direct calls, selected
+instance methods and constructors under simple global bindings.
+Local allocation-site aliases and possible receiver types contribute call edges.
+Method IDs use `module.Class:method`; existing module-function IDs are unchanged. It includes observed roots
 from module-level references, decorated definitions, literal `__all__` exports
 and explicit `--entry-point module:function` options (repeatable).
 
@@ -87,7 +89,7 @@ The optional closed-world mode replaces overlapping DC104 candidates with DC108
 reachability candidates, including otherwise referenced functions in unreachable
 chains. Supplying an explicit entry point on a code/audit command also enables
 this mode. It is not proof of dead code; unresolved calls, external users,
-framework registration, methods and nested scopes are not fully modeled.
+framework registration, dynamic dispatch and nested scopes are not fully modeled.
 The ordinary audit remains open-world.
 
 ## Control flow, reaching definitions and taint
@@ -107,7 +109,7 @@ Ordinary try/except/else/finally has conservative exception dispatch and separat
 cleanup routes for normal and abrupt completion. With, match and exception groups
 remain opaque. DC109 flags modeled unreachable statements and avoids overlapping
 DC102 locations. Default flow text places labeled edges beside source-ordered
-blocks; `-v` expands reaching definition/use links, while `--plain` retains
+blocks and class-qualified scope names; `-v` expands reaching definition/use links, while `--plain` retains
 the detailed text layout. Block IDs are graph-local and can change between versions.
 
 The experimental may-taint engine models selected sources, sinks and transformations:
@@ -117,13 +119,24 @@ The experimental may-taint engine models selected sources, sinks and transformat
 - Sinks: eval/exec, os.system, literal subprocess shell=True, pickle/dill loads
   (DC211), possible SQL execution through execute/executemany/executescript
   (DC212), and selected file path operations (DC213).
-- Direct module-level functions and simple project-local instance methods,
-  including constructor fields, receiver-field reads and weak method updates.
+- Direct module-level functions and selected project-local instance methods,
+  including constructor fields, local object aliases, single-inheritance lookup,
+  and weak allocation-site heap updates. Known list/tuple/dict slots and
+  nested reads/writes are tracked, with wildcard slots for unknown indices.
+- Boolean constant propagation and branch-edge refinement for modeled Boolean
+  facts. This does not solve general path predicates.
+- Separate source categories (`stdin`, `environment`, `argv`, `http`) are
+  attached to taint findings as `taint_kinds` in the SDK/JSON and terminal.
 - SQL-specific constraints: separately supplied query parameters are not SQL
   text; builtin int conversion is treated as numeric-constrained through simple
   string conversion/formatting/concatenation. Other sink categories retain
   numeric taint. Unknown calls invalidate numeric constraints; generic
   sanitizers are not assumed safe.
+
+Credential detection (DC208) also recognizes selected token/private-key formats,
+sensitive dictionary/attribute/keyword literals and generic sensitive names
+with an entropy threshold. No literal values are included in findings. Context
+redaction covers recognized credential files even in taint-only scans.
 
 All findings are review candidates, including SQL method-name heuristics and
 path-use findings (which do not establish SQL injection or path traversal).
@@ -141,8 +154,8 @@ for finding in report.findings:
 ```
 
 Scope limits are detailed in [architecture](docs/architecture.md). Findings
-are hypotheses, not proof of exploitability. Dynamic dispatch, aliases, global
-state, nested functions, exception matching, arbitrary sanitizer contracts and
+are hypotheses, not proof of exploitability. Dynamic dispatch, interprocedural object identity, global state, general container
+mutation, nested functions, exception matching, arbitrary sanitizer contracts and
 framework behavior are not fully modeled. Absence of findings is not assurance.
 
 `report.correlated()` returns tuples of related findings for display; it does not
@@ -161,6 +174,23 @@ or writing into a target repository. It compares labeled rule/line pairs and
 reports per-case duration, true positives, false positives, false negatives
 and errors. A failed expectation returns exit 1. This small, curated corpus
 is a regression check, not an estimate of real-world precision or recall.
+
+## Real-project profiling and comparison
+
+```powershell
+deadcode-suite profile . --repeat 3
+deadcode-suite profile . --repeat 3 --format json
+```
+
+Profile reports median wall time across repeated code/security/architecture scans,
+stage medians and a separate tracemalloc peak (Python allocations, not process RSS).
+It never imports target code. For same-input dev5/dev6 comparisons use
+`benchmarks/compare_versions.py --baseline PATH_TO_DEV5_SRC PROJECT` with trusted
+DeadCode source directories. Optional `benchmarks/compare_tools.py PROJECT`
+compares separate security/code CLI runs with installed Bandit and Vulture; those
+tools are not DeadCode runtime dependencies. Different rule sets mean finding
+counts cannot establish precision, recall or superiority. See
+[benchmark notes](docs/benchmarks.md) for measured examples and limitations.
 
 ## Environment selection
 

@@ -18,6 +18,12 @@ CASES = (
     ("path", "import sys\nopen(sys.argv[1])\n", {("DC213", 2)}),
     ("environment", "import os\neval(os.getenv('X'))\n", {("DC211", 2)}),
     ("http", "from flask import request\neval(request.args.get('x'))\n", {("DC211", 2)}),
+    ("alias-field", "class R:\n    def run(self):\n        eval(self.x)\na=R()\nb=a\nb.x=input()\na.run()\n", {("DC211", 3)}),
+    ("alias-isolation", "class R:\n    def run(self):\n        eval(self.x)\na=R()\nb=R()\na.x=input()\nb.x='safe'\nb.run()\n", set()),
+    ("inherited-method", "class A:\n    def run(self,x):\n        eval(x)\nclass B(A):\n    pass\nb=B()\nb.run(input())\n", {("DC211", 3)}),
+    ("container-slot", "a=[input(),'safe']\neval(a[0])\neval(a[1])\n", {("DC211", 2)}),
+    ("nested-container", "a={'x':[input()]}\neval(a['x'][0])\n", {("DC211", 2)}),
+    ("boolean-guard", "flag=False\nif flag:\n    eval(input())\n", set()),
 )
 
 

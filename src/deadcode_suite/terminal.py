@@ -166,12 +166,15 @@ class Terminal:
         self.line(self.style(f"  [{state}]", "ok" if report.complete else "error"))
         self.wrapped(f"Python files: {report.files_analyzed} | Checks: {len(report.checks)} | {format_duration(elapsed)}")
         counts = total_summary if total_summary is not None else report.to_dict()["summary"]
+        groups = report.correlated()
         for level in reversed(SEVERITIES):
-            items = [group for group in report.correlated() if group[0].severity == level]
+            items = [group for group in groups if group[0].severity == level]
             if not items:
                 continue
             self.line()
-            self.line(self.style(f"{level.upper()}  ({len(items)})", level))
+            raw = sum(f.severity == level for f in report.findings)
+            heading = f"{level.upper()}  ({len(items)})" if raw == len(items) and all(len(g) == 1 for g in items) else f"{level.upper()}  ({len(items)} groups; {raw} raw at this severity)"
+            self.line(self.style(heading, level))
             for group in items:
                 item = group[0]
                 self.wrapped(f"{item.rule}  {item.message}", subsequent="        ")
@@ -182,10 +185,19 @@ class Terminal:
                     for number, line, selected in context_rows(item, sources, redacted or set()):
                         prefix = f"    {'>' if selected else ' '} {number:4} | "
                         available = max(1, self.width - len(prefix) - 1)
-                        self.line(self.style(prefix + line[:available], level if selected else "muted"))
+                        self.line(self.style(prefix + (line[:available] if line else "(blank)"[:available]), level if selected else "muted"))
                 for related in group:
-                    for step in related.trace:
-                        self.wrapped(f"-> {step.path}:{step.line} {step.label}", indent="    ")
+                    if related.taint_kinds:
+                        self.wrapped("Sources: " + ", ".join(related.taint_kinds), indent="    ")
+                    trace = related.trace
+                    if not verbose and len(trace) > 2:
+                        first, last = trace[0], trace[-1]
+                        self.wrapped(f"-> {first.path}:{first.line} {first.label}", indent="    ")
+                        self.wrapped(f"... {len(trace)-2} intermediate steps (-v to expand)", indent="    ")
+                        self.wrapped(f"-> {last.path}:{last.line} {last.label}", indent="    ")
+                    else:
+                        for step in trace:
+                            self.wrapped(f"-> {step.path}:{step.line} {step.label}", indent="    ")
                     if verbose:
                         self.wrapped(f"Fix: {related.recommendation}", indent="    ")
         if report.errors:
@@ -200,8 +212,8 @@ class Terminal:
         self.line("  " + "  ".join(self.style(f"{level.upper()} {counts[level]}", level)
                                    for level in reversed(SEVERITIES)) if self.width >= 42
                   else "  " + " ".join(f"{level[0].upper()}:{counts[level]}" for level in reversed(SEVERITIES)))
-        if len(report.correlated()) != len(report.findings):
-            self.wrapped(f"{len(report.correlated())} displayed groups | {len(report.findings)} visible raw findings (totals count raw findings).")
+        if len(groups) != len(report.findings):
+            self.wrapped(f"{len(groups)} displayed groups | {len(report.findings)} visible raw findings (totals count raw findings).")
         if hidden:
             self.wrapped(f"Showing {len(report.findings)} of {len(report.findings) + hidden} findings; {hidden} hidden. Totals and exit status include all.")
         status = {0: "PASS", 1: "THRESHOLD EXCEEDED", 2: "INCOMPLETE"}[exit_code]

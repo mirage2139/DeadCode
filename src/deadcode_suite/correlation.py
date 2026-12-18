@@ -3,6 +3,8 @@ from .model import SEVERITIES
 
 
 def family(item):
+    if item.rule in {"DC204", "DC209"}:
+        return "legacy hashing"
     if item.rule in {"DC205", "DC210"}:
         return "exception handler"
     if item.rule == "DC201" or (item.rule == "DC211" and "dynamic execution" in item.message):

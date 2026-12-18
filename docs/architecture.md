@@ -56,36 +56,48 @@ The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, indep
   per scope. Duplicated finally blocks share source lines; unreachable reporting
   excludes a line if another modeled copy is reachable.
 - Security may-taint tracks values through CFGs and direct undecorated functions
-  plus simple methods of non-inherited, undecorated top-level classes.
-  A direct constructor assignment establishes a receiver type; the analysis
-  tracks single-level receiver fields and weakly merges method field updates.
-  Ambiguous receiver types do not dispatch. Aliases, inherited/overridden methods,
-  dynamic attributes, descriptors, class-body execution, nested scopes, global
-  state, indirect callbacks, local imports, sophisticated argument binding
-  and heap/container mutation are not modeled precisely. The standalone call
-  graph remains module-function-only. Unknown calls conservatively propagate
-  receiver and arguments. SQL sink matching uses method names, not runtime
-  database types; filesystem path use alone does not establish traversal.
-  The SQL model ignores separate bound parameter values and recognizes a
-  narrow numeric-conversion constraint, not arbitrary escaping/validation
-  or a universal sanitizer. Numeric constraints are invalidated by unknown
-  transforms and do not suppress other sink categories. Source models are
-  explicit, incomplete and do not cover every framework or entry point.
-  Traces are bounded to 32 steps and 32 origins per value; one representative
-  trace per sink finding. Summary convergence is capped at 16 rounds;
-  exceeding a worklist/summary bound is reported as incomplete. Findings
-  are neither proof of feasibility nor exploitability; absence is not safety.
+  plus selected plain top-level instance methods. The shared class index resolves
+  a single statically known project-local base and simple overrides. Allocation-
+  site references are propagated through local name aliases, receiver fields and
+  concrete list/tuple/dict slots. Weak heap writes preserve prior taint at a site;
+  unknown indices use a wildcard and may overapproximate. Basic append/get are
+  modeled. Tuple unpacking, slices, arbitrary mutations, external aliases,
+  interprocedural reference returns, general object parameters, multiple
+  inheritance, descriptors, dynamic attributes, method rebinding, virtual self
+  dispatch through inherited methods, and nested scope/global-state effects are
+  incomplete. Class body execution is not modeled. Call summaries transfer
+  scalar taint and receiver-field values, not a fully shared interprocedural heap.
+- Boolean facts on direct assignments and negation refine true/false CFG edges
+  for taint only; joins union facts. Unknown conditions retain both paths.
+  This is neither a constraint solver nor full path-sensitive execution.
+- Source-origin categories are stdin, environment, argv and HTTP. Multiple
+  categories can reach one sink; JSON exposes optional taint_kinds while a
+  representative trace is preserved. SQL sink matching uses method names, not
+  runtime database types; filesystem path use alone does not establish traversal.
+  The SQL model ignores separate bound parameter values and recognizes a narrow
+  numeric constraint, not arbitrary escaping/validation. Unknown transformations
+  invalidate numeric constraints. Sources, sinks and sanitizer models are incomplete.
+  Traces are bounded to 32 steps and 32 origins per value (also used to bound
+  reference sets). Summary iteration is capped at 16 rounds; budget failures
+  are reported as incomplete, and truncation can lose evidence. Findings are
+  not proof of feasibility or exploitability; absence is not safety.
+- Credential literals are heuristics based on known names, selected token/PEM
+  formats and entropy in sensitive contexts. No network verification, full
+  filesystem secret search, history scan or guarantee of redaction. Source
+  snippets from recognized credential files are withheld even for taint-only mode.
 - Interactive correlation groups known related rule families at the same
   path and line, retaining every raw finding and its confidence, trace and
   recommendation. Group counts are not counts of unique vulnerabilities.
   JSON and plain text remain raw; `Report.correlated()` exposes groups.
-- Call graph analysis indexes unambiguous module-level functions, simple global
-  imports, direct calls and function references. Module-level statements across
-  scanned modules, decorated functions, literal exports and configured entries
-  supply conservative roots; DFS-like reachability follows the known edges.
-  Closed-world DC108 is explicitly opt-in; its results are candidates. Methods,
-  nested functions, local imports, dynamic calls and general points-to analysis
-  are not resolved. Unresolved calls include external dependencies and builtins.
+- Call graph analysis indexes unambiguous module-level functions and selected
+  instance methods, constructors and simple inherited methods. A separate CFG
+  may-points-to pass over local assignments and aliases adds possible call edges;
+  lexical function references remain conservative roots. Method IDs use
+  module.Class:method; legacy function IDs and JSON fields remain unchanged.
+  Heap-derived receiver edges, dynamic dispatch, arbitrary argument/return
+  references, local imports and nested functions are incomplete. Unresolved
+  calls include external libraries and builtins. Closed-world DC108 remains
+  an opt-in review candidate, including methods.
 - Architecture supports identifiable root and src-layout modules and direct
   imports (including relative imports); ambiguous module names, dynamic imports,
   namespace setup and runtime import conditions are not modeled.

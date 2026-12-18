@@ -161,6 +161,12 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
             key = f"{name}:{node.name}"
             functions[key] = Function(key, source.path, node.lineno)
 
+    from .points import index_classes
+    class_index = index_classes(sources)
+    class_keys = {c.rsplit(".", 1)[0] + ":" + c.rsplit(".", 1)[1]: None for c in class_index.classes}
+    for key, (source, method, _) in class_index.methods.items():
+        functions[key] = Function(key, source.path, method.lineno)
+
     roots = set(entry_points)
     unknown = roots - functions.keys()
     if unknown:
@@ -168,19 +174,84 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
     edges = set()
     unresolved = 0
 
-    def inspect(body, caller, bindings, scope):
+    def inspect(body, caller, bindings, scope, method_owner=None):
         nonlocal unresolved
+        from .flow import Builder, definitions, expressions, forward, join_sets
+        from .points import site_type, site
+        from .taint import dotted
         items = list(lexical_nodes(body))
+        # A dedicated may-points-to pass annotates call sites with receiver types.
+        # Direct/reference edges from the previous lexical pass remain intact.
+        owner = method_owner[0] if method_owner else None
+        class_id = method_owner[1] if method_owner else None
+        if owner is None:
+            owner = ast.Module(body=body, type_ignores=[])
+        path = functions[caller].path if caller in functions else caller
+        try:
+            graph = Builder(path, caller, owner).build()
+        except (ValueError, RecursionError):
+            errors.append(ScanError(path, "call graph CFG budget exceeded"))
+            return
+        modeled = {}
+        def refs(node, state):
+            if isinstance(node, ast.Name):
+                return state.get(node.id, frozenset())
+            if isinstance(node, ast.Call):
+                cls = dotted(node.func, bindings, scope, table)
+                if cls in class_index.classes:
+                    return frozenset({site(graph.path, node, cls)})
+            return frozenset()
+
+        def transfer(block, state):
+            result = dict(state)
+            stmt = block.ast_node
+            for expr in expressions(block):
+                for call in lexical_nodes([expr]):
+                    if not isinstance(call, ast.Call):
+                        continue
+                    targets = set()
+                    cls = dotted(call.func, bindings, scope, table)
+                    if cls in class_index.classes:
+                        target = class_index.method(cls, "__init__")
+                        if target:
+                            targets.add(target)
+                    if isinstance(call.func, ast.Attribute):
+                        for ref in refs(call.func.value, state):
+                            target = class_index.method(site_type(ref), call.func.attr)
+                            if target:
+                                targets.add(target)
+                    modeled.setdefault(id(call), set()).update(targets)
+            for name in definitions(block):
+                if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and stmt.value is not None:
+                    result[name] = refs(stmt.value, state)
+                else:
+                    result[name] = frozenset()
+            if isinstance(stmt, ast.Delete):
+                from .flow import target_names
+                for target in stmt.targets:
+                    for name in target_names(target):
+                        result[name] = frozenset()
+            return result
+        initial = {}
+        if class_id:
+            receiver = (owner.args.posonlyargs + owner.args.args)[0].arg
+            initial[receiver] = frozenset({class_id + "|receiver"})
+        try:
+            forward(graph, initial, transfer, join_sets)
+        except (ValueError, RecursionError):
+            errors.append(ScanError(graph.path, "call graph points-to budget exceeded"))
         direct_callees = {id(item.func) for item in items if isinstance(item, ast.Call)}
         for item in items:
             if isinstance(item, ast.Call):
                 target = resolve(item.func, bindings, scope, functions)
-                if target is None:
+                targets = modeled.get(id(item), set()) | ({target} if target else set())
+                if not targets:
                     unresolved += 1
                     continue
-                edges.add(Edge(caller, target, "call"))
-                if caller.endswith(":<module>"):
-                    roots.add(target)
+                for target in targets:
+                    edges.add(Edge(caller, target, "call"))
+                    if caller.endswith(":<module>"):
+                        roots.add(target)
             elif isinstance(item, (ast.Name, ast.Attribute)) and isinstance(item.ctx, ast.Load) and id(item) not in direct_callees:
                 target = resolve(item, bindings, scope, functions)
                 if target:
@@ -190,7 +261,7 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
                         roots.add(target)
 
     for name, source in modules.items():
-        bindings = global_bindings(name, source, functions)
+        bindings = global_bindings(name, source, {**functions, **class_keys})
         try:
             table = symtable.symtable(source.text, source.path, "exec")
         except (SyntaxError, ValueError, RecursionError) as exc:
@@ -214,7 +285,21 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
                 continue
             if node.decorator_list:
                 roots.add(key)
-            inspect(node.body, key, bindings, scope)
+            inspect(node.body, key, bindings, scope, (node, None))
+        class_scopes = {(child.get_name(), child.get_lineno()): child for child in table.get_children() if child.get_type() == "class"}
+        for cls, (class_source, class_node) in class_index.classes.items():
+            if class_source.path != source.path:
+                continue
+            cls_scope = class_scopes.get((class_node.name, class_node.lineno))
+            if cls_scope is None:
+                continue
+            method_scopes = {(child.get_name(), child.get_lineno()): child for child in cls_scope.get_children()}
+            for key, (method_source, method, owner) in class_index.methods.items():
+                if owner != cls:
+                    continue
+                scope = method_scopes.get((method.name, method.lineno))
+                if scope is not None:
+                    inspect(method.body, key, bindings, scope, (method, cls))
 
     adjacency = {name: set() for name in functions}
     for edge in edges:
@@ -227,8 +312,8 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
         if key not in reachable:
             reachable.add(key)
             pending.extend(adjacency[key] - reachable)
-    notes.add("Only module-level functions and simple global bindings are modeled; "
-              "nested scopes, methods, dynamic dispatch and local imports can hide edges.")
+    notes.add("Module-level functions and selected instance methods use simple global bindings and local allocation-site aliases; "
+              "nested scopes, general dynamic dispatch and local imports can hide edges.")
     notes.add("Unresolved calls include external libraries and builtins; unreachable is relative to observed roots, not proof of dead code.")
     return CallGraph(tuple(functions[k] for k in sorted(functions)), tuple(sorted(edges)),
                      tuple(sorted(roots)), tuple(sorted(reachable)),

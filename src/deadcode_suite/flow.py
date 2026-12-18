@@ -50,7 +50,7 @@ class CFG:
 class Builder:
     def __init__(self, path, scope, owner):
         self.graph = CFG(path, scope, [Block(0, getattr(owner, "lineno", 1), "entry"),
-                                      Block(1, getattr(owner, "end_lineno", 1) or 1, "exit")], [], owner)
+                                      Block(1, getattr(owner, "end_lineno", None) or max((getattr(n, "end_lineno", 1) or 1 for n in owner.body), default=1), "exit")], [], owner)
 
     def node(self, stmt, kind=None):
         idx = len(self.graph.blocks)
@@ -139,9 +139,16 @@ class Builder:
 
 def build_cfgs(source: Source):
     graphs = [Builder(source.path, "<module>", source.tree).build()]
-    for node in ast.walk(source.tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            graphs.append(Builder(source.path, f"{node.name}@{node.lineno}", node).build())
+    def visit(node, prefix=""):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                name = prefix + child.name
+                if not isinstance(child, ast.ClassDef):
+                    graphs.append(Builder(source.path, f"{name}@{child.lineno}", child).build())
+                visit(child, name + ".")
+            else:
+                visit(child, prefix)
+    visit(source.tree)
     return graphs
 
 
@@ -205,7 +212,7 @@ def definitions(block):
     return set()
 
 
-def forward(graph, initial, transfer, merge, limit=50000):
+def forward(graph, initial, transfer, merge, limit=50000, edge_transfer=None):
     """Finite monotone worklist over reachable blocks. Limit signals incompleteness."""
     states = {0: initial}
     pending, queued = deque([0]), {0}
@@ -222,6 +229,10 @@ def forward(graph, initial, transfer, merge, limit=50000):
         result = transfer(graph.blocks[i], states[i])
         for j, kind in successors[i]:
             outgoing = merge(states[i], result) if kind == "exception" else result
+            if edge_transfer is not None:
+                outgoing = edge_transfer(graph.blocks[i], kind, outgoing)
+                if outgoing is None:
+                    continue
             joined = outgoing if j not in states else merge(states[j], outgoing)
             if j not in states or joined != states[j]:
                 states[j] = joined

@@ -7,6 +7,7 @@ from collections import Counter
 from .callgraph import global_bindings, lexical_nodes, module_name, resolve
 from .flow import CFG, build_cfgs, definitions, expressions, forward, parameters, target_names
 from .model import Finding, ScanError, TraceStep
+from .points import index_classes, site, site_type, slot
 
 MAX_STEPS = 32
 MAX_ORIGINS = 32
@@ -29,8 +30,8 @@ def append(value, step):
 
 
 def merge_states(a, b):
-    return {k: merge_values(a.get(k, {"?": ()} if k.startswith("@type:") else {}),
-                            b.get(k, {"?": ()} if k.startswith("@type:") else {}))
+    return {k: merge_values(a.get(k, {"?": ()} if k.startswith(("@truth:",)) else {}),
+                            b.get(k, {"?": ()} if k.startswith(("@truth:",)) else {}))
             for k in a.keys() | b.keys()}
 
 
@@ -130,28 +131,107 @@ class Evaluation:
 
     def source(self, node, kind):
         step = self.step(node, "source: " + kind)
-        return {f"source:{step.path}:{step.line}:{node.col_offset}": (step,)}
+        category = "stdin" if kind == "input()" else "environment" if kind.startswith("os.") else "argv" if kind == "sys.argv" else "http"
+        return {f"source:{category}:{step.path}:{step.line}:{node.col_offset}": (step,)}
 
-    def instance_type(self, node, state):
+    def refs(self, node, state):
         if isinstance(node, ast.Name):
-            types = state.get("@type:" + node.id, {})
-            if len(types) == 1 and "?" not in types:
-                return next(iter(types))
+            return set(state.get("@ref:" + node.id, {}))
         if isinstance(node, ast.Call):
             name = dotted(node.func, self.bindings, self.scope, self.table)
-            if name in self.classes:
-                return name
-        return None
+            if name in self.classes.classes:
+                return {site(self.graph.path, node, name)}
+        if isinstance(node, (ast.List, ast.Tuple, ast.Dict)):
+            return {site(self.graph.path, node, type(node).__name__.lower())}
+        if isinstance(node, (ast.Attribute, ast.Subscript)):
+            result = set()
+            for ref in self.refs(node.value, state):
+                prefix = "@ref:@heap:" + ref
+                suffix = slot(node)
+                if suffix == "[*]":
+                    for key, value in state.items():
+                        if key.startswith(prefix + "["):
+                            result.update(value)
+                else:
+                    result.update(state.get(prefix + suffix, {}))
+                    if suffix.startswith("["):
+                        result.update(state.get(prefix + "[*]", {}))
+            return result
+        return set()
+
+    def locations(self, node, state):
+        suffix = slot(node)
+        if suffix is None:
+            return []
+        return ["@heap:" + ref + suffix for ref in sorted(self.refs(node.value, state))]
+
+    def read_slot(self, node, state):
+        result = []
+        for ref in self.refs(node.value, state):
+            prefix = "@heap:" + ref
+            suffix = slot(node)
+            if suffix == "[*]":
+                result.extend(v for k, v in state.items() if k.startswith(prefix + "["))
+            else:
+                result.append(state.get(prefix + suffix, {}))
+                if suffix.startswith("["):
+                    result.append(state.get(prefix + "[*]", {}))
+        return result
+
+    def write_slot(self, key, value, refs, state):
+        # Allocation sites summarize possibly repeated allocations, so heap updates
+        # are weak; never erase earlier taint on other instances of the same site.
+        if value:
+            state[key] = merge_values(state.get(key, {}), value)
+        if refs:
+            state["@ref:" + key] = merge_values(state.get("@ref:" + key, {}), {r: () for r in refs})
+
+    def truth(self, node, state):
+        if isinstance(node, ast.Constant) and type(node.value) is bool:
+            return {"T" if node.value else "F": ()}
+        if isinstance(node, ast.Name):
+            return state.get("@truth:" + node.id, {"?": ()})
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            return {{"T": "F", "F": "T", "?": "?"}[k]: () for k in self.truth(node.operand, state)}
+        return {"?": ()}
+
+    def refine(self, block, edge, state):
+        if edge not in {"true", "false"} or not isinstance(block.ast_node, (ast.If, ast.While)):
+            return state
+        test = block.ast_node.test
+        wanted = "T" if edge == "true" else "F"
+        known = self.truth(test, state)
+        if wanted not in known and "?" not in known:
+            return None
+        # Track only established Boolean facts; don't infer types from truthiness.
+        if isinstance(test, ast.Name) and "?" not in known:
+            return dict(state, **{"@truth:" + test.id: {wanted: ()}})
+        return state
 
     def expr(self, node, state):
         if node is None or isinstance(node, ast.Constant):
             return {}
         if isinstance(node, ast.Name):
             return state.get(node.id, {})
+        if isinstance(node, (ast.List, ast.Tuple, ast.Dict)):
+            ref, = self.refs(node, state)
+            values = []
+            pairs = zip(node.keys, node.values) if isinstance(node, ast.Dict) else ((ast.Constant(i), v) for i, v in enumerate(node.elts))
+            for key, child in pairs:
+                value = self.expr(child, state)
+                loc = "[" + repr(key.value) + "]" if isinstance(key, ast.Constant) and type(key.value) in (str, int) else "[*]"
+                self.write_slot("@heap:" + ref + loc, value, self.refs(child, state), state)
+                values.append(value)
+            return merge_values(*values)
+        if isinstance(node, ast.Subscript) and self.refs(node.value, state):
+            self.expr(node.slice, state)
+            return merge_values(*self.read_slot(node, state))
         if isinstance(node, ast.Attribute):
             kind = source_kind(dotted(node, self.bindings, self.scope, self.table))
             if kind:
                 return self.source(node, kind)
+            if self.refs(node.value, state):
+                return merge_values(*self.read_slot(node, state))
             key = field_name(node)
             if key and key in state:
                 return state[key]
@@ -170,39 +250,58 @@ class Evaluation:
                 return append(merge_values(*args, *kwargs.values()), self.step(node, "string conversion"))
             target = resolve(node.func, self.bindings, self.scope, self.functions)
             receiver_node = node.func.value if isinstance(node.func, ast.Attribute) else None
-            receiver_type = self.instance_type(receiver_node, state)
-            method_target = f"{receiver_type}:{node.func.attr}" if receiver_type and isinstance(node.func, ast.Attribute) else None
-            if method_target in self.functions:
-                target = method_target
-            constructor = f"{name}:__init__" if name in self.classes else None
-            if constructor in self.summaries:
-                target = constructor
-            if target and target in self.summaries and not any(isinstance(a, ast.Starred) for a in node.args) and None not in kwargs:
-                callee = self.functions[target].owner
-                positional = [a.arg for a in (*callee.args.posonlyargs, *callee.args.args)]
-                method = target == method_target or target == constructor
-                actual = dict(zip(positional, ([self.expr(receiver_node, state)] + args) if method else args))
-                actual.update(kwargs)
-                if method and positional and isinstance(receiver_node, ast.Name):
-                    prefix = receiver_node.id + "."
-                    for key, value in state.items():
-                        if key.startswith(prefix):
-                            actual[positional[0] + "." + key[len(prefix):]] = value
-                    if self.method_class and receiver_node.id == parameters(self.graph.owner)[0]:
-                        for value in [self.summaries[target].returned, *self.summaries[target].sinks.values(), *self.summaries[target].fields.values()]:
-                            for origin in value:
-                                base = origin.removeprefix("numeric|").removeprefix("raw|").removeprefix("param:")
-                                if base.startswith(positional[0] + ".") and base not in actual:
-                                    field = receiver_node.id + "." + base.split(".", 1)[1]
-                                    actual[base] = {"param:" + field: (self.step(node, "receiver field: " + field),)}
-                summary = self.summaries[target]
-                for key, value in summary.sinks.items():
-                    self.record(key, self.substitute(value, actual, node))
-                if method and isinstance(receiver_node, ast.Name):
-                    for field, value in (summary.fields or {}).items():
-                        name = receiver_node.id + "." + field
-                        state[name] = merge_values(state.get(name, {}), self.substitute(value, actual, node))
-                return append(self.substitute(summary.returned, actual, node), self.step(node, f"return from {target}"))
+            receiver_types = {site_type(ref) for ref in self.refs(receiver_node, state)} & self.classes.classes.keys()
+            method_targets = {self.classes.method(cls, node.func.attr) for cls in receiver_types} if isinstance(node.func, ast.Attribute) else set()
+            method_targets.discard(None)
+            constructor = self.classes.method(name, "__init__") if name in self.classes.classes else None
+            targets = method_targets | ({constructor} if constructor else set()) | ({target} if target else set())
+            targets &= self.summaries.keys()
+            if targets and not any(isinstance(a, ast.Starred) for a in node.args) and None not in kwargs:
+                returned = {}
+                for target in sorted(targets):
+                    callee = self.functions[target].owner
+                    positional = [a.arg for a in (*callee.args.posonlyargs, *callee.args.args)]
+                    method = target in method_targets or target == constructor
+                    actual = dict(zip(positional, ([self.expr(receiver_node, state)] + args) if method else args))
+                    actual.update(kwargs)
+                    refs = self.refs(receiver_node, state)
+                    if method and positional:
+                        for ref in refs:
+                            prefix = "@heap:" + ref + "."
+                            for key, value in state.items():
+                                if key.startswith(prefix):
+                                    alias = positional[0] + "." + key[len(prefix):]
+                                    actual[alias] = merge_values(actual.get(alias, {}), value)
+                        if self.method_class and isinstance(receiver_node, ast.Name) and receiver_node.id == parameters(self.graph.owner)[0]:
+                            for value in [self.summaries[target].returned, *self.summaries[target].sinks.values(), *self.summaries[target].fields.values()]:
+                                for origin in value:
+                                    base = origin.removeprefix("numeric|").removeprefix("raw|").removeprefix("param:")
+                                    if base.startswith(positional[0] + ".") and base not in actual:
+                                        field = receiver_node.id + "." + base.split(".", 1)[1]
+                                        actual[base] = {"param:" + field: (self.step(node, "receiver field: " + field),)}
+                    summary = self.summaries[target]
+                    for key, value in summary.sinks.items():
+                        self.record(key, self.substitute(value, actual, node))
+                    if method:
+                        if target == constructor:
+                            refs = self.refs(node, state)
+                        for ref in refs:
+                            for field, value in summary.fields.items():
+                                self.write_slot("@heap:" + ref + "." + field, self.substitute(value, actual, node), (), state)
+                    returned = merge_values(returned, append(self.substitute(summary.returned, actual, node), self.step(node, f"return from {target}")))
+                return returned
+            if name in self.classes.classes:
+                return {}
+            if isinstance(node.func, ast.Attribute) and self.refs(receiver_node, state):
+                refs = self.refs(receiver_node, state)
+                if all(site_type(r) in {"list", "dict", "tuple"} for r in refs):
+                    if node.func.attr == "append" and args:
+                        for ref in refs:
+                            self.write_slot("@heap:" + ref + "[*]", args[0], self.refs(node.args[0], state), state)
+                        return {}
+                    if node.func.attr == "get" and node.args:
+                        probe = ast.Subscript(value=receiver_node, slice=node.args[0], ctx=ast.Load())
+                        return merge_values(*self.read_slot(probe, state), *(args[1:]))
             sink = None
             if name in {"eval", "exec", "builtins.eval", "builtins.exec"}:
                 sink = "dynamic execution"
@@ -212,7 +311,7 @@ class Evaluation:
                 sink = "shell execution"
             elif name in {"pickle.loads", "dill.loads"}:
                 sink = "unsafe deserialization"
-            elif isinstance(node.func, ast.Attribute) and node.func.attr in {"execute", "executemany", "executescript"} and not receiver_type:
+            elif isinstance(node.func, ast.Attribute) and node.func.attr in {"execute", "executemany", "executescript"} and not receiver_types:
                 sink = "possible SQL execution"
             elif name in {"open", "builtins.open", "os.open", "os.remove", "os.unlink"}:
                 sink = "filesystem path use"
@@ -248,70 +347,54 @@ class Evaluation:
             if stmt.value is not None:
                 value = self.expr(stmt.value, result)
                 targets = stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]
-                fields = {key for t in targets if (key := field_name(t))}
-                for name in definitions(block) | fields:
-                    if "." not in name:
-                        for key in list(result):
-                            if key.startswith(name + "."):
-                                result.pop(key)
-                        cls = self.instance_type(stmt.value, state) if not isinstance(stmt, ast.AugAssign) and isinstance(stmt.value, ast.Call) else None
-                        result["@type:" + name] = {cls or "?": ()}
-                        if cls and isinstance(stmt.value, ast.Call):
-                            init = self.summaries.get(f"{cls}:__init__")
-                            if init and not any(isinstance(a, ast.Starred) for a in stmt.value.args) and all(k.arg for k in stmt.value.keywords):
-                                callee = self.functions[f"{cls}:__init__"].owner
-                                names = [a.arg for a in (*callee.args.posonlyargs, *callee.args.args)][1:]
-                                actual = dict(zip(names, (self.expr(a, state) for a in stmt.value.args)))
-                                actual.update({k.arg: self.expr(k.value, state) for k in stmt.value.keywords})
-                                for field, field_value in (init.fields or {}).items():
-                                    result[name + "." + field] = self.substitute(field_value, actual, stmt.value)
-                    assigned = merge_values(value, state.get(name, {})) if isinstance(stmt, ast.AugAssign) else value
-                    result[name] = append(assigned, self.step(stmt, "assignment: " + name))
+                refs = self.refs(stmt.value, result) if not isinstance(stmt, ast.AugAssign) else set()
+                for target in targets:
+                    for name in target_names(target):
+                        assigned = merge_values(value, state.get(name, {})) if isinstance(stmt, ast.AugAssign) else value
+                        result[name] = append(assigned, self.step(stmt, "assignment: " + name))
+                        result["@ref:" + name] = {r: () for r in refs}
+                        result["@truth:" + name] = self.truth(stmt.value, state) if not isinstance(stmt, ast.AugAssign) else {"?": ()}
+                    for key in self.locations(target, result):
+                        label = field_name(target) or "container element"
+                        self.write_slot(key, append(value, self.step(stmt, "assignment: " + label)), refs, result)
         elif block.kind == "loop-bind":
-            value = self.expr(stmt.iter, state)
+            value = self.expr(stmt.iter, result)
             for name in definitions(block):
                 result[name] = append(value, self.step(stmt, "loop binding: " + name))
-                result["@type:" + name] = {"?": ()}
-                for key in list(result):
-                    if key.startswith(name + "."):
-                        result.pop(key)
+                result["@ref:" + name] = {}
+                result["@truth:" + name] = {"?": ()}
         elif isinstance(stmt, ast.Delete):
             for target in stmt.targets:
-                key = field_name(target)
-                if key:
-                    result[key] = {}
                 for name in target_names(target):
                     result.pop(name, None)
-                    result["@type:" + name] = {"?": ()}
-                    for key in list(result):
-                        if key.startswith(name + "."):
-                            result.pop(key)
+                    result["@ref:" + name] = {}
+                    result["@truth:" + name] = {"?": ()}
         else:
             for expr in expressions(block):
                 self.expr(expr, result)
             for name in definitions(block):
                 result[name] = {}
-                result["@type:" + name] = {"?": ()}
-                for key in list(result):
-                    if key.startswith(name + "."):
-                        result.pop(key)
+                result["@ref:" + name] = {}
+                result["@truth:" + name] = {"?": ()}
         return result
 
     def run(self):
         initial = {name: {"param:" + name: (TraceStep(self.graph.path, self.graph.blocks[0].line,
                                                      "parameter: " + name),)}
                    for name in parameters(self.graph.owner)}
+        receiver_ref = None
         if self.method_class and parameters(self.graph.owner):
             receiver = parameters(self.graph.owner)[0]
-            initial["@type:" + receiver] = {self.method_class: ()}
+            receiver_ref = self.method_class + "|receiver:" + self.graph.scope
+            initial["@ref:" + receiver] = {receiver_ref: ()}
             for node in lexical_nodes(self.graph.owner.body):
                 key = field_name(node)
                 if key and key.startswith(receiver + "."):
-                    initial[key] = {"param:" + key: (self.step(node, "receiver field: " + key),)}
-        states = forward(self.graph, initial, self.transfer, merge_states)
+                    initial["@heap:" + receiver_ref + "." + key.split(".", 1)[1]] = {"param:" + key: (self.step(node, "receiver field: " + key),)}
+        states = forward(self.graph, initial, self.transfer, merge_states, edge_transfer=self.refine)
         fields = {}
-        if self.method_class and parameters(self.graph.owner):
-            prefix = parameters(self.graph.owner)[0] + "."
+        if receiver_ref:
+            prefix = "@heap:" + receiver_ref + "."
             fields = {k[len(prefix):]: v for k, v in states.get(1, {}).items() if k.startswith(prefix)}
         return Summary(self.returned, self.sinks, fields)
 
@@ -322,7 +405,10 @@ def analyze(sources, cfgs=None):
     grouped = Counter(module_name(s.path) for s in sources)
     source_index = {s.path: s for s in sources}
     functions, environments, modules, errors = {}, {}, [], []
-    classes, method_classes = set(), {}
+    classes, method_classes = index_classes(sources), {}
+    methods_by_path = {}
+    for key, (source, method, class_id) in classes.methods.items():
+        methods_by_path.setdefault(source.path, []).append((key, method, class_id))
     graphs_by_path = {}
     for graph in cfgs:
         graphs_by_path.setdefault(graph.path, []).append(graph)
@@ -337,19 +423,10 @@ def analyze(sources, cfgs=None):
             if id(graph.owner) in direct and counts[graph.owner.name] == 1 and not graph.owner.decorator_list:
                 functions[f"{name}:{graph.owner.name}"] = graph
         by_owner = {id(g.owner): g for g in graphs}
-        for cls in source.tree.body:
-            if not isinstance(cls, ast.ClassDef) or cls.bases or cls.keywords or cls.decorator_list:
-                continue
-            if sum(getattr(n, "name", None) == cls.name for n in source.tree.body) != 1:
-                continue
-            class_id = f"{name}.{cls.name}"
-            classes.add(class_id)
-            counts = Counter(getattr(n, "name", None) for n in cls.body)
-            for method in cls.body:
-                if isinstance(method, ast.FunctionDef) and not method.decorator_list and counts[method.name] == 1 and parameters(method):
-                    key = f"{class_id}:{method.name}"
-                    functions[key] = by_owner[id(method)]
-                    method_classes[id(method)] = class_id
+        for key, method, class_id in methods_by_path.get(path, []):
+            if id(method) in by_owner:
+                functions[key] = by_owner[id(method)]
+                method_classes[id(method)] = class_id
         try:
             table = symtable.symtable(source.text, path, "exec")
         except (ValueError, SyntaxError, RecursionError):
@@ -361,7 +438,7 @@ def analyze(sources, cfgs=None):
                 scopes.update({(c.get_name(), c.get_lineno()): c for c in cls_table.get_children() if c.get_type() == "function"})
         environments[path] = (name, table, scopes)
         modules.extend(g for g in graphs if isinstance(g.owner, ast.Module))
-    bindings = {path: global_bindings(name, source_index[path], {**functions, **{c.rsplit(".", 1)[0] + ":" + c.rsplit(".", 1)[1]: None for c in classes}})
+    bindings = {path: global_bindings(name, source_index[path], {**functions, **{c.rsplit(".", 1)[0] + ":" + c.rsplit(".", 1)[1]: None for c in classes.classes}})
                 for path, (name, _, _) in environments.items()}
     summaries = {key: Summary({}, {}) for key in functions}
 
@@ -404,8 +481,9 @@ def analyze(sources, cfgs=None):
                     and not (kind == "possible SQL execution" and origin.startswith("numeric|"))]
         if concrete:
             trace = min(concrete, key=lambda x: (len(x), x))
+            categories = tuple(sorted({origin.removeprefix("numeric|").split(":", 2)[1] for origin in origins if origin.removeprefix("numeric|").startswith("source:") and not (kind == "possible SQL execution" and origin.startswith("numeric|"))}))
             rule, severity = ("DC212", "high") if kind == "possible SQL execution" else ("DC213", "medium") if kind == "filesystem path use" else ("DC211", "high")
             findings.append(Finding(rule, "security", severity, path, line,
                                     f"Potential untrusted input flow to {kind}.",
-                                    "Validate data at the trust boundary and avoid dangerous sinks.", "medium", trace))
+                                    "Validate data at the trust boundary and avoid dangerous sinks.", "medium", trace, categories))
     return findings, errors

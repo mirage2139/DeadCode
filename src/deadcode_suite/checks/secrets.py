@@ -47,7 +47,7 @@ def findings(source):
         if isinstance(value, ast.Constant) and isinstance(key, str) and sensitive(key):
             key = key.lower().replace("-", "_")
             names[id(value)] = "legacy" if any(key == k or key.endswith("_" + k) for k in legacy) else "generic"
-    for node in ast.walk(source.tree):
+    for node in source.nodes:
         if isinstance(node, (ast.Assign, ast.AnnAssign)):
             for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
                 key = target.id if isinstance(target, ast.Name) else target.attr if isinstance(target, ast.Attribute) else None
@@ -58,7 +58,7 @@ def findings(source):
         elif isinstance(node, ast.keyword):
             bind(node.value, node.arg)
     seen = set()
-    for node in ast.walk(source.tree):
+    for node in source.nodes:
         if isinstance(node, ast.Constant) and candidate(node.value, names.get(id(node))):
             if node.lineno not in seen:
                 seen.add(node.lineno)

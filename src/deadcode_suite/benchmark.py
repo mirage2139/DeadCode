@@ -24,6 +24,14 @@ CASES = (
     ("container-slot", "a=[input(),'safe']\neval(a[0])\neval(a[1])\n", {("DC211", 2)}),
     ("nested-container", "a={'x':[input()]}\neval(a['x'][0])\n", {("DC211", 2)}),
     ("boolean-guard", "flag=False\nif flag:\n    eval(input())\n", set()),
+    ("factory", "class R:\n    def run(self,x):\n        eval(x)\ndef create():\n    return R()\na=create()\na.run(input())\n", {("DC211", 3)}),
+    ("identity-alias", "class R:\n    def run(self,x):\n        eval(x)\ndef same(x):\n    return x\na=same(R())\na.run('safe')\n", set()),
+    ("parameter-write", "class R:\n    def run(self):\n        eval(self.x)\ndef setx(r,x):\n    r.x=x\na=R()\nsetx(a,input())\na.run()\n", {("DC211", 3)}),
+    ("parameter-isolation", "class R:\n    def run(self):\n        eval(self.x)\ndef setx(r,x):\n    r.x=x\na=R()\nb=R()\nsetx(b,input())\na.run()\n", set()),
+    ("mro-override", "class A:\n    def run(self,x):\n        eval(x)\nclass B(A):\n    pass\nclass C(A):\n    def run(self,x):\n        return x\nclass D(B,C):\n    pass\nD().run(input())\n", set()),
+    ("mro-sink", "class A:\n    def run(self,x):\n        return x\nclass B(A):\n    pass\nclass C(A):\n    def run(self,x):\n        eval(x)\nclass D(B,C):\n    pass\nD().run(input())\n", {("DC211", 8)}),
+    ("return-self", "class R:\n    def same(self):\n        return self\n    def run(self):\n        eval(self.x)\na=R()\na.x=input()\na.same().run()\n", {("DC211", 5)}),
+    ("return-self-safe", "class R:\n    def same(self):\n        return self\n    def run(self):\n        eval(self.x)\na=R()\na.x='safe'\na.same().run()\n", set()),
 )
 
 

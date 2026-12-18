@@ -1,5 +1,7 @@
 """Read-only, bounded project discovery and shared Python AST parsing."""
 import ast
+import symtable
+from functools import cached_property
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 import os
@@ -15,9 +17,25 @@ class Source:
     tree: ast.Module
     text: str = ""
 
+    @cached_property
+    def lexical_table(self):
+        return symtable.symtable(self.text, self.path, "exec")
 
-def discover(root: Path, config: Config) -> tuple[list[Source], list[ScanError]]:
+    @cached_property
+    def cfgs(self):
+        from .flow import build_cfgs
+        return tuple(build_cfgs(self))
+
+    @cached_property
+    def nodes(self):
+        return tuple(ast.walk(self.tree))
+
+
+
+def discover(root: Path, config: Config, cache=None) -> tuple[list[Source], list[ScanError]]:
     sources, errors = [], []
+    if cache is not None:
+        cache.begin()
 
     def excluded(path: Path) -> bool:
         rel = path.relative_to(root).as_posix()
@@ -39,8 +57,9 @@ def discover(root: Path, config: Config) -> tuple[list[Source], list[ScanError]]
             relative = path.relative_to(root).as_posix()
             try:
                 text = read_text(path, python=True)
-                tree = ast.parse(text, filename=relative)
-                sources.append(Source(relative, tree, text))
+                sources.append(cache.source(root, relative, text) if cache is not None else Source(relative, ast.parse(text, filename=relative), text))
             except (OSError, ValueError, UnicodeError, SyntaxError, RecursionError, LookupError) as exc:
                 errors.append(ScanError(relative, f"cannot parse Python source ({type(exc).__name__})"))
+    if cache is not None:
+        cache.prune(root, {s.path for s in sources})
     return sources, errors

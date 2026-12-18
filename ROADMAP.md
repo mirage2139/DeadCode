@@ -19,8 +19,11 @@
 - [x] Initial literal container slots and Boolean-edge refinement.
 - [ ] Interprocedural points-to, richer dynamic dispatch and scope-aware local imports.
 - Better module resolution, explicit entry points, framework-aware exclusions.
-- Incremental scanning, baselines, diff-aware reporting and project metrics.
-- Document and validate SARIF output.
+- [x] Process-local incremental parse/CFG/index reuse, report baselines and Git changed-file views.
+- [x] SARIF 2.1.0 export and schema validation.
+- [x] Static C3 MRO and selected interprocedural reference/field summaries.
+- [ ] Persistent trusted cache, dependency-aware incremental summary recomputation and changed-line attribution.
+- [ ] Broader repository metrics and code scanning integrations.
 
 ## 0.3 — Security and EnvGuard
 

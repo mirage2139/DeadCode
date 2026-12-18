@@ -27,7 +27,7 @@ def analyze(source: Source):
         return Finding(rule, "security", severity, source.path, node.lineno,
                        message, recommendation, "medium")
 
-    for node in ast.walk(source.tree):
+    for node in source.nodes:
         if isinstance(node, ast.Call):
             name = resolve(node.func)
             if name in {"eval", "exec", "builtins.eval", "builtins.exec"}:

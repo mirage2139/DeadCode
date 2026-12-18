@@ -57,16 +57,16 @@ The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, indep
   excludes a line if another modeled copy is reachable.
 - Security may-taint tracks values through CFGs and direct undecorated functions
   plus selected plain top-level instance methods. The shared class index resolves
-  a single statically known project-local base and simple overrides. Allocation-
+  statically known project-local bases with C3 linearization and simple overrides. Allocation-
   site references are propagated through local name aliases, receiver fields and
   concrete list/tuple/dict slots. Weak heap writes preserve prior taint at a site;
   unknown indices use a wildcard and may overapproximate. Basic append/get are
   modeled. Tuple unpacking, slices, arbitrary mutations, external aliases,
-  interprocedural reference returns, general object parameters, multiple
-  inheritance, descriptors, dynamic attributes, method rebinding, virtual self
+  general interprocedural heaps, arbitrary object parameters, external or dynamic
+  bases, descriptors, dynamic attributes, method rebinding, virtual self
   dispatch through inherited methods, and nested scope/global-state effects are
   incomplete. Class body execution is not modeled. Call summaries transfer
-  scalar taint and receiver-field values, not a fully shared interprocedural heap.
+  scalar taint, selected returned allocation-site identities, receiver fields and direct parameter-field effects, not a fully shared interprocedural heap. Factory allocations are context-insensitive; distinct calls to the same factory can alias in the model.
 - Boolean facts on direct assignments and negation refine true/false CFG edges
   for taint only; joins union facts. Unknown conditions retain both paths.
   This is neither a constraint solver nor full path-sensitive execution.
@@ -78,7 +78,9 @@ The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, indep
   numeric constraint, not arbitrary escaping/validation. Unknown transformations
   invalidate numeric constraints. Sources, sinks and sanitizer models are incomplete.
   Traces are bounded to 32 steps and 32 origins per value (also used to bound
-  reference sets). Summary iteration is capped at 16 rounds; budget failures
+  reference sets). Summary recomputation uses a synchronous dirty dependency worklist; only callers
+  consulting changed summaries are re-evaluated. Up to 48 rounds are allowed
+  for long/recursive chains; budget failures
   are reported as incomplete, and truncation can lose evidence. Findings are
   not proof of feasibility or exploitability; absence is not safety.
 - Credential literals are heuristics based on known names, selected token/PEM
@@ -90,13 +92,14 @@ The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, indep
   recommendation. Group counts are not counts of unique vulnerabilities.
   JSON and plain text remain raw; `Report.correlated()` exposes groups.
 - Call graph analysis indexes unambiguous module-level functions and selected
-  instance methods, constructors and simple inherited methods. A separate CFG
+  instance methods, constructors and statically resolved inherited methods using C3. A separate CFG
   may-points-to pass over local assignments and aliases adds possible call edges;
   lexical function references remain conservative roots. Method IDs use
   module.Class:method; legacy function IDs and JSON fields remain unchanged.
-  Heap-derived receiver edges, dynamic dispatch, arbitrary argument/return
-  references, local imports and nested functions are incomplete. Unresolved
-  calls include external libraries and builtins. Closed-world DC108 remains
+  Heap-derived receiver edges, interprocedural factory references in the separate
+  Call Graph, dynamic dispatch, local imports and nested functions are incomplete.
+  The legacy unresolved total is partitioned into recognized builtins, imported
+  external calls, constructors without modeled init, and dynamic/unresolved calls. Closed-world DC108 remains
   an opt-in review candidate, including methods.
 - Architecture supports identifiable root and src-layout modules and direct
   imports (including relative imports); ambiguous module names, dynamic imports,
@@ -114,6 +117,26 @@ The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, indep
   cross-platform emulation and transitive resolution are not implemented.
   Selection can be overridden with --environment active or a project directory.
 - Repository checks are presence heuristics, not quality or security scores.
+
+## Cache and scoped reporting
+
+A ScanCache is process-local and opt-in through the SDK. It stores only objects
+created by the scanner from freshly read content: AST, lexical symbol table,
+CFG and AST-node index. Cache identity includes root, path and SHA-256 plus
+text equality. Deleted, excluded or unreadable files are evicted. The bounded
+LRU caps text bytes and file count (not total RAM). There is no deserialization,
+disk cache or persistent summary reuse. Project-wide summaries, references,
+dependency checks and repository metadata are still recomputed on each scan.
+Source callbacks receive isolated AST copies when caching is active.
+
+Git diff selects file/trace-path findings after full analysis; it does not
+claim to determine every causal dependency of a finding. Baseline fingerprints
+exclude line numbers, include rule/path/message/severity/confidence/source
+categories and trace labels/paths, and use occurrence counts. Changed messages,
+traces or versions may invalidate fingerprints, and identical new findings may
+consume old counts. Baselines should be trusted artifacts and periodically
+reviewed. SARIF projects findings and traces into standard result/location/
+codeFlow structures; it is not an upload or code-scanning service integration.
 
 ## Extension direction
 

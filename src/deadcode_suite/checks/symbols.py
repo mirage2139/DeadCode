@@ -16,7 +16,7 @@ def _references(sources: list[Source]) -> set[str]:
     """Overapproximate references, including aliases, attributes and string tokens."""
     names = set()
     for source in sources:
-        for node in ast.walk(source.tree):
+        for node in source.nodes:
             if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
                 names.add(node.id)
             elif isinstance(node, ast.Attribute):
@@ -58,7 +58,7 @@ def _scope_tables(table):
 
 
 def _function_nodes(source: Source):
-    return {(node.name, node.lineno): node for node in ast.walk(source.tree)
+    return {(node.name, node.lineno): node for node in source.nodes
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))}
 
 
@@ -134,7 +134,7 @@ def analyze(sources: list[Source]):
     for source in sources:
         findings.extend(_definitions(source, references))
         try:
-            table = symtable.symtable(source.text, source.path, "exec")
+            table = source.lexical_table
             findings.extend(_locals(source, table))
         except (SyntaxError, ValueError, RecursionError) as exc:
             errors.append(ScanError(source.path, f"cannot build symbol table ({type(exc).__name__})"))

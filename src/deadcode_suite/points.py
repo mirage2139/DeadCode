@@ -1,4 +1,4 @@
-"""Finite allocation-site identities and conservative single-inheritance lookup."""
+"""Finite allocation-site identities and conservative static C3 method resolution."""
 import ast
 from collections import Counter
 from dataclasses import dataclass
@@ -22,18 +22,29 @@ class ClassIndex:
     bases: dict
     methods: dict
     blocked: dict
+    mro: dict
 
     def method(self, cls, name):
-        seen = set()
-        while cls in self.classes and cls not in seen:
-            seen.add(cls)
-            key = f"{cls}:{name}"
+        for owner in self.mro.get(cls, ()):
+            key = f"{owner}:{name}"
             if key in self.methods:
                 return key
-            if name in self.blocked[cls]:
+            if name in self.blocked[owner]:
                 return None
-            cls = self.bases.get(cls)
         return None
+
+
+def c3_merge(sequences):
+    sequences = [list(s) for s in sequences if s]
+    result = []
+    while sequences:
+        head = next((s[0] for s in sequences if not any(s[0] in other[1:] for other in sequences)), None)
+        if head is None:
+            raise ValueError("inconsistent MRO")
+        result.append(head)
+        sequences = [s[1:] if s[0] == head else s for s in sequences]
+        sequences = [s for s in sequences if s]
+    return tuple(result)
 
 
 def index_classes(sources):
@@ -47,7 +58,7 @@ def index_classes(sources):
         identifiers = Counter(getattr(n, "name", None) for n in source.tree.body)
         for node in source.tree.body:
             if (isinstance(node, ast.ClassDef) and identifiers[node.name] == 1
-                    and not node.keywords and not node.decorator_list and len(node.bases) <= 1):
+                    and not node.keywords and not node.decorator_list):
                 candidates[f"{name}.{node.name}"] = (source, node)
     class_keys = {c.rsplit(".", 1)[0] + ":" + c.rsplit(".", 1)[1]: None for c in candidates}
     binding_cache = {}
@@ -58,19 +69,30 @@ def index_classes(sources):
         bindings = binding_cache[source.path]
         if bindings.get(node.name) != key:
             continue
-        parent = qualified(node.bases[0], bindings) if node.bases else None
-        if node.bases and parent not in candidates:
+        parents = tuple(qualified(base, bindings) for base in node.bases)
+        if any(parent not in candidates for parent in parents) or len(set(parents)) != len(parents):
             continue
         classes[key] = (source, node)
-        bases[key] = parent
-    # Remove classes whose base could not be resolved and inheritance cycles.
+        bases[key] = parents
+    mro = {}
+    def linearize(key, visiting):
+        if key in mro:
+            return mro[key]
+        if key in visiting or key not in classes:
+            raise ValueError("unresolved or cyclic base")
+        parents = bases[key]
+        ancestors = [linearize(parent, visiting | {key}) for parent in parents]
+        mro[key] = (key, *c3_merge([*ancestors, parents]))
+        return mro[key]
     for key in list(classes):
-        chain, current = set(), key
-        while current in classes and current not in chain:
-            chain.add(current)
-            current = bases[current]
-        if current is not None:
+        try:
+            linearize(key, set())
+        except (ValueError, RecursionError):
             classes.pop(key, None)
+    for key in list(classes):
+        if any(parent not in classes for parent in mro.get(key, ())):
+            classes.pop(key, None)
+    mro = {k: v for k, v in mro.items() if k in classes}
     for key, (source, node) in classes.items():
         names = Counter(getattr(n, "name", None) for n in node.body)
         blocked[key] = {n.name for n in node.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
@@ -85,7 +107,7 @@ def index_classes(sources):
                         isinstance(t, ast.Name) and t.id == item.name
                         for t in (n.targets if isinstance(n, ast.Assign) else [n.target])) for n in node.body)):
                 methods[f"{key}:{item.name}"] = (source, item, key)
-    return ClassIndex(classes, bases, methods, blocked)
+    return ClassIndex(classes, bases, methods, blocked, mro)
 
 
 def site(path, node, kind):

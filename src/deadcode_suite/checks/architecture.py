@@ -20,7 +20,7 @@ def analyze(sources: list[Source]):
     graph = {name: set() for name in unique}
     for name, source in unique.items():
         package = name.split(".") if source.path.endswith("/__init__.py") else name.split(".")[:-1]
-        for node in ast.walk(source.tree):
+        for node in source.nodes:
             targets = []
             if isinstance(node, ast.Import):
                 targets = [a.name for a in node.names]

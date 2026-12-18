@@ -8,13 +8,16 @@ from .engine import Analyzer
 from ._version import __version__
 
 
-def profile_project(path, repeat=3):
+def profile_project(path, repeat=3, *, incremental=False, timing_only=False):
     if not 1 <= repeat <= 20:
         raise ValueError("repeat must be between 1 and 20")
     root = Path(path).resolve()
     timings, stages = [], {}
     report = None
+    analyzer = Analyzer(root, checks=["code", "security", "architecture"], incremental=incremental)
     for _ in range(repeat):
+        if not incremental:
+            analyzer = Analyzer(root, checks=["code", "security", "architecture"])
         previous = None
         start = perf_counter()
         stamp = start
@@ -24,20 +27,30 @@ def profile_project(path, repeat=3):
             if previous is not None:
                 stages.setdefault(previous, []).append((now - stamp) * 1000)
             previous, stamp = label, now
-        report = Analyzer(root, checks=["code", "security", "architecture"]).run(on_stage=stage)
+        report = analyzer.run(on_stage=stage)
         stage("Finished")
         timings.append((perf_counter() - start) * 1000)
-    if tracemalloc.is_tracing():
-        raise ValueError("profile requires tracemalloc not already running")
-    tracemalloc.start()
-    try:
-        measured = Analyzer(root, checks=["code", "security", "architecture"]).run()
-        _, peak = tracemalloc.get_traced_memory()
-    finally:
-        tracemalloc.stop()
+    peak = None
+    measured = report
+    if not timing_only:
+        if tracemalloc.is_tracing():
+            raise ValueError("profile requires tracemalloc not already running")
+        tracemalloc.start()
+        try:
+            measured = Analyzer(root, checks=["code", "security", "architecture"]).run()
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+    stage_medians = {name: median(values) for name, values in stages.items()}
+    duration = median(timings)
+    stage_total = sum(stage_medians.values()) or 1
     return {"version": __version__, "project": root.name, "repeat": repeat,
             "python_files": report.files_analyzed, "findings": len(report.findings),
             "errors": len(report.errors), "complete": report.complete and measured.complete,
             "median_ms": median(timings), "samples_ms": timings,
             "python_peak_bytes": peak,
-            "stage_median_ms": {name: median(values) for name, values in stages.items()}}
+            "stage_median_ms": stage_medians,
+            "stage_percent": {name: elapsed / stage_total * 100 for name, elapsed in stage_medians.items()},
+            "ast_nodes": analyzer.last_metrics["ast_nodes"],
+            "files_per_second": report.files_analyzed * 1000 / max(duration, 0.000001),
+            "cache": analyzer.last_metrics["cache"], "incremental": incremental}

@@ -46,13 +46,18 @@ def main(argv=None) -> int:
     parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", "graph", "flow", "taint", "benchmark", "profile", *CHECKS))
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument("--repeat", type=int, default=3, help="timed repetitions for profile")
-    parser.add_argument("--format", choices=("text", "json"), default="text")
+    parser.add_argument("--format", choices=("text", "json", "sarif"), default="text")
     parser.add_argument("--fail-on", choices=(*SEVERITIES, "never"), default="high")
     parser.add_argument("--plain", action="store_true", help="use stable plain text, without decoration")
     parser.add_argument("--no-animation", action="store_true", help="disable the live progress line")
     parser.add_argument("--verbose", "-v", action="store_true", help="include full traces and recommendations in interactive results")
     parser.add_argument("--min-severity", choices=SEVERITIES, default="info",
                         help="hide lower-severity findings (does not change exit status)")
+    parser.add_argument("--timing-only", action="store_true", help="skip separate tracemalloc pass in profile")
+    parser.add_argument("--incremental", action="store_true", help="reuse in-memory parse/index cache across profile runs")
+    parser.add_argument("--diff", metavar="BASE", help="scan full project, report findings touching changed Git paths")
+    parser.add_argument("--baseline", metavar="FILE", help="report findings not present in this baseline")
+    parser.add_argument("--write-baseline", metavar="FILE", help="create baseline from complete unfiltered scan")
     parser.add_argument("--context", action="store_true", help="show scanned source lines in text (may contain sensitive code)")
     parser.add_argument("--closed-world", action="store_true", help="report functions not reachable from modeled graph roots")
     parser.add_argument("--entry-point", action="append", default=[], metavar="MODULE:FUNCTION",
@@ -62,8 +67,15 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if (args.closed_world or args.entry_point) and args.command not in ("audit", "scan", "code", "graph"):
         parser.error("graph options require audit, scan, code or graph")
-    if args.context and args.format == "json":
+    if args.context and args.format != "text":
         parser.error("--context is only supported for text output")
+    special = args.command in ("graph", "flow", "profile", "benchmark")
+    if special and (args.diff or args.baseline or args.write_baseline or args.format == "sarif"):
+        parser.error("diff, baseline and SARIF are supported for finding reports only")
+    if args.write_baseline and (args.diff or args.baseline):
+        parser.error("--write-baseline requires an unfiltered full scan")
+    if (args.incremental or args.timing_only) and args.command != "profile":
+        parser.error("--incremental is for repeated profile scans; SDK supports repeated Analyzer runs")
     snapshots = {} if args.context else None
     context_redactions = set()
 
@@ -78,17 +90,35 @@ def main(argv=None) -> int:
         redacted = context_redactions | {(f.path, f.line) for f in report.findings if f.rule == "DC208"}
         return replace(report, findings=visible), len(report.findings) - len(visible), redacted
 
+    def select(report):
+        from .reporting import filter_paths, apply_baseline, load_baseline, write_baseline
+        original = len(report.findings)
+        if args.write_baseline:
+            write_baseline(report, args.write_baseline)
+        if args.baseline:
+            report = apply_baseline(report, load_baseline(args.baseline))
+        if args.diff:
+            report = filter_paths(report, paths)
+        if original != len(report.findings):
+            print(f"Selected {len(report.findings)} of {original} findings by diff/baseline; exit status uses selected findings.", file=sys.stderr)
+        return report
+
     try:
         if args.command == "profile":
             from .profiling import profile_project
-            result = profile_project(args.path, args.repeat)
+            result = profile_project(args.path, args.repeat, incremental=args.incremental, timing_only=args.timing_only)
             if args.format == "json":
                 print(json.dumps(result, indent=2))
             else:
                 print(f"DEADCODE PROFILE | {result['python_files']} Python files | {result['repeat']} runs")
                 for name, elapsed in result["stage_median_ms"].items():
-                    print(f"  {name}: {elapsed:.2f} ms")
-                print(f"Median: {result['median_ms']:.2f} ms | Python peak: {result['python_peak_bytes']/1048576:.2f} MiB")
+                    print(f"  {name}: {elapsed:.2f} ms ({result['stage_percent'][name]:.1f}%)")
+                peak = result["python_peak_bytes"]
+                memory = f"{peak/1048576:.2f} MiB" if peak is not None else "not measured"
+                print(f"Median: {result['median_ms']:.2f} ms | Python peak: {memory}")
+                print(f"AST nodes: {result['ast_nodes']} | throughput: {result['files_per_second']:.1f} files/s")
+                if result["cache"] is not None:
+                    print(f"Cache (last timed pass): {result['cache']['hits']} hits | {result['cache']['misses']} misses")
                 print(f"{result['findings']} findings | {result['errors']} errors")
             return 0 if result["complete"] else 2
         if args.command == "benchmark":
@@ -104,6 +134,9 @@ def main(argv=None) -> int:
             return 0 if all(case["pass"] for case in result["cases"]) else 1
         analyzer = Analyzer(args.path, checks=None if args.command in ("scan", "audit") else ["code"] if args.command in ("graph", "flow") else ["security"] if args.command == "taint" else [args.command],
                             closed_world=args.closed_world or bool(args.entry_point), entry_points=args.entry_point, environment=args.environment)
+        if args.diff:
+            from .reporting import changed_paths
+            paths = changed_paths(analyzer.root, args.diff)
         if args.command == "flow":
             from dataclasses import asdict
             graphs, errors = analyzer.flow()
@@ -141,7 +174,8 @@ def main(argv=None) -> int:
                 print(f"Reachable: {len(graph.reachable)} | Not modeled as reachable: {len(graph.unreachable)}")
                 for name in graph.unreachable:
                     print(f"  ? {name}")
-                print(f"Unresolved calls: {graph.unresolved_calls}")
+                print(f"Unresolved calls: {graph.unresolved_calls} (legacy total without modeled edge)")
+                print(f"  builtin {graph.builtin_calls} | external {graph.external_calls} | dynamic {graph.dynamic_calls} | constructor {graph.constructor_calls}")
                 for note in graph.coverage_notes:
                     print(f"  Note: {note}")
                 for error in errors:
@@ -155,14 +189,19 @@ def main(argv=None) -> int:
                 start = time.monotonic()
                 with terminal.progress() as progress:
                     report = analyzer.run(on_stage=progress.update, on_source=capture if args.context else None, only_taint=args.command == "taint")
+                report = select(report)
                 result = exit_status(report, args.fail_on)
                 visible, hidden, redacted = view(report)
                 terminal.report(visible, time.monotonic() - start, result, verbose=args.verbose,
                                 sources=snapshots, hidden=hidden, redacted=redacted, total_summary=report.to_dict()["summary"])
                 return result
         report = analyzer.run(on_source=capture if args.context else None, only_taint=args.command == "taint")
+        report = select(report)
         visible, hidden, redacted = view(report)
-        if args.format == "json":
+        if args.format == "sarif":
+            from .reporting import to_sarif
+            print(json.dumps(to_sarif(visible), indent=2, ensure_ascii=True))
+        elif args.format == "json":
             data = visible.to_dict()
             if hidden:
                 data["hidden_findings"] = hidden

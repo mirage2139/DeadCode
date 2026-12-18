@@ -1,5 +1,7 @@
 """Public SDK: orchestrate independent checks over one parsed source index."""
 from pathlib import Path
+from copy import deepcopy
+from .cache import ScanCache
 from collections.abc import Callable
 
 from .checks import architecture, code, project, security, symbols
@@ -15,7 +17,7 @@ CHECKS = ("code", "security", "architecture", "dependencies", "env", "repo")
 
 class Analyzer:
     def __init__(self, path: str | Path = ".", *, checks=None, config: Config | None = None,
-                 closed_world: bool = False, entry_points=(), environment: str = "auto"):
+                 closed_world: bool = False, entry_points=(), environment: str = "auto", incremental: bool = False):
         self.root = Path(path).resolve()
         if not self.root.is_dir():
             raise ValueError("scan target must be an existing directory")
@@ -26,18 +28,20 @@ class Analyzer:
         self.closed_world = closed_world
         self.entry_points = tuple(dict.fromkeys((*self.config.entry_points, *entry_points)))
         self.environment = environment
+        self.cache = ScanCache() if incremental else None
+        self.last_metrics = {}
 
     def graph(self):
-        sources, errors = discover(self.root, self.config)
+        sources, errors = discover(self.root, self.config, self.cache)
         graph = build_graph(sources, self.entry_points)
         return graph, tuple(errors) + graph.errors
 
     def flow(self):
-        sources, errors = discover(self.root, self.config)
+        sources, errors = discover(self.root, self.config, self.cache)
         result = []
         for source in sources:
             try:
-                for graph in build_cfgs(source):
+                for graph in source.cfgs:
                     data = graph.to_dict()
                     data["reaching_definitions"] = reaching_definitions(graph)
                     result.append(data)
@@ -46,17 +50,22 @@ class Analyzer:
         return result, tuple(errors)
 
     def taint(self):
-        sources, errors = discover(self.root, self.config)
+        sources, errors = discover(self.root, self.config, self.cache)
         graphs = self._cfgs(sources, errors)
         findings, issues = taint.analyze(sources, graphs)
         return Report(("security",), len(sources), tuple(f for f in findings if f.rule not in self.config.ignore), tuple(errors + issues))
+
+    def diff(self, base="HEAD"):
+        from .reporting import changed_paths, filter_paths
+        paths = changed_paths(self.root, base)
+        return filter_paths(self.run(), paths)
 
     @staticmethod
     def _cfgs(sources, errors):
         graphs = []
         for source in sources:
             try:
-                graphs.extend(build_cfgs(source))
+                graphs.extend(source.cfgs)
             except (ValueError, RecursionError):
                 errors.append(ScanError(source.path, "CFG construction budget exceeded"))
         return graphs
@@ -70,10 +79,11 @@ class Analyzer:
         sources, errors = [], []
         if {"code", "security", "architecture"}.intersection(self.checks):
             stage("Discovering and parsing Python files")
-            sources, errors = discover(self.root, self.config)
+            sources, errors = discover(self.root, self.config, self.cache)
             if on_source is not None:
                 for source in sources:
-                    on_source(source)
+                    on_source(Source(source.path, deepcopy(source.tree), source.text) if self.cache is not None else source)
+        self.last_metrics = {"ast_nodes": sum(len(s.nodes) for s in sources), "cache": self.cache.stats() if self.cache is not None else None}
         findings = []
         graphs = self._cfgs(sources, errors) if {"code", "security"}.intersection(self.checks) else []
         if "code" in self.checks:

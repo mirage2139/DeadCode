@@ -11,12 +11,19 @@ from .points import index_classes, site, site_type, slot
 
 MAX_STEPS = 32
 MAX_ORIGINS = 32
-MAX_ROUNDS = 16
+MAX_ROUNDS = 48
 
 
 def merge_values(*values):
+    nonempty = [v for v in values if v]
+    if not nonempty:
+        return {}
+    if len(nonempty) == 1 and len(nonempty[0]) <= MAX_ORIGINS:
+        return nonempty[0]
+    if len(nonempty) == 2 and nonempty[0] == nonempty[1]:
+        return nonempty[0]
     result = {}
-    for value in values:
+    for value in nonempty:
         for origin, trace in value.items():
             previous = result.get(origin)
             if previous is None or (len(trace), trace) < (len(previous), previous):
@@ -30,9 +37,18 @@ def append(value, step):
 
 
 def merge_states(a, b):
-    return {k: merge_values(a.get(k, {"?": ()} if k.startswith(("@truth:",)) else {}),
-                            b.get(k, {"?": ()} if k.startswith(("@truth:",)) else {}))
-            for k in a.keys() | b.keys()}
+    if a == b:
+        return a
+    result = dict(a)
+    for k, v in b.items():
+        if k in a:
+            result[k] = merge_values(a[k], v)
+        else:
+            result[k] = merge_values({"?": ()} if k.startswith("@truth:") else {}, v)
+    for k in a.keys() - b.keys():
+        if k.startswith("@truth:"):
+            result[k] = merge_values(a[k], {"?": ()})
+    return result
 
 
 def field_name(node):
@@ -70,6 +86,8 @@ class Summary:
     returned: dict
     sinks: dict
     fields: dict = field(default_factory=dict)
+    returned_refs: frozenset = frozenset()
+    heap: dict = field(default_factory=dict)
 
 
 def dotted(node, bindings, scope, module_table):
@@ -102,6 +120,9 @@ class Evaluation:
         self.graph, self.bindings, self.scope, self.table = graph, bindings, scope, table
         self.functions, self.summaries = functions, summaries
         self.sinks, self.returned = {}, {}
+        self.dependencies = set()
+        self.returned_refs = set()
+        self.returned_heap = {}
         self.classes, self.method_class = classes, method_class
 
     def step(self, node, label):
@@ -110,7 +131,7 @@ class Evaluation:
     def record(self, key, value):
         self.sinks[key] = merge_values(self.sinks.get(key, {}), value)
 
-    def substitute(self, value, actual, call):
+    def substitute(self, value, actual, call, receiver=None):
         result = {}
         for origin, trace in value.items():
             constrained = origin.startswith("numeric|")
@@ -123,7 +144,8 @@ class Evaluation:
                 elif raw:
                     incoming = unconstrain(incoming)
                 for source, chain in incoming.items():
-                    combined = append({source: chain}, self.step(call, "call argument"))[source] + trace
+                    label = "receiver binding" if receiver and base.startswith("param:" + receiver + ".") else "call argument"
+                    combined = append({source: chain}, self.step(call, label))[source] + trace
                     result = merge_values(result, {source: combined[:MAX_STEPS-1] + combined[-1:] if len(combined)>MAX_STEPS else combined})
             else:
                 result = merge_values(result, {origin: trace})
@@ -141,6 +163,7 @@ class Evaluation:
             name = dotted(node.func, self.bindings, self.scope, self.table)
             if name in self.classes.classes:
                 return {site(self.graph.path, node, name)}
+            return set(state.get("@callref:" + str(id(node)), {}))
         if isinstance(node, (ast.List, ast.Tuple, ast.Dict)):
             return {site(self.graph.path, node, type(node).__name__.lower())}
         if isinstance(node, (ast.Attribute, ast.Subscript)):
@@ -174,8 +197,17 @@ class Evaluation:
                 result.extend(v for k, v in state.items() if k.startswith(prefix + "["))
             else:
                 result.append(state.get(prefix + suffix, {}))
+                if ref.startswith("@parameter|") and prefix + suffix not in state:
+                    param = ref.split("|", 1)[1]
+                    result.append({"param:" + param + suffix: (self.step(node, "parameter field: " + param + suffix),)})
+                    result.append(state.get(param, {}))
                 if suffix.startswith("["):
                     result.append(state.get(prefix + "[*]", {}))
+        if isinstance(node.value, ast.Name):
+            alias_steps = state.get("@ref:" + node.value.id, {})
+            if len(alias_steps) == 1:
+                for step in next(iter(alias_steps.values())):
+                    result = [append(value, step) for value in result]
         return result
 
     def write_slot(self, key, value, refs, state):
@@ -185,6 +217,32 @@ class Evaluation:
             state[key] = merge_values(state.get(key, {}), value)
         if refs:
             state["@ref:" + key] = merge_values(state.get("@ref:" + key, {}), {r: () for r in refs})
+
+    @staticmethod
+    def map_refs(refs, actual_refs, receiver=None):
+        result = set()
+        for ref in refs:
+            if ref.startswith("@parameter|"):
+                result.update(actual_refs.get(ref.split("|", 1)[1], ()))
+            elif receiver and "|receiver:" in ref:
+                result.update(actual_refs.get(receiver, ()))
+            else:
+                result.add(ref)
+        return result
+
+    def heap_snapshot(self, state, refs):
+        result = {}
+        for ref in refs:
+            prefix = "@heap:" + ref
+            for key, value in state.items():
+                if key.startswith(prefix + ".") or key.startswith(prefix + "["):
+                    suffix = key[len(prefix):]
+                    result[(ref, suffix)] = (value, frozenset(state.get("@ref:" + key, {})))
+            for key, value in state.items():
+                if key.startswith("@ref:" + prefix + ".") or key.startswith("@ref:" + prefix + "["):
+                    suffix = key[len("@ref:" + prefix):]
+                    result.setdefault((ref, suffix), ({}, frozenset(value)))
+        return result
 
     def truth(self, node, state):
         if isinstance(node, ast.Constant) and type(node.value) is bool:
@@ -238,6 +296,8 @@ class Evaluation:
             if key and self.method_class and key.split(".")[0] == parameters(self.graph.owner)[0]:
                 return {"param:" + key: (self.step(node, "receiver field: " + key),)}
         if isinstance(node, ast.Call):
+            receiver_node = node.func.value if isinstance(node.func, ast.Attribute) else None
+            receiver_value = self.expr(receiver_node, state) if receiver_node is not None else {}
             args = [self.expr(a, state) for a in node.args]
             kwargs = {k.arg: self.expr(k.value, state) for k in node.keywords}
             name = dotted(node.func, self.bindings, self.scope, self.table)
@@ -249,21 +309,30 @@ class Evaluation:
             if name in {"str", "builtins.str"}:
                 return append(merge_values(*args, *kwargs.values()), self.step(node, "string conversion"))
             target = resolve(node.func, self.bindings, self.scope, self.functions)
-            receiver_node = node.func.value if isinstance(node.func, ast.Attribute) else None
             receiver_types = {site_type(ref) for ref in self.refs(receiver_node, state)} & self.classes.classes.keys()
             method_targets = {self.classes.method(cls, node.func.attr) for cls in receiver_types} if isinstance(node.func, ast.Attribute) else set()
             method_targets.discard(None)
             constructor = self.classes.method(name, "__init__") if name in self.classes.classes else None
             targets = method_targets | ({constructor} if constructor else set()) | ({target} if target else set())
             targets &= self.summaries.keys()
+            self.dependencies.update(targets)
             if targets and not any(isinstance(a, ast.Starred) for a in node.args) and None not in kwargs:
                 returned = {}
                 for target in sorted(targets):
                     callee = self.functions[target].owner
                     positional = [a.arg for a in (*callee.args.posonlyargs, *callee.args.args)]
                     method = target in method_targets or target == constructor
-                    actual = dict(zip(positional, ([self.expr(receiver_node, state)] + args) if method else args))
+                    actual = dict(zip(positional, ([receiver_value] + args) if method else args))
                     actual.update(kwargs)
+                    actual_refs = dict(zip(positional, ([self.refs(receiver_node, state)] + [self.refs(a, state) for a in node.args]) if method else [self.refs(a, state) for a in node.args]))
+                    actual_refs.update({k.arg: self.refs(k.value, state) for k in node.keywords})
+                    receiver_parameter = positional[0] if method and positional else None
+                    if target == constructor and receiver_parameter:
+                        actual_refs[receiver_parameter] = self.refs(node, state)
+                    for parameter, objects in actual_refs.items():
+                        for (ref, suffix), (value, _) in self.heap_snapshot(state, objects).items():
+                            key = parameter + suffix
+                            actual[key] = merge_values(actual.get(key, {}), value)
                     refs = self.refs(receiver_node, state)
                     if method and positional:
                         for ref in refs:
@@ -271,6 +340,9 @@ class Evaluation:
                             for key, value in state.items():
                                 if key.startswith(prefix):
                                     alias = positional[0] + "." + key[len(prefix):]
+                                    if isinstance(receiver_node, ast.Name):
+                                        for step in state.get("@ref:" + receiver_node.id, {}).get(ref, ()):
+                                            value = append(value, step)
                                     actual[alias] = merge_values(actual.get(alias, {}), value)
                         if self.method_class and isinstance(receiver_node, ast.Name) and receiver_node.id == parameters(self.graph.owner)[0]:
                             for value in [self.summaries[target].returned, *self.summaries[target].sinks.values(), *self.summaries[target].fields.values()]:
@@ -281,14 +353,22 @@ class Evaluation:
                                         actual[base] = {"param:" + field: (self.step(node, "receiver field: " + field),)}
                     summary = self.summaries[target]
                     for key, value in summary.sinks.items():
-                        self.record(key, self.substitute(value, actual, node))
+                        self.record(key, self.substitute(value, actual, node, positional[0] if method and positional else None))
                     if method:
                         if target == constructor:
                             refs = self.refs(node, state)
                         for ref in refs:
                             for field, value in summary.fields.items():
                                 self.write_slot("@heap:" + ref + "." + field, self.substitute(value, actual, node), (), state)
-                    returned = merge_values(returned, append(self.substitute(summary.returned, actual, node), self.step(node, f"return from {target}")))
+                    mapped = self.map_refs(summary.returned_refs, actual_refs, receiver_parameter)
+                    call_key = "@callref:" + str(id(node))
+                    if mapped:
+                        state[call_key] = merge_values(state.get(call_key, {}), {r: () for r in mapped})
+                    for (ref, suffix), (value, field_refs) in summary.heap.items():
+                        for dest in self.map_refs({ref}, actual_refs, receiver_parameter):
+                            self.write_slot("@heap:" + dest + suffix, self.substitute(value, actual, node),
+                                            self.map_refs(field_refs, actual_refs, receiver_parameter), state)
+                    returned = merge_values(returned, append(self.substitute(summary.returned, actual, node, positional[0] if method and positional else None), self.step(node, f"return from {target}")))
                 return returned
             if name in self.classes.classes:
                 return {}
@@ -325,8 +405,7 @@ class Evaluation:
                 self.record((self.graph.path, node.lineno, node.col_offset, sink),
                             append(value, self.step(node, "sink: " + sink)))
             # Unknown functions are not sanitizers. Receiver propagation handles text methods.
-            receiver = self.expr(node.func.value, state) if isinstance(node.func, ast.Attribute) else {}
-            return append(unconstrain(merge_values(receiver, *args, *kwargs.values())), self.step(node, "call result"))
+            return append(unconstrain(merge_values(receiver_value, *args, *kwargs.values())), self.step(node, "call result"))
         if isinstance(node, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
             return {}  # separate lexical scope not modeled
         value = merge_values(*(self.expr(child, state) for child in ast.iter_child_nodes(node)))
@@ -343,6 +422,11 @@ class Evaluation:
             return result
         if isinstance(stmt, ast.Return):
             self.returned = merge_values(self.returned, append(self.expr(stmt.value, result), self.step(stmt, "return value")))
+            refs = self.refs(stmt.value, result)
+            self.returned_refs.update(refs)
+            for key, (value, targets) in self.heap_snapshot(result, refs).items():
+                prev, old_refs = self.returned_heap.get(key, ({}, frozenset()))
+                self.returned_heap[key] = (merge_values(prev, value), old_refs | targets)
         elif isinstance(stmt, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
             if stmt.value is not None:
                 value = self.expr(stmt.value, result)
@@ -352,11 +436,23 @@ class Evaluation:
                     for name in target_names(target):
                         assigned = merge_values(value, state.get(name, {})) if isinstance(stmt, ast.AugAssign) else value
                         result[name] = append(assigned, self.step(stmt, "assignment: " + name))
-                        result["@ref:" + name] = {r: () for r in refs}
+                        previous_refs = result.get("@ref:" + stmt.value.id, {}) if isinstance(stmt.value, ast.Name) else {}
+                        result["@ref:" + name] = {r: previous_refs.get(r, ()) + (self.step(stmt, f"alias binding: {name} = {stmt.value.id}"),)
+                                                if isinstance(stmt.value, ast.Name) and name != stmt.value.id else previous_refs.get(r, ())
+                                                for r in refs}
+                        # Keep reference evidence bounded even in aliasing loops.
+                        result["@ref:" + name] = {r: chain[:MAX_STEPS] for r, chain in result["@ref:" + name].items()}
                         result["@truth:" + name] = self.truth(stmt.value, state) if not isinstance(stmt, ast.AugAssign) else {"?": ()}
                     for key in self.locations(target, result):
                         label = field_name(target) or "container element"
-                        self.write_slot(key, append(value, self.step(stmt, "assignment: " + label)), refs, result)
+                        evidence = value
+                        if isinstance(target, (ast.Attribute, ast.Subscript)) and isinstance(target.value, ast.Name):
+                            alias = result.get("@ref:" + target.value.id, {})
+                            for r, chain in alias.items():
+                                if key.startswith("@heap:" + r + ".") or key.startswith("@heap:" + r + "["):
+                                    for step in chain:
+                                        evidence = append(evidence, step)
+                        self.write_slot(key, append(evidence, self.step(stmt, "assignment: " + label)), refs, result)
         elif block.kind == "loop-bind":
             value = self.expr(stmt.iter, result)
             for name in definitions(block):
@@ -382,6 +478,8 @@ class Evaluation:
         initial = {name: {"param:" + name: (TraceStep(self.graph.path, self.graph.blocks[0].line,
                                                      "parameter: " + name),)}
                    for name in parameters(self.graph.owner)}
+        for name in parameters(self.graph.owner):
+            initial["@ref:" + name] = {"@parameter|" + name: ()}
         receiver_ref = None
         if self.method_class and parameters(self.graph.owner):
             receiver = parameters(self.graph.owner)[0]
@@ -396,7 +494,12 @@ class Evaluation:
         if receiver_ref:
             prefix = "@heap:" + receiver_ref + "."
             fields = {k[len(prefix):]: v for k, v in states.get(1, {}).items() if k.startswith(prefix)}
-        return Summary(self.returned, self.sinks, fields)
+        parameter_refs = {"@parameter|" + n for n in parameters(self.graph.owner)}
+        heap = dict(self.returned_heap)
+        for key, (value, refs) in self.heap_snapshot(states.get(1, {}), parameter_refs).items():
+            old, old_refs = heap.get(key, ({}, frozenset()))
+            heap[key] = (merge_values(old, value), old_refs | refs)
+        return Summary(self.returned, self.sinks, fields, frozenset(self.returned_refs), heap)
 
 
 def analyze(sources, cfgs=None):
@@ -428,7 +531,7 @@ def analyze(sources, cfgs=None):
                 functions[key] = by_owner[id(method)]
                 method_classes[id(method)] = class_id
         try:
-            table = symtable.symtable(source.text, path, "exec")
+            table = source.lexical_table
         except (ValueError, SyntaxError, RecursionError):
             errors.append(ScanError(path, "cannot build lexical table for taint analysis"))
             continue
@@ -438,7 +541,8 @@ def analyze(sources, cfgs=None):
                 scopes.update({(c.get_name(), c.get_lineno()): c for c in cls_table.get_children() if c.get_type() == "function"})
         environments[path] = (name, table, scopes)
         modules.extend(g for g in graphs if isinstance(g.owner, ast.Module))
-    bindings = {path: global_bindings(name, source_index[path], {**functions, **{c.rsplit(".", 1)[0] + ":" + c.rsplit(".", 1)[1]: None for c in classes.classes}})
+    known = {**functions, **{c.rsplit(".", 1)[0] + ":" + c.rsplit(".", 1)[1]: None for c in classes.classes}}
+    bindings = {path: global_bindings(name, source_index[path], known)
                 for path, (name, _, _) in environments.items()}
     summaries = {key: Summary({}, {}) for key in functions}
 
@@ -446,22 +550,41 @@ def analyze(sources, cfgs=None):
         _, table, scopes = environments[graph.path]
         scope = None if isinstance(graph.owner, ast.Module) else scopes.get((graph.owner.name, graph.owner.lineno))
         if scope is None and not isinstance(graph.owner, ast.Module):
-            return Summary({}, {})
-        return Evaluation(graph, bindings[graph.path], scope, table, functions, current, classes, method_classes.get(id(graph.owner))).run()
+            return Summary({}, {}), set()
+        evaluation = Evaluation(graph, bindings[graph.path], scope, table, functions, current, classes, method_classes.get(id(graph.owner)))
+        result = evaluation.run()
+        return result, evaluation.dependencies
 
+    # Synchronous dirty worklist: unchanged summaries and their unrelated callers
+    # are reused. Every consulted summary (even empty) records a dependency.
+    from collections import defaultdict
+    callers = defaultdict(set)
+    dependencies = {}
+    dirty = set(functions)
     for _ in range(MAX_ROUNDS):
-        updated = {}
-        for key, graph in functions.items():
+        updates = {}
+        for key in sorted(dirty):
+            graph = functions[key]
             if graph.path not in environments:
                 continue
             try:
-                updated[key] = evaluate(graph, summaries)
+                result, used = evaluate(graph, summaries)
             except (ValueError, RecursionError):
                 errors.append(ScanError(graph.path, "taint analysis scope budget exceeded"))
-                updated[key] = Summary({}, {})
-        if updated == summaries:
+                result, used = Summary({}, {}), set()
+            for dep in dependencies.get(key, set()) - used:
+                callers[dep].discard(key)
+            for dep in used:
+                callers[dep].add(key)
+            dependencies[key] = used
+            if result != summaries[key]:
+                updates[key] = result
+        if not updates:
             break
-        summaries = updated
+        summaries.update(updates)
+        dirty = set().union(*(callers[key] for key in updates))
+        if not dirty:
+            break
     else:
         errors.append(ScanError(".", "taint summary iteration bound reached; analysis incomplete"))
     sinks = {}
@@ -472,7 +595,7 @@ def analyze(sources, cfgs=None):
         collect(summary)
     for graph in modules:
         try:
-            collect(evaluate(graph, summaries))
+            collect(evaluate(graph, summaries)[0])
         except (ValueError, RecursionError):
             errors.append(ScanError(graph.path, "taint analysis module budget exceeded"))
     findings = []

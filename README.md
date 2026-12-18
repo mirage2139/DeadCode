@@ -7,7 +7,7 @@ environment diagnostics and repository checks into a single read-only report.
 It is an early independent project, not a distribution of the existing
 [deadcode](https://pypi.org/project/deadcode/) package.
 
-> Status: pre-alpha (`0.1.0.dev6`). Install from this repository, not from PyPI.
+> Status: pre-alpha (`0.1.0.dev7`). Install from this repository, not from PyPI.
 > Findings are review candidates, not proof of vulnerabilities or dead code.
 
 ## Quick start
@@ -120,8 +120,9 @@ The experimental may-taint engine models selected sources, sinks and transformat
   (DC211), possible SQL execution through execute/executemany/executescript
   (DC212), and selected file path operations (DC213).
 - Direct module-level functions and selected project-local instance methods,
-  including constructor fields, local object aliases, single-inheritance lookup,
-  and weak allocation-site heap updates. Known list/tuple/dict slots and
+  including constructor fields, local object aliases, static C3 lookup for known project-local bases,
+  and weak allocation-site heap updates. Direct function summaries carry selected returned references
+  and parameter-field effects; aliases and factory-returned objects are modeled within the supported subset. Known list/tuple/dict slots and
   nested reads/writes are tracked, with wildcard slots for unknown indices.
 - Boolean constant propagation and branch-edge refinement for modeled Boolean
   facts. This does not solve general path predicates.
@@ -154,7 +155,7 @@ for finding in report.findings:
 ```
 
 Scope limits are detailed in [architecture](docs/architecture.md). Findings
-are hypotheses, not proof of exploitability. Dynamic dispatch, interprocedural object identity, global state, general container
+are hypotheses, not proof of exploitability. Dynamic dispatch, general interprocedural object identity, global state, general container
 mutation, nested functions, exception matching, arbitrary sanitizer contracts and
 framework behavior are not fully modeled. Absence of findings is not assurance.
 
@@ -180,17 +181,66 @@ is a regression check, not an estimate of real-world precision or recall.
 ```powershell
 deadcode-suite profile . --repeat 3
 deadcode-suite profile . --repeat 3 --format json
+deadcode-suite profile . --repeat 3 --incremental --timing-only
 ```
 
 Profile reports median wall time across repeated code/security/architecture scans,
-stage medians and a separate tracemalloc peak (Python allocations, not process RSS).
-It never imports target code. For same-input dev5/dev6 comparisons use
-`benchmarks/compare_versions.py --baseline PATH_TO_DEV5_SRC PROJECT` with trusted
+stage medians, percentages, AST node count, throughput and a separate tracemalloc peak (Python allocations, not process RSS). Use --timing-only to skip memory instrumentation. Incremental profiling keeps a process-local cache and reports the last timed pass cache statistics.
+It never imports target code. For same-input release comparisons use
+`benchmarks/compare_versions.py --baseline PATH_TO_BASELINE_SRC PROJECT` with trusted
 DeadCode source directories. Optional `benchmarks/compare_tools.py PROJECT`
 compares separate security/code CLI runs with installed Bandit and Vulture; those
 tools are not DeadCode runtime dependencies. Different rule sets mean finding
 counts cannot establish precision, recall or superiority. See
 [benchmark notes](docs/benchmarks.md) for measured examples and limitations.
+
+## Incremental SDK, Git diff, baselines and SARIF
+
+```powershell
+deadcode-suite audit . --diff HEAD
+deadcode-suite audit . --write-baseline deadcode-baseline.json --fail-on never
+deadcode-suite audit . --baseline deadcode-baseline.json
+deadcode-suite security . --format sarif > deadcode.sarif
+```
+
+Diff mode requires a Git repository root. It analyzes the full project and
+filters findings by changed path or representative trace path, including
+untracked non-ignored files. This is not changed-line analysis: an unchanged
+file can have a new finding without a trace to a changed file, so keep periodic
+full audits. Git is called read-only with external diff/text conversion disabled.
+Diff/baseline restrict the findings considered by exit thresholds; scan errors
+are never suppressed. `--min-severity` is display-only as before.
+
+A baseline records counts of stable finding fingerprints without source snippets
+or line numbers. It uses the same engine version and check selection; identical
+findings are counted separately. It is not a permanent approval of a code
+location. The baseline must be explicitly supplied, and creation refuses an
+incomplete scan or an existing file. Preserve it as a trusted CI artifact;
+do not load an attacker-controlled baseline. SARIF 2.1.0 includes locations,
+confidence, severity, code flows and incomplete execution notifications; no
+source-context text is embedded. Upload to code scanning separately.
+
+```python
+from deadcode_suite import Analyzer, to_sarif, baseline_data, apply_baseline
+
+analyzer = Analyzer("./project", incremental=True)
+first = analyzer.run()
+# Edit project files between calls.
+second = analyzer.run()
+print(analyzer.cache.stats())
+print(to_sarif(second))
+new = apply_baseline(second, baseline_data(first))
+```
+
+Incremental mode uses bounded, process-local AST, CFG, lexical-table and AST
+node indexes keyed by project/path and validated against current decoded
+content (SHA-256 plus equality), not timestamps. Every scan still reads the
+files, invalidates removed/unreadable/changed sources, and recomputes project-wide
+analysis and metadata so cross-module changes are not silently ignored.
+No pickle, persisted AST, executable cache files or cross-process cache is used.
+The cache limits source text to 32 MiB/256 files by default, not total Python
+heap memory. Use a new Analyzer for changed configuration; do not share
+one Analyzer concurrently between threads. The default CLI scan remains stateless.
 
 ## Environment selection
 

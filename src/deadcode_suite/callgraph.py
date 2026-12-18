@@ -1,5 +1,6 @@
 """Best-effort graph of project-local module-level functions, without importing code."""
 import ast
+import builtins
 from collections import Counter
 from dataclasses import asdict, dataclass
 from pathlib import PurePosixPath
@@ -33,6 +34,10 @@ class CallGraph:
     unresolved_calls: int
     coverage_notes: tuple[str, ...]
     errors: tuple[ScanError, ...] = ()
+    builtin_calls: int = 0
+    external_calls: int = 0
+    dynamic_calls: int = 0
+    constructor_calls: int = 0
 
     def to_dict(self):
         return {
@@ -42,6 +47,7 @@ class CallGraph:
             "reachable": list(self.reachable),
             "unreachable": list(self.unreachable),
             "unresolved_calls": self.unresolved_calls,
+            "call_classification": {"builtin": self.builtin_calls, "external": self.external_calls, "dynamic": self.dynamic_calls, "constructor_without_modeled_init": self.constructor_calls},
             "coverage_notes": list(self.coverage_notes),
             "errors": [asdict(error) for error in self.errors],
         }
@@ -173,6 +179,7 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
         raise ValueError(f"unknown graph entry points: {', '.join(sorted(unknown))}")
     edges = set()
     unresolved = 0
+    classifications = Counter()
 
     def inspect(body, caller, bindings, scope, method_owner=None):
         nonlocal unresolved
@@ -247,6 +254,16 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
                 targets = modeled.get(id(item), set()) | ({target} if target else set())
                 if not targets:
                     unresolved += 1
+                    qualified_name = dotted(item.func, bindings, scope, table)
+                    root = qualified_name.split(".")[0]
+                    if qualified_name in class_index.classes:
+                        classifications["constructor"] += 1
+                    elif (qualified_name.startswith("builtins.") and hasattr(builtins, qualified_name.split(".")[-1])) or ("." not in qualified_name and hasattr(builtins, qualified_name)):
+                        classifications["builtin"] += 1
+                    elif qualified_name and any(v == qualified_name or qualified_name.startswith(v + ".") for v in bindings.values()) and not any(qualified_name == m or qualified_name.startswith(m + ".") for m in grouped):
+                        classifications["external"] += 1
+                    else:
+                        classifications["dynamic"] += 1
                     continue
                 for target in targets:
                     edges.add(Edge(caller, target, "call"))
@@ -263,7 +280,7 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
     for name, source in modules.items():
         bindings = global_bindings(name, source, {**functions, **class_keys})
         try:
-            table = symtable.symtable(source.text, source.path, "exec")
+            table = source.lexical_table
         except (SyntaxError, ValueError, RecursionError) as exc:
             notes.add("Some lexical scopes could not be resolved.")
             errors.append(ScanError(source.path, f"cannot build symbol table ({type(exc).__name__})"))
@@ -314,10 +331,11 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
             pending.extend(adjacency[key] - reachable)
     notes.add("Module-level functions and selected instance methods use simple global bindings and local allocation-site aliases; "
               "nested scopes, general dynamic dispatch and local imports can hide edges.")
-    notes.add("Unresolved calls include external libraries and builtins; unreachable is relative to observed roots, not proof of dead code.")
+    notes.add("Legacy unresolved count includes builtins, imported external targets, constructors without modeled init and dynamic/unresolved calls; classifications are heuristic. Unreachable is relative to observed roots.")
     return CallGraph(tuple(functions[k] for k in sorted(functions)), tuple(sorted(edges)),
                      tuple(sorted(roots)), tuple(sorted(reachable)),
-                     tuple(sorted(functions.keys() - reachable)), unresolved, tuple(sorted(notes)), tuple(errors))
+                     tuple(sorted(functions.keys() - reachable)), unresolved, tuple(sorted(notes)), tuple(errors),
+                     classifications["builtin"], classifications["external"], classifications["dynamic"], classifications["constructor"])
 
 
 def unreachable_findings(graph: CallGraph):

@@ -13,12 +13,12 @@ def analyze(source: Source, config: Config):
 
     # A same-name reference anywhere in the file suppresses the heuristic.
     # Restrict to module imports and skip package re-exports / explicit aliases.
-    referenced = {n.id for n in ast.walk(source.tree)
+    referenced = {n.id for n in source.nodes
                   if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
-    strings = {n.value for n in ast.walk(source.tree)
+    strings = {n.value for n in source.nodes
                if isinstance(n, ast.Constant) and isinstance(n.value, str)}
     dynamic = any(isinstance(n, ast.Name) and n.id in {"globals", "locals", "eval", "exec"}
-                  for n in ast.walk(source.tree))
+                  for n in source.nodes)
     if not source.path.endswith("__init__.py"):
         for node in source.tree.body:
             if isinstance(node, (ast.Import, ast.ImportFrom)):
@@ -32,7 +32,7 @@ def analyze(source: Source, config: Config):
                                       "Check side effects, dynamic access and public exports before removing.",
                                       "low" if dynamic else "medium")
 
-    for owner in ast.walk(source.tree):
+    for owner in source.nodes:
         for _, body in ast.iter_fields(owner):
             if not isinstance(body, list) or not body or not all(isinstance(n, ast.stmt) for n in body):
                 continue
@@ -44,7 +44,7 @@ def analyze(source: Source, config: Config):
                     break
                 terminated = isinstance(node, (ast.Return, ast.Raise, ast.Break, ast.Continue))
 
-    for node in ast.walk(source.tree):
+    for node in source.nodes:
         if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
         complexity = 1

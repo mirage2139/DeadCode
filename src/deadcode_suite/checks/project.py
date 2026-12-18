@@ -1,7 +1,6 @@
 """Local dependency metadata, interpreter and repository checks."""
 import importlib.metadata as metadata
 from pathlib import Path
-import platform
 import tomllib
 
 from packaging.requirements import Requirement, InvalidRequirement
@@ -11,9 +10,11 @@ from packaging.utils import canonicalize_name
 
 from ..fileio import read_text
 from ..model import Finding, ScanError
+from ..environment import select_environment, Environment
+import platform
 
 
-def inspect_project(root: Path, checks: tuple[str, ...]):
+def inspect_project(root: Path, checks: tuple[str, ...], *, environment: str = "auto"):
     findings, errors = [], []
 
     def issue(rule, category, path, message, recommendation, severity="low", line=1):
@@ -54,12 +55,23 @@ def inspect_project(root: Path, checks: tuple[str, ...]):
         except (tomllib.TOMLDecodeError, ValueError):
             errors.append(ScanError("pyproject.toml", "invalid project metadata"))
             project = {}
-    if "env" in checks and "requires-python" in project:
+    selected = None
+    if "env" in checks:
         try:
-            supported = SpecifierSet(project["requires-python"]).contains(platform.python_version(), prereleases=True)
+            selected = select_environment(root, environment)
+            if selected.packages is not None:
+                issue("DC504", "env", selected.label + "/pyvenv.cfg",
+                      f"Using project environment metadata: {selected.label} (Python {selected.python_version}).",
+                      "Use --environment active to inspect the scanner interpreter instead.", "info")
+        except (OSError, ValueError, UnicodeError) as exc:
+            errors.append(ScanError(".", f"cannot inspect selected environment: {exc}"))
+    marker_env = (selected or Environment("scanner interpreter", platform.python_version(), None)).marker_environment()
+    if selected is not None and "requires-python" in project:
+        try:
+            supported = SpecifierSet(project["requires-python"]).contains(selected.python_version, prereleases=True)
             if not supported:
                 issue("DC501", "env", "pyproject.toml",
-                      "Scanner interpreter does not satisfy requires-python.",
+                      "Selected interpreter does not satisfy requires-python.",
                       "Run the scanner in a supported Python environment.", "medium")
         except (InvalidSpecifier, TypeError, AttributeError):
             errors.append(ScanError("pyproject.toml", "invalid requires-python specifier"))
@@ -92,7 +104,7 @@ def inspect_project(root: Path, checks: tuple[str, ...]):
         except InvalidRequirement:
             errors.append(ScanError(path, f"invalid or unsupported requirement at line {line}"))
             continue
-        if req.marker and not req.marker.evaluate({"extra": ""}):
+        if req.marker and not req.marker.evaluate(marker_env):
             continue
         key = (path, canonicalize_name(req.name), frozenset(req.extras),
                str(req.specifier), str(req.marker), req.url)
@@ -105,17 +117,19 @@ def inspect_project(root: Path, checks: tuple[str, ...]):
         if "dependencies" in checks and not req.specifier and not req.url:
             issue("DC302", "dependencies", path, f"Unconstrained dependency: {req.name}.",
                   "Consider compatible version bounds and reproducible application locks.", "info", line)
-        if "env" in checks:
+        if selected is not None:
             try:
-                version = metadata.version(req.name)
+                version = selected.version(req.name)
             except metadata.PackageNotFoundError:
-                issue("DC502", "env", path, f"Dependency not installed in scanner interpreter: {req.name}.",
+                message = (f"Dependency not installed in {selected.label}: {req.name}." if selected.packages is None
+                           else f"No installed distribution metadata in {selected.label}: {req.name}.")
+                issue("DC502", "env", path, message,
                       "Install dependencies in the intended environment.", "medium", line)
                 continue
             try:
                 if req.specifier and not req.specifier.contains(version, prereleases=True):
                     issue("DC503", "env", path, f"Installed version of {req.name} violates declared constraint.",
-                          "Reconcile the active environment with declared dependencies.", "medium", line)
+                          "Reconcile the selected environment with declared dependencies.", "medium", line)
             except InvalidVersion:
                 errors.append(ScanError(path, f"invalid installed version for {req.name}"))
     return findings, errors

@@ -41,7 +41,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="deadcode-suite", description="Read-only Python and repository analysis")
     release = __version__
     parser.add_argument("--version", action="version", version=release)
-    parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", *CHECKS))
+    parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", "graph", *CHECKS))
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument("--format", choices=("text", "json"), default="text")
     parser.add_argument("--fail-on", choices=(*SEVERITIES, "never"), default="high")
@@ -51,7 +51,14 @@ def main(argv=None) -> int:
     parser.add_argument("--min-severity", choices=SEVERITIES, default="info",
                         help="hide lower-severity findings (does not change exit status)")
     parser.add_argument("--context", action="store_true", help="show scanned source lines in text (may contain sensitive code)")
+    parser.add_argument("--closed-world", action="store_true", help="report functions not reachable from modeled graph roots")
+    parser.add_argument("--entry-point", action="append", default=[], metavar="MODULE:FUNCTION",
+                        help="additional call graph root (repeatable)")
+    parser.add_argument("--environment", default="auto", metavar="AUTO|ACTIVE|PATH",
+                        help="inspect a project virtual environment or scanner interpreter")
     args = parser.parse_args(argv)
+    if (args.closed_world or args.entry_point) and args.command not in ("audit", "scan", "code", "graph"):
+        parser.error("graph options require audit, scan, code or graph")
     if args.context and args.format == "json":
         parser.error("--context is only supported for text output")
     snapshots = {} if args.context else None
@@ -66,7 +73,29 @@ def main(argv=None) -> int:
         return replace(report, findings=visible), len(report.findings) - len(visible), redacted
 
     try:
-        analyzer = Analyzer(args.path, checks=None if args.command in ("scan", "audit") else [args.command])
+        analyzer = Analyzer(args.path, checks=None if args.command in ("scan", "audit") else ["code"] if args.command == "graph" else [args.command],
+                            closed_world=args.closed_world or bool(args.entry_point), entry_points=args.entry_point, environment=args.environment)
+        if args.command == "graph":
+            graph, errors = analyzer.graph()
+            if args.format == "json":
+                from dataclasses import asdict
+                data = graph.to_dict()
+                data["errors"] = [asdict(error) for error in errors]
+                print(json.dumps(data, indent=2, ensure_ascii=True))
+            else:
+                print(f"DEADCODE CALL GRAPH | {len(graph.functions)} functions | {len(graph.edges)} edges")
+                print("Roots: " + (", ".join(graph.roots) or "(none observed)"))
+                for edge in graph.edges:
+                    print(f"  {edge.caller} --{edge.kind}--> {edge.callee}")
+                print(f"Reachable: {len(graph.reachable)} | Not modeled as reachable: {len(graph.unreachable)}")
+                for name in graph.unreachable:
+                    print(f"  ? {name}")
+                print(f"Unresolved calls: {graph.unresolved_calls}")
+                for note in graph.coverage_notes:
+                    print(f"  Note: {note}")
+                for error in errors:
+                    print(f"  Scan error: {json.dumps(error.path)}: {json.dumps(error.message)}")
+            return 2 if errors else 0
         if args.format == "text" and not args.plain and is_terminal(sys.stdout):
             with virtual_terminal(sys.stdout) as vt:
                 terminal = Terminal(colors=vt and "NO_COLOR" not in os.environ,
@@ -78,7 +107,7 @@ def main(argv=None) -> int:
                 result = exit_status(report, args.fail_on)
                 visible, hidden, redacted = view(report)
                 terminal.report(visible, time.monotonic() - start, result, verbose=args.verbose,
-                                sources=snapshots, hidden=hidden, redacted=redacted)
+                                sources=snapshots, hidden=hidden, redacted=redacted, total_summary=report.to_dict()["summary"])
                 return result
         report = analyzer.run(on_source=capture if args.context else None)
         visible, hidden, redacted = view(report)
@@ -87,9 +116,12 @@ def main(argv=None) -> int:
             if hidden:
                 data["hidden_findings"] = hidden
                 data["total_findings"] = len(report.findings)
+                data["total_summary"] = report.to_dict()["summary"]
             print(json.dumps(data, indent=2, ensure_ascii=True))
         else:
             plain_report(visible, sources=snapshots, redacted=redacted, hidden=hidden)
+            if hidden:
+                print("Total severity: " + " | ".join(f"{level.upper()} {count}" for level, count in reversed(list(report.to_dict()["summary"].items()))))
         return exit_status(report, args.fail_on)
     except KeyboardInterrupt:
         print("\nAnalysis interrupted.", file=sys.stderr)

@@ -29,7 +29,9 @@ def discover(root: Path, config: Config) -> tuple[list[Source], list[ScanError]]
     for directory, dirs, files in os.walk(root, followlinks=False, onerror=walk_error):
         current = Path(directory)
         dirs[:] = sorted(d for d in dirs if d not in DEFAULT_EXCLUDES
-                         and not (current / d).is_symlink() and not excluded(current / d))
+                         and not (current / d).is_symlink()
+                         and not getattr(current / d, "is_junction", lambda: False)()
+                         and not (current / d / "pyvenv.cfg").is_file() and not excluded(current / d))
         for filename in sorted(files):
             path = current / filename
             if path.suffix != ".py" or path.is_symlink() or excluded(path):

@@ -11,7 +11,8 @@
 ## 0.2 — Code intelligence
 
 - [x] Initial project-wide name index and lexical scope checks for candidate unused definitions and bindings.
-- [ ] Scope-aware import resolution, call graph and deeper reachability.
+- [x] Initial direct module-level call/reference graph and opt-in reachability with explicit roots.
+- [ ] Scope-aware local import resolution, methods and deeper reachability.
 - Better module resolution, explicit entry points, framework-aware exclusions.
 - Incremental scanning, baselines, diff-aware reporting and project metrics.
 - Document and validate SARIF output.
@@ -19,6 +20,7 @@
 ## 0.3 — Security and EnvGuard
 
 - [x] Initial dynamic query, TLS and credential literal heuristics.
+- [x] Password-like weak hash and silent exception heuristics; offline virtual environment selection.
 - [ ] Taint-aware rules and broader secret detection with redaction.
 - OSV/advisory-backed vulnerability checks and dependency graph.
 - Lockfile, optional groups and reproducibility support.

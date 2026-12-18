@@ -7,7 +7,7 @@ environment diagnostics and repository checks into a single read-only report.
 It is an early independent project, not a distribution of the existing
 [deadcode](https://pypi.org/project/deadcode/) package.
 
-> Status: pre-alpha (`0.1.0.dev2`). Install from this repository, not from PyPI.
+> Status: pre-alpha (`0.1.0.dev3`). Install from this repository, not from PyPI.
 > Findings are review candidates, not proof of vulnerabilities or dead code.
 
 ## Quick start
@@ -55,17 +55,60 @@ without color or animation. Ctrl+C cancels the scan (exit 130).
 | Command | Current native checks |
 | --- | --- |
 | `code` | Potential unused imports, module-level functions/classes, unread local bindings/parameters, unreachable statements and branching complexity |
-| `security` | Dynamic execution, shell subprocess calls, risky deserialization, legacy hashes, bare except, disabled TLS verification, dynamic query construction and possible hardcoded credentials |
+| `security` | Dynamic execution, shell subprocess calls, risky deserialization, legacy hashes, password-like weak hashing, bare/suppressed except, disabled TLS verification, dynamic query construction and possible hardcoded credentials |
 | `architecture` | Potential cycles between identifiable local Python modules |
 | `dependencies` | Duplicate and unconstrained direct dependency declarations |
-| `env` | Compare declared Python and direct package versions with the scanner's active interpreter |
+| `env` | Compare declared Python and direct packages against project virtual environment metadata or the active interpreter |
 | `repo` | Presence of conventional README, license, gitignore and test locations |
 | `audit`, `scan` | All six categories in one report |
 
 All checks operate locally. The scanner does not import, execute or modify the
 target's Python code, install its dependencies or send source to a service.
-It does not provide CVE detection, a resolved call graph, taint analysis, program tracing or a
+It does not provide CVE detection, a fully resolved call graph, taint analysis, program tracing or a
 production-readiness certification.
+
+## Call graph and reachability
+
+```powershell
+deadcode-suite graph .\broken_project
+deadcode-suite graph .\broken_project --entry-point app:error_handler
+deadcode-suite audit .\broken_project --closed-world
+deadcode-suite graph . --format json > graph.json
+```
+
+The graph identifies project-local module-level functions, direct calls and
+function references under simple global bindings. It includes observed roots
+from module-level references, decorated definitions, literal `__all__` exports
+and explicit `--entry-point module:function` options (repeatable).
+
+The optional closed-world mode replaces overlapping DC104 candidates with DC108
+reachability candidates, including otherwise referenced functions in unreachable
+chains. Supplying an explicit entry point on a code/audit command also enables
+this mode. It is not proof of dead code; unresolved calls, external users,
+framework registration, methods and nested scopes are not fully modeled.
+The ordinary audit remains open-world.
+
+## Environment selection
+
+```powershell
+deadcode-suite env .
+deadcode-suite audit . --environment .venv
+deadcode-suite env . --environment active
+```
+
+Auto-selection looks for project-local `.venv`, `venv` or `env` with
+`pyvenv.cfg`. It reads Python version and `dist-info/METADATA` directly
+without launching the target interpreter or importing its packages. Multiple
+candidates require an explicit choice unless one matches the active interpreter.
+Unsupported metadata or unreadable environments produce incomplete results.
+Explicit environment paths must be within the project. Offline checks do not
+model inherited system packages, egg metadata, additional paths defined by .pth,
+editable import hooks or other platforms. Without a local environment, the
+scanner's active interpreter is used. Use `--environment active` to override.
+
+Filtered terminal summaries include the full severity totals and separately
+report visible and hidden findings. Filtered JSON keeps the visible summary and
+adds `total_summary` and `total_findings`.
 
 ## Python SDK
 
@@ -84,7 +127,7 @@ for finding in report.findings:
 print(report.to_dict()["summary"])
 ```
 
-Omit `checks` to run all categories; omit `config` to read project settings.
+Get a graph with `Analyzer('./project', entry_points=['app:main']).graph()`, which returns a graph and scan errors. Omit `checks` to run all categories; omit `config` to read project settings.
 
 ## Configuration
 
@@ -95,6 +138,8 @@ Add to the target's `pyproject.toml`:
 exclude = ["generated", "vendor/*"]
 ignore = ["DC302"]
 complexity_threshold = 12
+# Optional, used for graph / closed-world analysis:
+entry_points = []
 ```
 
 Exclusions match relative POSIX paths or individual names using glob matching.

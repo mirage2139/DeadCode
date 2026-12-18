@@ -16,9 +16,10 @@ class Config:
     exclude: tuple[str, ...] = ()
     ignore: tuple[str, ...] = ()
     complexity_threshold: int = 10
+    entry_points: tuple[str, ...] = ()
 
     def __post_init__(self):
-        for name in ("exclude", "ignore"):
+        for name in ("exclude", "ignore", "entry_points"):
             value = getattr(self, name)
             if not isinstance(value, (tuple, list)) or not all(
                 isinstance(item, str) and item for item in value
@@ -38,7 +39,7 @@ class Config:
         table = tool.get("deadcode-suite", {})
         if not isinstance(table, dict):
             raise ValueError("tool.deadcode-suite must be a TOML table")
-        unknown = set(table) - {"exclude", "ignore", "complexity_threshold"}
+        unknown = set(table) - {"exclude", "ignore", "complexity_threshold", "entry_points"}
         if unknown:
             raise ValueError(f"unknown configuration keys: {', '.join(sorted(unknown))}")
         return cls(**table)

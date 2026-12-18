@@ -161,11 +161,11 @@ class Terminal:
         return Spinner(self.stream, self.width, self.animate)
 
     def report(self, report: Report, elapsed: float, exit_code: int, *, verbose: bool,
-               sources=None, redacted=None, hidden=0):
+               sources=None, redacted=None, hidden=0, total_summary=None):
         state = "INCOMPLETE" if not report.complete else "COMPLETE"
         self.line(self.style(f"  [{state}]", "ok" if report.complete else "error"))
         self.wrapped(f"Python files: {report.files_analyzed} | Checks: {len(report.checks)} | {format_duration(elapsed)}")
-        counts = report.to_dict()["summary"]
+        counts = total_summary if total_summary is not None else report.to_dict()["summary"]
         for level in reversed(SEVERITIES):
             items = [item for item in report.findings if item.severity == level]
             if not items:
@@ -195,6 +195,6 @@ class Terminal:
                                    for level in reversed(SEVERITIES)) if self.width >= 42
                   else "  " + " ".join(f"{level[0].upper()}:{counts[level]}" for level in reversed(SEVERITIES)))
         if hidden:
-            self.wrapped(f"{hidden} additional findings hidden by display filter; exit status uses all findings.")
+            self.wrapped(f"Showing {len(report.findings)} of {len(report.findings) + hidden} findings; {hidden} hidden. Totals and exit status include all.")
         status = {0: "PASS", 1: "THRESHOLD EXCEEDED", 2: "INCOMPLETE"}[exit_code]
-        self.wrapped(f"{len(report.findings)} findings | {len(report.errors)} errors | exit {exit_code}: {status}")
+        self.wrapped(f"{len(report.findings) + hidden} findings | {len(report.errors)} errors | exit {exit_code}: {status}")

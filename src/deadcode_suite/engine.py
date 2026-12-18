@@ -6,12 +6,14 @@ from .checks import architecture, code, project, security, symbols
 from .config import Config
 from .discovery import Source, discover
 from .model import Report
+from .callgraph import build_graph, unreachable_findings
 
 CHECKS = ("code", "security", "architecture", "dependencies", "env", "repo")
 
 
 class Analyzer:
-    def __init__(self, path: str | Path = ".", *, checks=None, config: Config | None = None):
+    def __init__(self, path: str | Path = ".", *, checks=None, config: Config | None = None,
+                 closed_world: bool = False, entry_points=(), environment: str = "auto"):
         self.root = Path(path).resolve()
         if not self.root.is_dir():
             raise ValueError("scan target must be an existing directory")
@@ -19,6 +21,14 @@ class Analyzer:
         if not self.checks or set(self.checks) - set(CHECKS):
             raise ValueError(f"checks must be selected from {', '.join(CHECKS)}")
         self.config = config if config is not None else Config.from_root(self.root)
+        self.closed_world = closed_world
+        self.entry_points = tuple(dict.fromkeys((*self.config.entry_points, *entry_points)))
+        self.environment = environment
+
+    def graph(self):
+        sources, errors = discover(self.root, self.config)
+        graph = build_graph(sources, self.entry_points)
+        return graph, tuple(errors) + graph.errors
 
     def run(self, *, on_stage: Callable[[str], None] | None = None,
             on_source: Callable[[Source], None] | None = None) -> Report:
@@ -42,6 +52,13 @@ class Analyzer:
             symbol_findings, symbol_errors = symbols.analyze(sources)
             findings.extend(symbol_findings)
             errors.extend(symbol_errors)
+            if self.closed_world:
+                stage("Tracing modeled call-graph reachability")
+                graph = build_graph(sources, self.entry_points)
+                covered = {(f.path, f.line) for f in graph.functions}
+                findings = [f for f in findings if f.rule != "DC104" or (f.path, f.line) not in covered]
+                findings.extend(unreachable_findings(graph))
+                errors.extend(graph.errors)
         if "security" in self.checks:
             stage("Checking security patterns")
             for source in sources:
@@ -51,7 +68,7 @@ class Analyzer:
             findings.extend(architecture.analyze(sources))
         if {"dependencies", "env", "repo"}.intersection(self.checks):
             stage("Inspecting repository and environment metadata")
-        project_findings, project_errors = project.inspect_project(self.root, self.checks)
+        project_findings, project_errors = project.inspect_project(self.root, self.checks, environment=self.environment)
         findings.extend(project_findings)
         errors.extend(project_errors)
         stage("Preparing report")

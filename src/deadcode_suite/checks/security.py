@@ -43,8 +43,14 @@ def analyze(source: Source):
                 yield issue("DC203", node, "Deserialization may execute arbitrary code.",
                             "Only deserialize trusted data or use a safe interchange format.", "high")
             if name in {"hashlib.md5", "hashlib.sha1"}:
-                yield issue("DC204", node, "Legacy hash algorithm; review security usage.",
-                            "Use a modern algorithm for security-sensitive hashing.", "low")
+                names = {child.id.lower() for child in ast.walk(node) if isinstance(child, ast.Name)}
+                names.update(child.attr.lower() for child in ast.walk(node) if isinstance(child, ast.Attribute))
+                if any(n in {"password", "passwd", "pwd", "passphrase"} or n.endswith(("_password", "_passwd", "_passphrase")) for n in names):
+                    yield issue("DC209", node, "Legacy fast hash applied to a password-like value.",
+                                "Use a dedicated password hashing algorithm such as Argon2id or scrypt.", "high")
+                else:
+                    yield issue("DC204", node, "Legacy hash algorithm; review security usage.",
+                                "Use a modern algorithm for security-sensitive hashing.", "low")
             if (name.startswith("requests.") or name.startswith("httpx.")) and any(
                 k.arg == "verify" and isinstance(k.value, ast.Constant) and k.value.value is False
                 for k in node.keywords
@@ -67,6 +73,9 @@ def analyze(source: Source):
         if isinstance(node, ast.ExceptHandler) and node.type is None:
             yield issue("DC205", node, "Bare exception handler catches termination signals too.",
                         "Catch specific expected exception types.", "low")
+        if isinstance(node, ast.ExceptHandler) and node.body and all(isinstance(stmt, ast.Pass) for stmt in node.body):
+            yield issue("DC210", node, "Exception handler silently suppresses the exception.",
+                        "Handle the expected failure explicitly or re-raise; log safely when appropriate.", "low")
         # Scope of this heuristic is deliberately narrow; never emit literal values.
         if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Constant):
             value = node.value.value

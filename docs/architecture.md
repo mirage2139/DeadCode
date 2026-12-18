@@ -45,6 +45,13 @@ The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, indep
   liveness, methods as unused definitions or path-sensitive data flow.
 - Security checks are syntactic signals; they do not track taint, prove
   exploitability, resolve all aliases or distinguish all shadowed names.
+- Call graph analysis indexes unambiguous module-level functions, simple global
+  imports, direct calls and function references. Module-level statements across
+  scanned modules, decorated functions, literal exports and configured entries
+  supply conservative roots; DFS-like reachability follows the known edges.
+  Closed-world DC108 is explicitly opt-in; its results are candidates. Methods,
+  nested functions, local imports, dynamic calls and general points-to analysis
+  are not resolved. Unresolved calls include external dependencies and builtins.
 - Architecture supports identifiable root and src-layout modules and direct
   imports (including relative imports); ambiguous module names, dynamic imports,
   namespace setup and runtime import conditions are not modeled.
@@ -53,8 +60,13 @@ The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, indep
   installs and continuations are not supported and yield incomplete reports.
   Optional groups, lockfiles, transitive conflicts, extras and nonstandard
   metadata are not analyzed. Direct URL provenance is not verified.
-- Environment checks compare against the interpreter running DeadCode, not
-  automatically against the target's virtual environment.
+- Environment selection detects conventional project virtual environments and
+  reads their pyvenv.cfg and dist-info metadata without code execution. It does
+  not resolve system-site packages, .pth paths, legacy egg or editable hooks.
+  Missing distribution metadata is not proof that a package cannot be imported.
+  Marker evaluation uses target Python version and current host platform;
+  cross-platform emulation and transitive resolution are not implemented.
+  Selection can be overridden with --environment active or a project directory.
 - Repository checks are presence heuristics, not quality or security scores.
 
 ## Extension direction

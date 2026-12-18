@@ -1,6 +1,7 @@
 """Command line entry point."""
 import argparse
-from importlib.metadata import PackageNotFoundError, version
+from dataclasses import replace
+from ._version import __version__
 import json
 import os
 import sys
@@ -8,7 +9,7 @@ import time
 
 from .engine import Analyzer, CHECKS
 from .model import Report, SEVERITIES
-from .terminal import Terminal, is_terminal, virtual_terminal
+from .terminal import Terminal, context_rows, is_terminal, virtual_terminal
 
 
 def exit_status(report: Report, fail_on: str) -> int:
@@ -20,23 +21,25 @@ def exit_status(report: Report, fail_on: str) -> int:
     return 0
 
 
-def plain_report(report: Report) -> None:
+def plain_report(report: Report, *, sources=None, redacted=None, hidden=0) -> None:
     for item in report.findings:
         print(f"{json.dumps(item.path)}:{item.line} [{item.severity.upper()}] "
               f"{item.rule} {json.dumps(item.message)}")
+        if sources is not None:
+            for number, line, selected in context_rows(item, sources, redacted or set()):
+                print(f"  {'>' if selected else ' '} {number:4} | {json.dumps(line)[1:-1]}")
         print(f"  {json.dumps(item.recommendation)[1:-1]} (confidence: {item.confidence})")
     for error in report.errors:
         print(f"INCOMPLETE {json.dumps(error.path)}: {json.dumps(error.message)}")
-    print(f"{report.files_analyzed} Python files parsed | {len(report.findings)} findings | "
+    print(f"Python files parsed: {report.files_analyzed} | {len(report.findings)} findings | "
           f"{len(report.errors)} errors")
+    if hidden:
+        print(f"{hidden} additional findings hidden; exit status uses all findings.")
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="deadcode-suite", description="Read-only Python and repository analysis")
-    try:
-        release = version("deadcode-suite")
-    except PackageNotFoundError:
-        release = "development"
+    release = __version__
     parser.add_argument("--version", action="version", version=release)
     parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", *CHECKS))
     parser.add_argument("path", nargs="?", default=".")
@@ -45,7 +48,23 @@ def main(argv=None) -> int:
     parser.add_argument("--plain", action="store_true", help="use stable plain text, without decoration")
     parser.add_argument("--no-animation", action="store_true", help="disable the live progress line")
     parser.add_argument("--verbose", "-v", action="store_true", help="include recommendations in interactive results")
+    parser.add_argument("--min-severity", choices=SEVERITIES, default="info",
+                        help="hide lower-severity findings (does not change exit status)")
+    parser.add_argument("--context", action="store_true", help="show scanned source lines in text (may contain sensitive code)")
     args = parser.parse_args(argv)
+    if args.context and args.format == "json":
+        parser.error("--context is only supported for text output")
+    snapshots = {} if args.context else None
+
+    def capture(source):
+        if snapshots is not None:
+            snapshots[source.path] = source.text
+
+    def view(report):
+        visible = tuple(f for f in report.findings if SEVERITIES.index(f.severity) >= SEVERITIES.index(args.min_severity))
+        redacted = {(f.path, f.line) for f in report.findings if f.rule == "DC208"}
+        return replace(report, findings=visible), len(report.findings) - len(visible), redacted
+
     try:
         analyzer = Analyzer(args.path, checks=None if args.command in ("scan", "audit") else [args.command])
         if args.format == "text" and not args.plain and is_terminal(sys.stdout):
@@ -55,15 +74,22 @@ def main(argv=None) -> int:
                 terminal.header(release, str(analyzer.root), args.command)
                 start = time.monotonic()
                 with terminal.progress() as progress:
-                    report = analyzer.run(on_stage=progress.update)
+                    report = analyzer.run(on_stage=progress.update, on_source=capture if args.context else None)
                 result = exit_status(report, args.fail_on)
-                terminal.report(report, time.monotonic() - start, result, verbose=args.verbose)
+                visible, hidden, redacted = view(report)
+                terminal.report(visible, time.monotonic() - start, result, verbose=args.verbose,
+                                sources=snapshots, hidden=hidden, redacted=redacted)
                 return result
-        report = analyzer.run()
+        report = analyzer.run(on_source=capture if args.context else None)
+        visible, hidden, redacted = view(report)
         if args.format == "json":
-            print(json.dumps(report.to_dict(), indent=2, ensure_ascii=True))
+            data = visible.to_dict()
+            if hidden:
+                data["hidden_findings"] = hidden
+                data["total_findings"] = len(report.findings)
+            print(json.dumps(data, indent=2, ensure_ascii=True))
         else:
-            plain_report(report)
+            plain_report(visible, sources=snapshots, redacted=redacted, hidden=hidden)
         return exit_status(report, args.fail_on)
     except KeyboardInterrupt:
         print("\nAnalysis interrupted.", file=sys.stderr)

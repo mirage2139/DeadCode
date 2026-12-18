@@ -7,7 +7,7 @@ environment diagnostics and repository checks into a single read-only report.
 It is an early independent project, not a distribution of the existing
 [deadcode](https://pypi.org/project/deadcode/) package.
 
-> Status: pre-alpha (`0.1.0.dev1`). Install from this repository, not from PyPI.
+> Status: pre-alpha (`0.1.0.dev2`). Install from this repository, not from PyPI.
 > Findings are review candidates, not proof of vulnerabilities or dead code.
 
 ## Quick start
@@ -37,13 +37,14 @@ browser or separate windows are required.
 
 ```powershell
 deadcode-suite audit .\broken_project
-deadcode-suite audit .\broken_project --verbose
+deadcode-suite audit .\broken_project --verbose --context
+deadcode-suite audit .\broken_project --min-severity medium
 deadcode-suite audit .\broken_project --no-animation
 deadcode-suite audit .\broken_project --plain
 deadcode-suite audit .\broken_project --format json > report.json
 ```
 
-`--verbose` expands recommendations in interactive results. `--plain` retains
+`--verbose` expands recommendations in interactive results. `--context` shows one neighboring line on each side from the scanned Python snapshot; it is opt-in and may reveal sensitive source. Files with a reported DC208 credential candidate have their snippets withheld. Do not share source-context output without reviewing it. `--min-severity medium` filters displayed findings, including JSON, but exit status still considers every finding. `--plain` retains
 the original text output. Redirected output is always plain or JSON, never
 animated. Set `NO_COLOR` to suppress color. On Windows, virtual-terminal
 processing is enabled where supported; otherwise interactive reports use ASCII
@@ -53,8 +54,8 @@ without color or animation. Ctrl+C cancels the scan (exit 130).
 
 | Command | Current native checks |
 | --- | --- |
-| `code` | Potential unused module imports, syntactically unreachable statements, estimated function branching complexity |
-| `security` | Dynamic execution, shell subprocess calls, risky deserialization, legacy hashes, bare except |
+| `code` | Potential unused imports, module-level functions/classes, unread local bindings/parameters, unreachable statements and branching complexity |
+| `security` | Dynamic execution, shell subprocess calls, risky deserialization, legacy hashes, bare except, disabled TLS verification, dynamic query construction and possible hardcoded credentials |
 | `architecture` | Potential cycles between identifiable local Python modules |
 | `dependencies` | Duplicate and unconstrained direct dependency declarations |
 | `env` | Compare declared Python and direct package versions with the scanner's active interpreter |
@@ -63,7 +64,7 @@ without color or animation. Ctrl+C cancels the scan (exit 130).
 
 All checks operate locally. The scanner does not import, execute or modify the
 target's Python code, install its dependencies or send source to a service.
-It does not provide CVE detection, a full call graph, program tracing or a
+It does not provide CVE detection, a resolved call graph, taint analysis, program tracing or a
 production-readiness certification.
 
 ## Python SDK

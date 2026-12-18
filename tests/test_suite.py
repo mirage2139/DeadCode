@@ -31,19 +31,20 @@ class SuiteTests(unittest.TestCase):
     def test_unused_import_and_reachable_code(self):
         self.write("app.py", "import os\nimport sys\nprint(sys.version)\ndef f():\n    return 0\n    print(1)\n")
         report = self.scan("code")
-        self.assertEqual({f.rule for f in report.findings}, {"DC101", "DC102"})
+        self.assertEqual({f.rule for f in report.findings} & {"DC101", "DC102"}, {"DC101", "DC102"})
         self.assertEqual(report.findings[0].line, 1)
 
     def test_future_exports_side_effects_and_string_annotations(self):
         self.write("pkg/__init__.py", "from .core import Thing\n")
         self.write("app.py", 'from __future__ import annotations\nfrom typing import Any as Any\nfrom core import Thing\ndef f(x: "Thing"): pass\n')
-        self.assertEqual(self.rules("code"), set())
+        self.assertNotIn("DC101", self.rules("code"))
 
     def test_complexity_skips_nested_function(self):
         self.write("app.py", "def outer():\n    def inner(x):\n        if x and x > 2: return 1\n")
         report = self.scan("code", config=Config(complexity_threshold=2))
-        self.assertEqual(len(report.findings), 1)
-        self.assertIn("inner", report.findings[0].message)
+        complexity = [f for f in report.findings if f.rule == "DC103"]
+        self.assertEqual(len(complexity), 1)
+        self.assertIn("inner", complexity[0].message)
 
     def test_security_rules_and_aliases(self):
         self.write("app.py", "import subprocess as sp\nfrom pickle import loads as load\nimport hashlib\neval('1')\nsp.run('x', shell=True)\nload(b'x')\nhashlib.md5(b'x')\ntry: pass\nexcept: pass\n")

@@ -10,14 +10,16 @@
 
 ## 0.2 — Code intelligence
 
-- Scope-aware symbols and imports, call graph and candidate unused definitions.
+- [x] Initial project-wide name index and lexical scope checks for candidate unused definitions and bindings.
+- [ ] Scope-aware import resolution, call graph and deeper reachability.
 - Better module resolution, explicit entry points, framework-aware exclusions.
 - Incremental scanning, baselines, diff-aware reporting and project metrics.
 - Document and validate SARIF output.
 
 ## 0.3 — Security and EnvGuard
 
-- Taint-aware rules and secret detection with redaction.
+- [x] Initial dynamic query, TLS and credential literal heuristics.
+- [ ] Taint-aware rules and broader secret detection with redaction.
 - OSV/advisory-backed vulnerability checks and dependency graph.
 - Lockfile, optional groups and reproducibility support.
 - Optional vetted Ruff, Bandit and Vulture adapters; correlation and deduplication.

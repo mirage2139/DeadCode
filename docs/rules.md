@@ -2,14 +2,21 @@
 
 | Rule | Category | Severity | Confidence | Description |
 | --- | --- | --- | --- | --- |
-| DC101 | code | low | medium | Possibly unused module import |
+| DC101 | code | low | medium/low | Possibly unused module import |
 | DC102 | code | low | high | Statement after unconditional terminator |
 | DC103 | code | low | high | Estimated branching complexity above configured threshold |
+| DC104 | code | low | low | Module-level function without a project name reference |
+| DC105 | code | low | low | Module-level class without a project name reference |
+| DC106 | code | low | medium | Unread local binding in a lexical function scope |
+| DC107 | code | low | low | Unread parameter in a lexical function scope |
 | DC201 | security | high | medium | Dynamic execution via eval/exec |
 | DC202 | security | medium | medium | Subprocess with literal shell=True |
 | DC203 | security | high | medium | Potentially unsafe pickle/dill deserialization |
 | DC204 | security | low | medium | Legacy hashing algorithm |
 | DC205 | security | low | medium | Bare exception handler |
+| DC206 | security | high | medium | Explicitly unverified TLS configuration |
+| DC207 | security | medium | medium | Potential dynamically constructed database query |
+| DC208 | security | medium | medium | Possible literal credential in a sensitive variable |
 | DC301 | dependencies | low | high | Duplicate direct requirement |
 | DC302 | dependencies | info | high | No explicit version constraint or URL |
 | DC401 | repo | low | high | Conventional README missing |

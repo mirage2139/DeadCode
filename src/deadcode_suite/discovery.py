@@ -13,6 +13,7 @@ from .fileio import read_text
 class Source:
     path: str
     tree: ast.Module
+    text: str = ""
 
 
 def discover(root: Path, config: Config) -> tuple[list[Source], list[ScanError]]:
@@ -35,8 +36,9 @@ def discover(root: Path, config: Config) -> tuple[list[Source], list[ScanError]]
                 continue
             relative = path.relative_to(root).as_posix()
             try:
-                tree = ast.parse(read_text(path, python=True), filename=relative)
-                sources.append(Source(relative, tree))
+                text = read_text(path, python=True)
+                tree = ast.parse(text, filename=relative)
+                sources.append(Source(relative, tree, text))
             except (OSError, ValueError, UnicodeError, SyntaxError, RecursionError, LookupError) as exc:
                 errors.append(ScanError(relative, f"cannot parse Python source ({type(exc).__name__})"))
     return sources, errors

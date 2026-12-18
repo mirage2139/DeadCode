@@ -61,7 +61,7 @@ class TerminalTests(unittest.TestCase):
     def test_stage_callbacks(self):
         stages = []
         Analyzer(self.root, checks=["code"]).run(on_stage=stages.append)
-        self.assertEqual(stages, ["Discovering and parsing Python files", "Analyzing code quality", "Preparing report"])
+        self.assertEqual(stages, ["Discovering and parsing Python files", "Analyzing code quality", "Indexing names and lexical scopes", "Preparing report"])
 
     def test_narrow_output_and_sanitized_control_chars(self):
         stream = io.StringIO()

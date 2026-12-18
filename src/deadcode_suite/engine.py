@@ -2,9 +2,9 @@
 from pathlib import Path
 from collections.abc import Callable
 
-from .checks import architecture, code, project, security
+from .checks import architecture, code, project, security, symbols
 from .config import Config
-from .discovery import discover
+from .discovery import Source, discover
 from .model import Report
 
 CHECKS = ("code", "security", "architecture", "dependencies", "env", "repo")
@@ -20,7 +20,8 @@ class Analyzer:
             raise ValueError(f"checks must be selected from {', '.join(CHECKS)}")
         self.config = config if config is not None else Config.from_root(self.root)
 
-    def run(self, *, on_stage: Callable[[str], None] | None = None) -> Report:
+    def run(self, *, on_stage: Callable[[str], None] | None = None,
+            on_source: Callable[[Source], None] | None = None) -> Report:
         def stage(label: str) -> None:
             if on_stage is not None:
                 on_stage(label)
@@ -29,11 +30,18 @@ class Analyzer:
         if {"code", "security", "architecture"}.intersection(self.checks):
             stage("Discovering and parsing Python files")
             sources, errors = discover(self.root, self.config)
+            if on_source is not None:
+                for source in sources:
+                    on_source(source)
         findings = []
         if "code" in self.checks:
             stage("Analyzing code quality")
             for source in sources:
                 findings.extend(code.analyze(source, self.config))
+            stage("Indexing names and lexical scopes")
+            symbol_findings, symbol_errors = symbols.analyze(sources)
+            findings.extend(symbol_findings)
+            errors.extend(symbol_errors)
         if "security" in self.checks:
             stage("Checking security patterns")
             for source in sources:

@@ -7,7 +7,7 @@ import textwrap
 import threading
 import time
 
-from .model import Report, SEVERITIES
+from .model import Finding, Report, SEVERITIES
 
 LOGO = (
     " ____  _____    _    ____   ____ ___  ____  _____",
@@ -61,6 +61,25 @@ def virtual_terminal(stream):
 def safe_text(value: str) -> str:
     """Do not allow filenames or findings to control a terminal."""
     return "".join(char if char.isprintable() else ascii(char)[1:-1] for char in str(value))
+
+
+def format_duration(seconds: float) -> str:
+    return f"{seconds * 1000:.1f} ms" if seconds < 1 else f"{seconds:.2f} s"
+
+
+def context_rows(finding: Finding, sources: dict[str, str], redacted: set[tuple[str, int]]):
+    """Render the scanned snapshot, not a second read of potentially changed files."""
+    if finding.path not in sources:
+        return
+    if any(path == finding.path for path, _ in redacted):
+        yield finding.line, "[source context withheld: possible credential in file]", True
+        return
+    lines = sources[finding.path].splitlines()
+    if not 1 <= finding.line <= len(lines):
+        return
+    for number in range(max(1, finding.line - 1), min(len(lines), finding.line + 1) + 1):
+        value = lines[number - 1]
+        yield number, safe_text(value.expandtabs(4))[:240], number == finding.line
 
 
 class Spinner:
@@ -141,10 +160,11 @@ class Terminal:
     def progress(self):
         return Spinner(self.stream, self.width, self.animate)
 
-    def report(self, report: Report, elapsed: float, exit_code: int, *, verbose: bool):
+    def report(self, report: Report, elapsed: float, exit_code: int, *, verbose: bool,
+               sources=None, redacted=None, hidden=0):
         state = "INCOMPLETE" if not report.complete else "COMPLETE"
         self.line(self.style(f"  [{state}]", "ok" if report.complete else "error"))
-        self.wrapped(f"{report.files_analyzed} Python files | {len(report.checks)} categories | {elapsed:.2f}s")
+        self.wrapped(f"Python files: {report.files_analyzed} | Checks: {len(report.checks)} | {format_duration(elapsed)}")
         counts = report.to_dict()["summary"]
         for level in reversed(SEVERITIES):
             items = [item for item in report.findings if item.severity == level]
@@ -155,6 +175,11 @@ class Terminal:
             for item in items:
                 self.wrapped(f"{item.rule}  {item.message}", subsequent="        ")
                 self.wrapped(f"{item.path}:{item.line}  |  confidence: {item.confidence}", indent="    ")
+                if sources is not None:
+                    for number, line, selected in context_rows(item, sources, redacted or set()):
+                        prefix = f"    {'>' if selected else ' '} {number:4} | "
+                        available = max(1, self.width - len(prefix) - 1)
+                        self.line(self.style(prefix + line[:available], level if selected else "muted"))
                 if verbose:
                     self.wrapped(f"Fix: {item.recommendation}", indent="    ")
         if report.errors:
@@ -163,11 +188,13 @@ class Terminal:
             for error in report.errors:
                 self.wrapped(f"{error.path}: {error.message}")
         if not report.findings and report.complete:
-            self.line(self.style("  No findings for the selected checks.", "ok"))
+            self.line(self.style("  No visible findings." if hidden else "  No findings for the selected checks.", "ok"))
         self.line()
         self.line(self.style("-" * min(72, self.width - 1), "muted"))
         self.line("  " + "  ".join(self.style(f"{level.upper()} {counts[level]}", level)
                                    for level in reversed(SEVERITIES)) if self.width >= 42
                   else "  " + " ".join(f"{level[0].upper()}:{counts[level]}" for level in reversed(SEVERITIES)))
+        if hidden:
+            self.wrapped(f"{hidden} additional findings hidden by display filter; exit status uses all findings.")
         status = {0: "PASS", 1: "THRESHOLD EXCEEDED", 2: "INCOMPLETE"}[exit_code]
         self.wrapped(f"{len(report.findings)} findings | {len(report.errors)} errors | exit {exit_code}: {status}")

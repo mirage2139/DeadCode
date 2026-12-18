@@ -35,6 +35,14 @@ The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, indep
 - Import checks are syntactic and intentionally conservative, not lexical
   resolution or whole-program reachability. Dynamic name access lowers unused-import confidence rather than suppressing every candidate in a file. Import side effects, dynamic use,
   re-exports, shadowing and string-based access can change conclusions.
+- The symbol index overapproximates project-wide references by name, attributes,
+  imports and string tokens; it is not exact call resolution or reachability.
+  Module-level candidates have low confidence because external callers and
+  framework registration may be invisible. Decorated definitions, common entry
+  names, package initializers and classes with bases are skipped. Function-local
+  checks use Python's built-in symtable and suppress common dynamic scope access,
+  captured names and decorated callback parameters. They do not model per-assignment
+  liveness, methods as unused definitions or path-sensitive data flow.
 - Security checks are syntactic signals; they do not track taint, prove
   exploitability, resolve all aliases or distinguish all shadowed names.
 - Architecture supports identifiable root and src-layout modules and direct

@@ -45,6 +45,38 @@ def analyze(source: Source):
             if name in {"hashlib.md5", "hashlib.sha1"}:
                 yield issue("DC204", node, "Legacy hash algorithm; review security usage.",
                             "Use a modern algorithm for security-sensitive hashing.", "low")
+            if (name.startswith("requests.") or name.startswith("httpx.")) and any(
+                k.arg == "verify" and isinstance(k.value, ast.Constant) and k.value.value is False
+                for k in node.keywords
+            ):
+                yield issue("DC206", node, "HTTP certificate verification explicitly disabled.",
+                            "Enable certificate verification and configure trusted CA certificates.", "high")
+            if name == "ssl._create_unverified_context":
+                yield issue("DC206", node, "Unverified TLS context created.",
+                            "Use a default verified SSL context.", "high")
+            if isinstance(node.func, ast.Attribute) and node.func.attr in {"execute", "executemany"} and node.args:
+                query = node.args[0]
+                if isinstance(query, ast.JoinedStr) or (
+                    isinstance(query, ast.BinOp) and isinstance(query.op, (ast.Mod, ast.Add))
+                ) or (
+                    isinstance(query, ast.Call) and isinstance(query.func, ast.Attribute)
+                    and query.func.attr == "format"
+                ):
+                    yield issue("DC207", node, "Potential dynamically constructed database query.",
+                                "Use parameterized queries; review whether this is a database call.")
         if isinstance(node, ast.ExceptHandler) and node.type is None:
             yield issue("DC205", node, "Bare exception handler catches termination signals too.",
                         "Catch specific expected exception types.", "low")
+        # Scope of this heuristic is deliberately narrow; never emit literal values.
+        if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Constant):
+            value = node.value.value
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            if isinstance(value, str) and len(value) >= 8 and value.strip():
+                for target in targets:
+                    if not isinstance(target, ast.Name):
+                        continue
+                    key = target.id.lower()
+                    if key in {"password", "passwd", "api_key", "access_token", "secret_key", "client_secret"} or key.endswith(("_password", "_api_key", "_access_token", "_secret_key", "_client_secret")):
+                        yield issue("DC208", node, "Possible hardcoded credential in a sensitive variable.",
+                                    "Check the literal; use a secret manager or environment configuration.", "medium")
+                        break

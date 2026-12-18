@@ -1,9 +1,8 @@
 """Stable report primitives shared by all analyzers."""
 from dataclasses import asdict, dataclass
 from typing import Literal
+from .severity import SEVERITIES, Severity
 
-Severity = Literal["info", "low", "medium", "high"]
-SEVERITIES = ("info", "low", "medium", "high")
 
 
 @dataclass(frozen=True, order=True)

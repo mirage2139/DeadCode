@@ -1,7 +1,6 @@
 """Conservative project-wide name references and Python lexical scope checks."""
 import ast
 import re
-import symtable
 from pathlib import PurePosixPath
 
 from ..discovery import Source
@@ -104,6 +103,10 @@ def _locals(source: Source, table):
         if dynamic:
             continue
         captured = _captured(scope)
+        # Comprehension scopes differ across Python versions (including inlining).
+        # Suppress a candidate if syntax contains any read in the function subtree;
+        # nested shadowing may hide some genuine unused bindings, not invent one.
+        reads = {n.id for n in ast.walk(function) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
         arguments = {
             arg.arg: arg.lineno for arg in (
                 *function.args.posonlyargs, *function.args.args, *function.args.kwonlyargs,
@@ -113,7 +116,7 @@ def _locals(source: Source, table):
         }
         for symbol in scope.get_symbols():
             name = symbol.get_name()
-            if _exempt(name) or name in captured or symbol.is_referenced():
+            if _exempt(name) or name in captured or name in reads or symbol.is_referenced():
                 continue
             if symbol.is_parameter() and name in arguments:
                 # A signature can be part of a public or callback contract.

@@ -1,5 +1,5 @@
 """Conservative location-based presentation grouping, not vulnerability deduplication."""
-from .model import SEVERITIES
+from .severity import SEVERITIES
 
 
 def family(item):

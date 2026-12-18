@@ -89,3 +89,34 @@ Dev7 synthetic suite: 26 labeled scenarios, 17 expected positive rule/line
 pairs and zero mismatches in the local run. Additional regressions cover
 cache invalidation (including same mtime), inter-file changes, Git diff,
 baseline multiplicity, SARIF, long call chains and static C3 resolution.
+
+
+## Dev8 precision regression and comparison
+
+122 curated cases (73 expected positive rule/line pairs, 0 unexpected and
+0 missed pairs in this corpus). The matrix exercises eight sink contracts
+across ten distinct positive/negative data flows, plus focused fixtures for
+callbacks, local imports, call-site allocations, framework request inputs and
+short-circuit paths. Counts are not measured real-world precision/recall.
+
+The public pip 26.3 internal package (155 scanned files) was also compared
+with Bandit 1.9.4 (238 findings, 1.76 s), Vulture 2.16 (86 findings, 1.50 s,
+min confidence 60), and Ruff 0.17.8 (193 findings, 0.09 s, isolated defaults).
+These are separate tools with different checks and file selection, single
+wall-clock runs; count and time alone cannot rank analyzer accuracy.
+A private verified Python-source snapshot was compared separately; no private
+source, findings, identifying metadata or metrics are published here.
+
+
+Same-input timing-only runs (Linux, CPython 3.12.16; one scan per
+condition, no tracemalloc; code/security/architecture):
+    
+| Public corpus | dev7 cold | dev8 disk-cache cold | dev8 disk-cache hit | Findings dev7/dev8 | Errors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| pip 26.3 internal | 1.95 s | 2.29 s | 1.25 s | 255 / 241 | 0 / 0 |
+
+Cold performance is not universally improved. A cache-hit report equals the
+cold report on the measured snapshot. The lower finding count is consistent
+with changed lexical/architecture heuristics, not a validated accuracy claim.
+Warm timing includes fresh parsing and non-taint checks; no general cross-file
+summary reuse is claimed. Private project measurements remain private.

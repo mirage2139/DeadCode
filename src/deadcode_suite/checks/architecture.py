@@ -18,8 +18,18 @@ def analyze(sources: list[Source]):
             modules.setdefault(".".join(parts), []).append(source)
     unique = {name: items[0] for name, items in modules.items() if len(items) == 1}
     graph = {name: set() for name in unique}
+    eager = {name: set() for name in unique}
     for name, source in unique.items():
         package = name.split(".") if source.path.endswith("/__init__.py") else name.split(".")[:-1]
+        # Function-local imports need not run while importing a module.
+        # Class bodies and conditional module bodies can execute at import time.
+        pending = list(source.tree.body)
+        startup = set()
+        while pending:
+            node = pending.pop()
+            startup.add(id(node))
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                pending.extend(ast.iter_child_nodes(node))
         for node in source.nodes:
             targets = []
             if isinstance(node, ast.Import):
@@ -33,10 +43,14 @@ def analyze(sources: list[Source]):
                         base += "." + node.module
                 else:
                     base = node.module or ""
-                targets = [base] + [f"{base}.{a.name}" for a in node.names]
+                targets = [f"{base}.{a.name}" for a in node.names if f"{base}.{a.name}" in unique]
+                if not targets or node.module:
+                    targets.append(base)
             for target in targets:
                 if target in unique and target != name:
                     graph[name].add(target)
+                    if id(node) in startup:
+                        eager[name].add(target)
 
     # Iterative Kosaraju: one finding per strongly connected component.
     seen, order = set(), []
@@ -70,6 +84,13 @@ def analyze(sources: list[Source]):
             stack.extend(reverse[name] - seen)
         if len(component) > 1:
             members = sorted(component)
-            yield Finding("DC601", "architecture", "medium", unique[members[0]].path, 1,
-                          "Potential import cycle among: " + ", ".join(members),
+            # Topological elimination on startup edges within this component.
+            remaining = set(members)
+            while remaining:
+                leaves = {n for n in remaining if not eager[n] & remaining}
+                if not leaves:
+                    break
+                remaining -= leaves
+            yield Finding("DC601", "architecture", "medium" if remaining else "low", unique[members[0]].path, 1,
+                          ("Potential import cycle among: " if remaining else "Potential deferred import cycle among: ") + ", ".join(members),
                           "Review dependencies and extract shared interfaces if appropriate.", "medium")

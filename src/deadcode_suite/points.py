@@ -3,7 +3,7 @@ import ast
 from collections import Counter
 from dataclasses import dataclass
 
-from .callgraph import global_bindings, module_name
+from .resolution import global_bindings, module_name
 
 
 def qualified(node, bindings):

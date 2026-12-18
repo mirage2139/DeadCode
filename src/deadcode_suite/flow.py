@@ -3,7 +3,7 @@ import ast
 from collections import deque
 from dataclasses import dataclass, field
 
-from .discovery import Source
+from typing import Protocol
 from .model import Finding
 
 
@@ -137,7 +137,12 @@ class Builder:
         return self.graph
 
 
-def build_cfgs(source: Source):
+class SourceLike(Protocol):
+    path: str
+    tree: ast.Module
+
+
+def build_cfgs(source: SourceLike):
     graphs = [Builder(source.path, "<module>", source.tree).build()]
     def visit(node, prefix=""):
         for child in ast.iter_child_nodes(node):

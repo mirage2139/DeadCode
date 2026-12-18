@@ -6,6 +6,7 @@ import json
 import os
 import sys
 import time
+from pathlib import Path
 
 from .engine import Analyzer, CHECKS
 from .model import Report, SEVERITIES
@@ -39,7 +40,7 @@ def plain_report(report: Report, *, sources=None, redacted=None, hidden=0) -> No
         print(f"{hidden} additional findings hidden; exit status uses all findings.")
 
 
-def main(argv=None) -> int:
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(prog="deadcode-suite", description="Read-only Python and repository analysis")
     release = __version__
     parser.add_argument("--version", action="version", version=release)
@@ -64,7 +65,13 @@ def main(argv=None) -> int:
                         help="additional call graph root (repeatable)")
     parser.add_argument("--environment", default="auto", metavar="AUTO|ACTIVE|PATH",
                         help="inspect a project virtual environment or scanner interpreter")
+    parser.add_argument("--output", metavar="FILE", help="create UTF-8 JSON/SARIF file (no overwrite)")
+    parser.add_argument("--cache-dir", metavar="DIR", help="trusted private cache directory outside scan root")
     args = parser.parse_args(argv)
+    if args.output and (args.format not in ("json", "sarif") or args.command in ("graph", "flow", "profile", "benchmark")):
+        parser.error("--output requires a JSON or SARIF finding report")
+    if args.cache_dir and args.command not in ("audit", "scan", "security", "taint"):
+        parser.error("--cache-dir requires an audit, scan, security or taint report")
     if (args.closed_world or args.entry_point) and args.command not in ("audit", "scan", "code", "graph"):
         parser.error("graph options require audit, scan, code or graph")
     if args.context and args.format != "text":
@@ -76,6 +83,102 @@ def main(argv=None) -> int:
         parser.error("--write-baseline requires an unfiltered full scan")
     if (args.incremental or args.timing_only) and args.command != "profile":
         parser.error("--incremental is for repeated profile scans; SDK supports repeated Analyzer runs")
+    return args
+
+
+def emit_json(data, path=None):
+    content = json.dumps(data, indent=2, ensure_ascii=True) + "\n"
+    if path is None:
+        print(content, end="")
+    else:
+        with Path(path).open("x", encoding="utf-8", newline="\n") as file:
+            file.write(content)
+
+
+def run_diagnostics(args):
+    if args.command == "profile":
+        from .profiling import profile_project
+        result = profile_project(args.path, args.repeat, incremental=args.incremental, timing_only=args.timing_only)
+        if args.format == "json":
+            print(json.dumps(result, indent=2))
+        else:
+            print(f"DEADCODE PROFILE | {result['python_files']} Python files | {result['repeat']} runs")
+            for name, elapsed in result["stage_median_ms"].items():
+                print(f"  {name}: {elapsed:.2f} ms ({result['stage_percent'][name]:.1f}%)")
+            peak = result["python_peak_bytes"]
+            memory = f"{peak/1048576:.2f} MiB" if peak is not None else "not measured"
+            print(f"Median: {result['median_ms']:.2f} ms | Python peak: {memory}")
+            print(f"Cold: {result['cold_ms']:.2f} ms")
+            if result["warm_median_ms"] is not None:
+                print(f"Warm median: {result['warm_median_ms']:.2f} ms | speedup: {result['warm_speedup']:.2f}x")
+            print(f"AST nodes: {result['ast_nodes']} | throughput: {result['files_per_second']:.1f} files/s")
+            if result["cache"] is not None:
+                print(f"Cache (last timed pass): {result['cache']['hits']} hits | {result['cache']['misses']} misses")
+            print(f"{result['findings']} findings | {result['errors']} errors")
+        return 0 if result["complete"] else 2
+    if args.command == "benchmark":
+        from .benchmark import run_benchmark
+        result = run_benchmark()
+        if args.format == "json":
+            print(json.dumps(result, indent=2))
+        else:
+            print("DEADCODE BENCHMARK | synthetic, not a real-world accuracy estimate")
+            for case in result["cases"]:
+                print(f"  {'PASS' if case['pass'] else 'FAIL'} {case['name']} | {case['milliseconds']:.2f} ms")
+            print(f"TP {result['tp']} | FP {result['fp']} | FN {result['fn']} | {result['errors']} errors")
+        return 0 if all(case["pass"] for case in result["cases"]) else 1
+
+
+def run_graph(args, analyzer):
+    if args.command == "flow":
+        from dataclasses import asdict
+        graphs, errors = analyzer.flow()
+        if args.format == "json":
+            print(json.dumps({"graphs": graphs, "errors": [asdict(e) for e in errors]}, indent=2))
+        else:
+            print(f"DEADCODE FLOW | {len(graphs)} scopes")
+            for graph in graphs:
+                if not args.plain:
+                    for line in flow_lines(graph, args.verbose):
+                        print(line)
+                    continue
+                print(f"{graph['path']}:{graph['scope']} | {len(graph['blocks'])} blocks | {len(graph['reaching_definitions'])} use-def links")
+                for block in graph["blocks"]:
+                    print(f"  B{block['id']}  line {block['line']}  {block['kind']}" + ("" if block["reachable"] else " [unreachable]"))
+                for edge in graph["edges"]:
+                    print(f"    B{edge['from']} --{edge['kind']}--> B{edge['to']}")
+                for link in graph["reaching_definitions"]:
+                    print(f"    {link['name']}: B{link['definition']} -> use B{link['use']}")
+            for error in errors:
+                print(f"  Scan error: {json.dumps(error.path)}: {json.dumps(error.message)}")
+        return 2 if errors else 0
+    if args.command == "graph":
+        graph, errors = analyzer.graph()
+        if args.format == "json":
+            from dataclasses import asdict
+            data = graph.to_dict()
+            data["errors"] = [asdict(error) for error in errors]
+            print(json.dumps(data, indent=2, ensure_ascii=True))
+        else:
+            print(f"DEADCODE CALL GRAPH | {len(graph.functions)} functions | {len(graph.edges)} edges")
+            print("Roots: " + (", ".join(graph.roots) or "(none observed)"))
+            for edge in graph.edges:
+                print(f"  {edge.caller} --{edge.kind}--> {edge.callee}")
+            print(f"Reachable: {len(graph.reachable)} | Not modeled as reachable: {len(graph.unreachable)}")
+            for name in graph.unreachable:
+                print(f"  ? {name}")
+            print(f"Dynamic/unresolved calls: {graph.dynamic_calls} | Unresolved calls: {graph.unresolved_calls} (legacy total)")
+            print(f"  builtin {graph.builtin_calls} | external {graph.external_calls} | dynamic {graph.dynamic_calls} | constructor {graph.constructor_calls}")
+            for note in graph.coverage_notes:
+                print(f"  Note: {note}")
+            for error in errors:
+                print(f"  Scan error: {json.dumps(error.path)}: {json.dumps(error.message)}")
+        return 2 if errors else 0
+
+
+def main(argv=None) -> int:
+    args = parse_args(argv)
+    release = __version__
     snapshots = {} if args.context else None
     context_redactions = set()
 
@@ -92,6 +195,8 @@ def main(argv=None) -> int:
 
     def select(report):
         from .reporting import filter_paths, apply_baseline, load_baseline, write_baseline
+        if analyzer.disk_cache is not None:
+            print("Taint disk cache: " + ("HIT" if analyzer.disk_cache.hit else "MISS (or incomplete scan)"), file=sys.stderr)
         original = len(report.findings)
         if args.write_baseline:
             write_baseline(report, args.write_baseline)
@@ -104,83 +209,15 @@ def main(argv=None) -> int:
         return report
 
     try:
-        if args.command == "profile":
-            from .profiling import profile_project
-            result = profile_project(args.path, args.repeat, incremental=args.incremental, timing_only=args.timing_only)
-            if args.format == "json":
-                print(json.dumps(result, indent=2))
-            else:
-                print(f"DEADCODE PROFILE | {result['python_files']} Python files | {result['repeat']} runs")
-                for name, elapsed in result["stage_median_ms"].items():
-                    print(f"  {name}: {elapsed:.2f} ms ({result['stage_percent'][name]:.1f}%)")
-                peak = result["python_peak_bytes"]
-                memory = f"{peak/1048576:.2f} MiB" if peak is not None else "not measured"
-                print(f"Median: {result['median_ms']:.2f} ms | Python peak: {memory}")
-                print(f"AST nodes: {result['ast_nodes']} | throughput: {result['files_per_second']:.1f} files/s")
-                if result["cache"] is not None:
-                    print(f"Cache (last timed pass): {result['cache']['hits']} hits | {result['cache']['misses']} misses")
-                print(f"{result['findings']} findings | {result['errors']} errors")
-            return 0 if result["complete"] else 2
-        if args.command == "benchmark":
-            from .benchmark import run_benchmark
-            result = run_benchmark()
-            if args.format == "json":
-                print(json.dumps(result, indent=2))
-            else:
-                print("DEADCODE BENCHMARK | synthetic, not a real-world accuracy estimate")
-                for case in result["cases"]:
-                    print(f"  {'PASS' if case['pass'] else 'FAIL'} {case['name']} | {case['milliseconds']:.2f} ms")
-                print(f"TP {result['tp']} | FP {result['fp']} | FN {result['fn']} | {result['errors']} errors")
-            return 0 if all(case["pass"] for case in result["cases"]) else 1
+        if args.command in ("profile", "benchmark"):
+            return run_diagnostics(args)
         analyzer = Analyzer(args.path, checks=None if args.command in ("scan", "audit") else ["code"] if args.command in ("graph", "flow") else ["security"] if args.command == "taint" else [args.command],
-                            closed_world=args.closed_world or bool(args.entry_point), entry_points=args.entry_point, environment=args.environment)
+                            closed_world=args.closed_world or bool(args.entry_point), entry_points=args.entry_point, environment=args.environment, cache_dir=args.cache_dir)
         if args.diff:
             from .reporting import changed_paths
             paths = changed_paths(analyzer.root, args.diff)
-        if args.command == "flow":
-            from dataclasses import asdict
-            graphs, errors = analyzer.flow()
-            if args.format == "json":
-                print(json.dumps({"graphs": graphs, "errors": [asdict(e) for e in errors]}, indent=2))
-            else:
-                print(f"DEADCODE FLOW | {len(graphs)} scopes")
-                for graph in graphs:
-                    if not args.plain:
-                        for line in flow_lines(graph, args.verbose):
-                            print(line)
-                        continue
-                    print(f"{graph['path']}:{graph['scope']} | {len(graph['blocks'])} blocks | {len(graph['reaching_definitions'])} use-def links")
-                    for block in graph["blocks"]:
-                        print(f"  B{block['id']}  line {block['line']}  {block['kind']}" + ("" if block["reachable"] else " [unreachable]"))
-                    for edge in graph["edges"]:
-                        print(f"    B{edge['from']} --{edge['kind']}--> B{edge['to']}")
-                    for link in graph["reaching_definitions"]:
-                        print(f"    {link['name']}: B{link['definition']} -> use B{link['use']}")
-                for error in errors:
-                    print(f"  Scan error: {json.dumps(error.path)}: {json.dumps(error.message)}")
-            return 2 if errors else 0
-        if args.command == "graph":
-            graph, errors = analyzer.graph()
-            if args.format == "json":
-                from dataclasses import asdict
-                data = graph.to_dict()
-                data["errors"] = [asdict(error) for error in errors]
-                print(json.dumps(data, indent=2, ensure_ascii=True))
-            else:
-                print(f"DEADCODE CALL GRAPH | {len(graph.functions)} functions | {len(graph.edges)} edges")
-                print("Roots: " + (", ".join(graph.roots) or "(none observed)"))
-                for edge in graph.edges:
-                    print(f"  {edge.caller} --{edge.kind}--> {edge.callee}")
-                print(f"Reachable: {len(graph.reachable)} | Not modeled as reachable: {len(graph.unreachable)}")
-                for name in graph.unreachable:
-                    print(f"  ? {name}")
-                print(f"Unresolved calls: {graph.unresolved_calls} (legacy total without modeled edge)")
-                print(f"  builtin {graph.builtin_calls} | external {graph.external_calls} | dynamic {graph.dynamic_calls} | constructor {graph.constructor_calls}")
-                for note in graph.coverage_notes:
-                    print(f"  Note: {note}")
-                for error in errors:
-                    print(f"  Scan error: {json.dumps(error.path)}: {json.dumps(error.message)}")
-            return 2 if errors else 0
+        if args.command in ("flow", "graph"):
+            return run_graph(args, analyzer)
         if args.format == "text" and not args.plain and is_terminal(sys.stdout):
             with virtual_terminal(sys.stdout) as vt:
                 terminal = Terminal(colors=vt and "NO_COLOR" not in os.environ,
@@ -200,14 +237,14 @@ def main(argv=None) -> int:
         visible, hidden, redacted = view(report)
         if args.format == "sarif":
             from .reporting import to_sarif
-            print(json.dumps(to_sarif(visible), indent=2, ensure_ascii=True))
+            emit_json(to_sarif(visible), args.output)
         elif args.format == "json":
             data = visible.to_dict()
             if hidden:
                 data["hidden_findings"] = hidden
                 data["total_findings"] = len(report.findings)
                 data["total_summary"] = report.to_dict()["summary"]
-            print(json.dumps(data, indent=2, ensure_ascii=True))
+            emit_json(data, args.output)
         else:
             plain_report(visible, sources=snapshots, redacted=redacted, hidden=hidden)
             if hidden:

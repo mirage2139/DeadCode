@@ -91,7 +91,10 @@ def apply_baseline(report, data):
 
 
 def load_baseline(path):
-    return json.loads(read_text(Path(path)))
+    path = Path(path)
+    if not path.exists() and not path.is_symlink():
+        raise ValueError("Baseline file does not exist: " + str(path))
+    return json.loads(read_text(path).lstrip("\ufeff"))
 
 
 def _location(path, line):

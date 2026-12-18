@@ -7,7 +7,7 @@ environment diagnostics and repository checks into a single read-only report.
 It is an early independent project, not a distribution of the existing
 [deadcode](https://pypi.org/project/deadcode/) package.
 
-> Status: pre-alpha (`0.1.0.dev7`). Install from this repository, not from PyPI.
+> Status: pre-alpha (`0.1.0.dev8`). Install from this repository, not from PyPI.
 > Findings are review candidates, not proof of vulnerabilities or dead code.
 
 ## Quick start
@@ -115,17 +115,21 @@ the detailed text layout. Block IDs are graph-local and can change between versi
 The experimental may-taint engine models selected sources, sinks and transformations:
 
 - Sources: builtin input, os.getenv, os.environ, sys.argv and selected
-  Flask request attributes/methods, using unambiguous global imports.
-- Sinks: eval/exec, os.system, literal subprocess shell=True, pickle/dill loads
+  Flask request attributes/methods, using unambiguous global and selected flow-resolved local imports.
+  Explicit FastAPI route parameters (Query/Path/Body/Form/Header/Cookie/File,
+  including Annotated) and selected annotated FastAPI/Starlette/Django request fields are modeled.
+- Sinks: eval/exec, os.system, literal subprocess shell=True, pickle/dill loads and selected unsafe loaders
   (DC211), possible SQL execution through execute/executemany/executescript
   (DC212), and selected file path operations (DC213).
 - Direct module-level functions and selected project-local instance methods,
   including constructor fields, local object aliases, static C3 lookup for known project-local bases,
   and weak allocation-site heap updates. Direct function summaries carry selected returned references
-  and parameter-field effects; aliases and factory-returned objects are modeled within the supported subset. Known list/tuple/dict slots and
+  and parameter-field effects; aliases and factory-returned objects are modeled within the supported subset.
+  Returned allocations are distinguished by a bounded call-site context. Known
+  function aliases and one-level explicit callback argument contexts are modeled. Known list/tuple/dict slots and
   nested reads/writes are tracked, with wildcard slots for unknown indices.
 - Boolean constant propagation and branch-edge refinement for modeled Boolean
-  facts. This does not solve general path predicates.
+  facts, simple Boolean guards, short-circuit evaluation and conditional expressions. This does not solve general path predicates.
 - Separate source categories (`stdin`, `environment`, `argv`, `http`) are
   attached to taint findings as `taint_kinds` in the SDK/JSON and terminal.
 - SQL-specific constraints: separately supplied query parameters are not SQL
@@ -141,7 +145,8 @@ redaction covers recognized credential files even in taint-only scans.
 
 All findings are review candidates, including SQL method-name heuristics and
 path-use findings (which do not establish SQL injection or path traversal).
-Traces contain locations and labels, not raw input values. The security/audit
+Traces contain locations and labels, not raw input values. Verbose terminal
+output separates object identity evidence from data-flow steps; neither is a runtime trace. The security/audit
 commands include these checks; the taint command isolates them.
 
 Example SDK:
@@ -173,7 +178,7 @@ deadcode-suite benchmark --format json
 The built-in corpus scans temporary synthetic snippets without executing them
 or writing into a target repository. It compares labeled rule/line pairs and
 reports per-case duration, true positives, false positives, false negatives
-and errors. A failed expectation returns exit 1. This small, curated corpus
+and errors. A failed expectation returns exit 1. The 122-case curated corpus (including a matrix of independent source/propagation and sink contracts)
 is a regression check, not an estimate of real-world precision or recall.
 
 ## Real-project profiling and comparison
@@ -185,11 +190,11 @@ deadcode-suite profile . --repeat 3 --incremental --timing-only
 ```
 
 Profile reports median wall time across repeated code/security/architecture scans,
-stage medians, percentages, AST node count, throughput and a separate tracemalloc peak (Python allocations, not process RSS). Use --timing-only to skip memory instrumentation. Incremental profiling keeps a process-local cache and reports the last timed pass cache statistics.
+cold duration, incremental warm median/speedup, stage medians, percentages, AST node count, throughput and a separate tracemalloc peak (Python allocations, not process RSS). Use --timing-only to skip memory instrumentation. Incremental profiling keeps a process-local cache and reports the last timed pass cache statistics.
 It never imports target code. For same-input release comparisons use
 `benchmarks/compare_versions.py --baseline PATH_TO_BASELINE_SRC PROJECT` with trusted
 DeadCode source directories. Optional `benchmarks/compare_tools.py PROJECT`
-compares separate security/code CLI runs with installed Bandit and Vulture; those
+compares separate security/code CLI runs with installed Bandit, Vulture and Ruff; those
 tools are not DeadCode runtime dependencies. Different rule sets mean finding
 counts cannot establish precision, recall or superiority. See
 [benchmark notes](docs/benchmarks.md) for measured examples and limitations.
@@ -200,7 +205,8 @@ counts cannot establish precision, recall or superiority. See
 deadcode-suite audit . --diff HEAD
 deadcode-suite audit . --write-baseline deadcode-baseline.json --fail-on never
 deadcode-suite audit . --baseline deadcode-baseline.json
-deadcode-suite security . --format sarif > deadcode.sarif
+deadcode-suite security . --format sarif --output deadcode.sarif
+deadcode-suite audit . --cache-dir "$env:LOCALAPPDATA\DeadCode\cache"
 ```
 
 Diff mode requires a Git repository root. It analyzes the full project and
@@ -218,7 +224,10 @@ location. The baseline must be explicitly supplied, and creation refuses an
 incomplete scan or an existing file. Preserve it as a trusted CI artifact;
 do not load an attacker-controlled baseline. SARIF 2.1.0 includes locations,
 confidence, severity, code flows and incomplete execution notifications; no
-source-context text is embedded. Upload to code scanning separately.
+source-context text is embedded. Use --output FILE (exclusive UTF-8 creation)
+for JSON/SARIF finding reports, especially in Windows PowerShell 5.1 where
+redirection may create UTF-16. Upload to code scanning separately.
+Baselines are version-specific; review and recreate a dev7 baseline for dev8.
 
 ```python
 from deadcode_suite import Analyzer, to_sarif, baseline_data, apply_baseline
@@ -237,10 +246,22 @@ node indexes keyed by project/path and validated against current decoded
 content (SHA-256 plus equality), not timestamps. Every scan still reads the
 files, invalidates removed/unreadable/changed sources, and recomputes project-wide
 analysis and metadata so cross-module changes are not silently ignored.
-No pickle, persisted AST, executable cache files or cross-process cache is used.
+No pickle, persisted AST or executable cache files are used.
 The cache limits source text to 32 MiB/256 files by default, not total Python
 heap memory. Use a new Analyzer for changed configuration; do not share
 one Analyzer concurrently between threads. The default CLI scan remains stateless.
+
+Optional persistent taint-result caching: pass --cache-dir DIR or
+Analyzer(path, cache_dir=DIR). Use an explicitly trusted private directory
+outside the project, never a repository-provided or restored untrusted cache.
+A complete taint result is reused only when the entire discovered Python source
+set, contents, runtime and engine implementation match. Any dependency source
+change, addition or deletion invalidates the whole taint result. Other checks
+and source parsing still run; fine-grained persistent summary reuse is not
+implemented. JSON entries are bounded (16 MiB per root), checksummed and written
+atomically; corruption is a cache miss. The checksum is not authentication.
+On POSIX the directory must be user-owned and private; on Windows configure
+private ACLs yourself. Do not share the cache: findings and paths may be sensitive.
 
 ## Environment selection
 
@@ -251,7 +272,7 @@ deadcode-suite env . --environment active
 ```
 
 Auto-selection looks for project-local `.venv`, `venv` or `env` with
-`pyvenv.cfg`. It reads Python version and `dist-info/METADATA` directly
+`pyvenv.cfg`. It reads Python version (venv version or uv/virtualenv version_info, rejecting conflicting fields) and `dist-info/METADATA` directly
 without launching the target interpreter or importing its packages. Multiple
 candidates require an explicit choice unless one matches the active interpreter.
 Unsupported metadata or unreadable environments produce incomplete results.

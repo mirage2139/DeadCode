@@ -34,6 +34,56 @@ CASES = (
     ("return-self-safe", "class R:\n    def same(self):\n        return self\n    def run(self):\n        eval(self.x)\na=R()\na.x='safe'\na.same().run()\n", set()),
 )
 
+# Cross-product of independently specified propagation patterns and sink contracts.
+# Each expected location is the sink line, not generated from analyzer output.
+def precision_cases():
+    sinks = (
+        ("eval", "", "eval(value)", "DC211"),
+        ("exec", "", "exec(value)", "DC211"),
+        ("shell", "import os\n", "os.system(value)", "DC211"),
+        ("subprocess", "import subprocess\n", "subprocess.run(value, shell=True)", "DC211"),
+        ("pickle", "import pickle\n", "pickle.loads(value)", "DC211"),
+        ("sql", "", "db.execute(value, ())", "DC212"),
+        ("path", "", "open(value)", "DC213"),
+        ("raw-sql", "from django.db.models.expressions import RawSQL\n", "RawSQL(value, ())", "DC212"),
+    )
+    flows = (
+        ("stdin", "value=input()\n", True),
+        ("environment", "from os import getenv\nvalue=getenv('Q')\n", True),
+        ("argv", "import sys\nvalue=sys.argv[1]\n", True),
+        ("flask", "from flask import request\nvalue=request.form.get('q')\n", True),
+        ("identity", "def identity(x): return x\nvalue=identity(input())\n", True),
+        ("overwrite", "value=input()\nvalue='constant'\n", False),
+        ("different-slot", "d={'tainted': input(), 'clean': 'constant'}\nvalue=d['clean']\n", False),
+        ("known-branch", "flag=False\nvalue='constant'\nif flag: value=input()\n", False),
+        ("ternary", "value=input() if False else 'constant'\n", False),
+        ("callback-return", "def identity(x): return x\ndef apply(fn,x): return fn(x)\nvalue=apply(identity,input())\n", True),
+    )
+    for sink, preamble, call, rule in sinks:
+        for flow, body, positive in flows:
+            code = preamble + body + call + "\n"
+            yield f"{sink}/{flow}", code, {(rule, code.count("\n"))} if positive else set()
+
+
+CASES += tuple(precision_cases()) + (
+    ("callback-sink", "def sink(v): eval(v)\ndef invoke(f,v): f(v)\ninvoke(sink,input())\n", {("DC211", 1)}),
+    ("callback-safe", "def safe(v): return v\ndef invoke(f,v): f(v)\ninvoke(safe,input())\n", set()),
+    ("function-alias", "def sink(v): eval(v)\nf=sink\nf(input())\n", {("DC211", 1)}),
+    ("local-import", "def get():\n    import os as o\n    return o.getenv('Q')\neval(get())\n", {("DC211", 4)}),
+    ("local-shadow", "def f():\n    import os as o\n    o=object()\n    eval(o.getenv('Q'))\nf()\n", set()),
+    ("factory-context", "class R: pass\ndef make(): return R()\na=make()\nb=make()\na.x=input()\neval(b.x)\n", set()),
+    ("factory-context-positive", "class R: pass\ndef make(): return R()\na=make()\nb=make()\na.x=input()\neval(a.x)\n", {("DC211", 6)}),
+    ("short-circuit-and", "False and eval(input())\n", set()),
+    ("short-circuit-or", "True or eval(input())\n", set()),
+    ("short-circuit-possible", "flag and eval(input())\n", {("DC211", 1)}),
+    ("fastapi-query", "from fastapi import FastAPI, Query\napp=FastAPI()\n@app.get('/')\ndef route(q: str=Query()):\n    eval(q)\n", {("DC211", 5)}),
+    ("fastapi-parameterized", "from fastapi import FastAPI, Query\napp=FastAPI()\n@app.get('/')\ndef route(q: str=Query()):\n    db.execute('SELECT ?', (q,))\n", set()),
+    ("django-request", "from django.http import HttpRequest\ndef route(r: HttpRequest):\n    eval(r.GET.get('q'))\n", {("DC211", 3)}),
+    ("django-safe", "from django.http import HttpRequest\ndef route(r: HttpRequest):\n    db.execute('SELECT ?', (r.GET.get('q'),))\n", set()),
+    ("sqlalchemy-text", "from sqlalchemy import text\ndb.execute(text(input()))\n", {("DC212", 2)}),
+    ("sqlalchemy-bound", "from sqlalchemy import text\ndb.execute(text('SELECT :q'), {'q': input()})\n", set()),
+)
+
 
 def run_benchmark():
     result = {"cases": [], "tp": 0, "fp": 0, "fn": 0, "errors": 0}

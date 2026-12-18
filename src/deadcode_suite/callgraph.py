@@ -3,10 +3,9 @@ import ast
 import builtins
 from collections import Counter
 from dataclasses import asdict, dataclass
-from pathlib import PurePosixPath
-import symtable
 
 from .discovery import Source
+from .resolution import module_name, lexical_nodes, import_base, global_bindings, resolve, dotted
 from .model import Finding, ScanError
 
 
@@ -53,96 +52,6 @@ class CallGraph:
         }
 
 
-def module_name(path: str) -> str:
-    parts = list(PurePosixPath(path).with_suffix("").parts)
-    if parts and parts[0] == "src":
-        parts.pop(0)
-    if parts and parts[-1] == "__init__":
-        parts.pop()
-    return ".".join(parts) if parts and all(p.isidentifier() for p in parts) else ""
-
-
-def lexical_nodes(body):
-    """Walk current lexical body, not nested function/class bodies."""
-    pending = list(reversed(body))
-    while pending:
-        node = pending.pop()
-        yield node
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            # Annotations, defaults, decorators and class bases can execute now.
-            fields = [child for key, value in ast.iter_fields(node) if key != "body"
-                      for child in (value if isinstance(value, list) else [value])
-                      if isinstance(child, ast.AST)]
-            pending.extend(reversed(fields))
-        elif not isinstance(node, (ast.Lambda, ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)):
-            pending.extend(reversed(list(ast.iter_child_nodes(node))))
-
-
-def import_base(name, source, node):
-    if not node.level:
-        return node.module or ""
-    package = name.split(".") if PurePosixPath(source.path).name == "__init__.py" else name.split(".")[:-1]
-    if node.level > len(package):
-        return ""
-    return ".".join(package[:len(package) - node.level + 1] + ([node.module] if node.module else []))
-
-
-def global_bindings(name, source, functions):
-    """Resolve unambiguous direct definitions and imports only."""
-    candidates = {}
-    counts = Counter()
-    direct = {id(node) for node in source.tree.body}
-    wildcard = False
-    for node in lexical_nodes(source.tree.body):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-            counts[node.name] += 1
-            if id(node) in direct and f"{name}:{node.name}" in functions:
-                candidates[node.name] = f"{name}.{node.name}"
-        elif isinstance(node, ast.Name) and isinstance(node.ctx, (ast.Store, ast.Del)):
-            counts[node.id] += 1
-        elif isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and node.name:
-            counts[node.name] += 1
-        elif isinstance(node, ast.MatchMapping) and node.rest:
-            counts[node.rest] += 1
-        elif isinstance(node, ast.Import):
-            for item in node.names:
-                key = item.asname or item.name.split(".")[0]
-                counts[key] += 1
-                if id(node) in direct:
-                    candidates[key] = item.name if item.asname else key
-        elif isinstance(node, ast.ImportFrom):
-            base = import_base(name, source, node)
-            for item in node.names:
-                if item.name == "*":
-                    wildcard = True
-                    continue
-                key = item.asname or item.name
-                counts[key] += 1
-                if base and id(node) in direct:
-                    candidates[key] = f"{base}.{item.name}"
-    return {} if wildcard else {k: v for k, v in candidates.items() if counts[k] == 1}
-
-
-def resolve(node, bindings, scope, known):
-    parts = []
-    while isinstance(node, ast.Attribute):
-        parts.append(node.attr)
-        node = node.value
-    if not isinstance(node, ast.Name) or node.id not in bindings:
-        return None
-    if scope is not None:
-        try:
-            symbol = scope.lookup(node.id)
-        except KeyError:
-            return None
-        if not symbol.is_global() or symbol.is_assigned():
-            return None
-    dotted = ".".join([bindings[node.id], *reversed(parts)])
-    module, _, function = dotted.rpartition(".")
-    target = f"{module}:{function}"
-    return target if target in known else None
-
-
 def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
     grouped = {}
     notes = set()
@@ -185,7 +94,6 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
         nonlocal unresolved
         from .flow import Builder, definitions, expressions, forward, join_sets
         from .points import site_type, site
-        from .taint import dotted
         items = list(lexical_nodes(body))
         # A dedicated may-points-to pass annotates call sites with receiver types.
         # Direct/reference edges from the previous lexical pass remain intact.
@@ -200,6 +108,27 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
             errors.append(ScanError(path, "call graph CFG budget exceeded"))
             return
         modeled = {}
+        local_names = {}
+        def names_of(node, state):
+            parts = []
+            while isinstance(node, ast.Attribute):
+                parts.append(node.attr)
+                node = node.value
+            if isinstance(node, ast.Name):
+                names = state.get("@import:" + node.id, frozenset())
+                return {".".join([name, *reversed(parts)]) for name in names}
+            return set()
+
+        def call_refs(node, state):
+            if isinstance(node, ast.Name):
+                aliases = state.get("@function:" + node.id, frozenset())
+            else:
+                aliases = frozenset()
+            direct = resolve(node, bindings, scope, functions)
+            names = names_of(node, state)
+            targets = {f"{n.rpartition('.')[0]}:{n.rpartition('.')[2]}" for n in names}
+            return (targets | set(aliases) | ({direct} if direct else set())) & functions.keys()
+
         def refs(node, state):
             if isinstance(node, ast.Name):
                 return state.get(node.id, frozenset())
@@ -216,7 +145,8 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
                 for call in lexical_nodes([expr]):
                     if not isinstance(call, ast.Call):
                         continue
-                    targets = set()
+                    targets = call_refs(call.func, state)
+                    local_names.setdefault(id(call), set()).update(names_of(call.func, state))
                     cls = dotted(call.func, bindings, scope, table)
                     if cls in class_index.classes:
                         target = class_index.method(cls, "__init__")
@@ -229,15 +159,29 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
                                 targets.add(target)
                     modeled.setdefault(id(call), set()).update(targets)
             for name in definitions(block):
+                result.pop("@import:" + name, None)
+                result.pop("@function:" + name, None)
                 if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and stmt.value is not None:
                     result[name] = refs(stmt.value, state)
+                    aliases = call_refs(stmt.value, state)
+                    if aliases:
+                        result["@function:" + name] = frozenset(aliases)
                 else:
                     result[name] = frozenset()
+            if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+                base = import_base(module_name(source.path), source, stmt) if isinstance(stmt, ast.ImportFrom) else ""
+                for item in stmt.names:
+                    name = item.asname or (item.name.split(".")[0] if isinstance(stmt, ast.Import) else item.name)
+                    qualified = base + "." + item.name if base else item.name if item.asname else name
+                    if item.name != "*" and (isinstance(stmt, ast.Import) or base):
+                        result["@import:" + name] = frozenset({qualified})
             if isinstance(stmt, ast.Delete):
                 from .flow import target_names
                 for target in stmt.targets:
                     for name in target_names(target):
                         result[name] = frozenset()
+                        result.pop("@import:" + name, None)
+                        result.pop("@function:" + name, None)
             return result
         initial = {}
         if class_id:
@@ -255,11 +199,12 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
                 if not targets:
                     unresolved += 1
                     qualified_name = dotted(item.func, bindings, scope, table)
-                    root = qualified_name.split(".")[0]
                     if qualified_name in class_index.classes:
                         classifications["constructor"] += 1
                     elif (qualified_name.startswith("builtins.") and hasattr(builtins, qualified_name.split(".")[-1])) or ("." not in qualified_name and hasattr(builtins, qualified_name)):
                         classifications["builtin"] += 1
+                    elif local_names.get(id(item)) and all(not any(n == m or n.startswith(m + ".") for m in grouped) for n in local_names[id(item)]):
+                        classifications["external"] += 1
                     elif qualified_name and any(v == qualified_name or qualified_name.startswith(v + ".") for v in bindings.values()) and not any(qualified_name == m or qualified_name.startswith(m + ".") for m in grouped):
                         classifications["external"] += 1
                     else:
@@ -311,7 +256,7 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
             if cls_scope is None:
                 continue
             method_scopes = {(child.get_name(), child.get_lineno()): child for child in cls_scope.get_children()}
-            for key, (method_source, method, owner) in class_index.methods.items():
+            for key, (_method_source, method, owner) in class_index.methods.items():
                 if owner != cls:
                     continue
                 scope = method_scopes.get((method.name, method.lineno))
@@ -330,7 +275,7 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
             reachable.add(key)
             pending.extend(adjacency[key] - reachable)
     notes.add("Module-level functions and selected instance methods use simple global bindings and local allocation-site aliases; "
-              "nested scopes, general dynamic dispatch and local imports can hide edges.")
+              "selected local imports and callable aliases are modeled; nested scopes, higher-order dispatch and dynamic imports can hide edges.")
     notes.add("Legacy unresolved count includes builtins, imported external targets, constructors without modeled init and dynamic/unresolved calls; classifications are heuristic. Unreachable is relative to observed roots.")
     return CallGraph(tuple(functions[k] for k in sorted(functions)), tuple(sorted(edges)),
                      tuple(sorted(roots)), tuple(sorted(reachable)),

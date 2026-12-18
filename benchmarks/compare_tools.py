@@ -1,6 +1,6 @@
 """Optional comparative timing/count benchmark (not comparable ground truth).
 
-Use a trusted environment with Bandit and Vulture installed. Do not execute
+Use a trusted environment with Bandit, Vulture and Ruff installed. Do not execute
 scanned target code. Reports only aggregate counts, never snippets.
 """
 import argparse
@@ -28,6 +28,7 @@ def main():
             "deadcode-code": ["-m", "deadcode_suite", "code", root, "--format", "json", "--fail-on", "never"],
             "bandit": ["-m", "bandit", "-q", "-r", root, "-f", "json", "--exit-zero"],
             "vulture": ["-m", "vulture", root, "--min-confidence", "60"],
+            "ruff": ["-m", "ruff", "check", "--isolated", "--no-cache", "--output-format", "json", root],
         }
         for label, command in commands.items():
             durations = []
@@ -39,7 +40,7 @@ def main():
                     row[label] = {"status": "timeout"}
                     break
                 durations.append((time.perf_counter()-start)*1000)
-                acceptable = {0, 3} if label == "vulture" else {0}
+                acceptable = {0, 3} if label == "vulture" else {0, 1} if label == "ruff" else {0}
                 if p.returncode not in acceptable:
                     row[label] = {"status": "error", "exit": p.returncode}
                     break
@@ -48,8 +49,8 @@ def main():
                     count, errors = len(p.stdout.splitlines()), 0
                 else:
                     obj = json.loads(p.stdout)
-                    count = len(obj["results"] if label == "bandit" else obj["findings"])
-                    errors = len(obj.get("errors", []))
+                    count = len(obj if label == "ruff" else obj["results"] if label == "bandit" else obj["findings"])
+                    errors = 0 if label == "ruff" else len(obj.get("errors", []))
                 row[label] = {"status": "ok" if not errors else "incomplete", "findings": count,
                               "errors": errors, "median_ms": median(durations)}
         results.append(row)

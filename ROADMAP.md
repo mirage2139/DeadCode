@@ -17,12 +17,14 @@
 - [x] Initial receiver/field/method analysis in taint summaries.
 - [x] Local allocation-site aliases, single-inheritance method lookup and method call graph edges.
 - [x] Initial literal container slots and Boolean-edge refinement.
-- [ ] Interprocedural points-to, richer dynamic dispatch and scope-aware local imports.
+- [x] Selected call-site-sensitive allocation identities, direct local imports and callback contexts.
+- [ ] General interprocedural points-to, richer dynamic dispatch and full lexical import semantics.
 - Better module resolution, explicit entry points, framework-aware exclusions.
 - [x] Process-local incremental parse/CFG/index reuse, report baselines and Git changed-file views.
 - [x] SARIF 2.1.0 export and schema validation.
 - [x] Static C3 MRO and selected interprocedural reference/field summaries.
-- [ ] Persistent trusted cache, dependency-aware incremental summary recomputation and changed-line attribution.
+- [x] Opt-in trusted persistent taint-result cache with whole-input invalidation.
+- [ ] Fine-grained persistent dependency-aware summary recomputation and changed-line attribution.
 - [ ] Broader repository metrics and code scanning integrations.
 
 ## 0.3 — Security and EnvGuard
@@ -33,6 +35,7 @@
 - [x] Selected environment, CLI, Flask, SQL and filesystem taint models; narrow SQL constraints.
 - [x] Interactive finding-family correlation and synthetic benchmark corpus.
 - [x] Source categories, credential format/entropy heuristics and real-project profiling.
+- [x] Explicit FastAPI route inputs, annotated Django/Starlette request fields, SQL contract regressions.
 - [ ] Broader framework models, sanitizer contracts, exception precision and secret detection.
 - OSV/advisory-backed vulnerability checks and dependency graph.
 - Lockfile, optional groups and reproducibility support.

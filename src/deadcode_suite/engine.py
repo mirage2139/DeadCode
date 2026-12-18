@@ -8,7 +8,7 @@ from .checks import architecture, code, project, security, symbols
 from .config import Config
 from .discovery import Source, discover
 from .model import Report, ScanError
-from .flow import build_cfgs, reaching_definitions, unreachable_findings as flow_unreachable
+from .flow import reaching_definitions, unreachable_findings as flow_unreachable
 from . import taint
 from .callgraph import build_graph, unreachable_findings
 
@@ -17,7 +17,7 @@ CHECKS = ("code", "security", "architecture", "dependencies", "env", "repo")
 
 class Analyzer:
     def __init__(self, path: str | Path = ".", *, checks=None, config: Config | None = None,
-                 closed_world: bool = False, entry_points=(), environment: str = "auto", incremental: bool = False):
+                 closed_world: bool = False, entry_points=(), environment: str = "auto", incremental: bool = False, cache_dir=None):
         self.root = Path(path).resolve()
         if not self.root.is_dir():
             raise ValueError("scan target must be an existing directory")
@@ -29,6 +29,8 @@ class Analyzer:
         self.entry_points = tuple(dict.fromkeys((*self.config.entry_points, *entry_points)))
         self.environment = environment
         self.cache = ScanCache() if incremental else None
+        from .diskcache import TaintCache
+        self.disk_cache = TaintCache(cache_dir, self.root) if cache_dir is not None else None
         self.last_metrics = {}
 
     def graph(self):
@@ -52,8 +54,23 @@ class Analyzer:
     def taint(self):
         sources, errors = discover(self.root, self.config, self.cache)
         graphs = self._cfgs(sources, errors)
-        findings, issues = taint.analyze(sources, graphs)
+        findings, issues = self._taint(sources, graphs, errors)
         return Report(("security",), len(sources), tuple(f for f in findings if f.rule not in self.config.ignore), tuple(errors + issues))
+
+    def _taint(self, sources, graphs, errors):
+        cache = self.disk_cache
+        if cache is None or errors:
+            if cache is not None:
+                cache.hit = False
+            return taint.analyze(sources, graphs)
+        key = cache.key(sources)
+        saved = cache.load(key, {s.path for s in sources})
+        if saved is not None:
+            return saved, []
+        findings, issues = taint.analyze(sources, graphs)
+        if not issues:
+            cache.save(key, findings)
+        return findings, issues
 
     def diff(self, base="HEAD"):
         from .reporting import changed_paths, filter_paths
@@ -82,7 +99,7 @@ class Analyzer:
             sources, errors = discover(self.root, self.config, self.cache)
             if on_source is not None:
                 for source in sources:
-                    on_source(Source(source.path, deepcopy(source.tree), source.text) if self.cache is not None else source)
+                    on_source(Source(source.path, deepcopy(source.tree), source.text) if self.cache is not None or self.disk_cache is not None else source)
         self.last_metrics = {"ast_nodes": sum(len(s.nodes) for s in sources), "cache": self.cache.stats() if self.cache is not None else None}
         findings = []
         graphs = self._cfgs(sources, errors) if {"code", "security"}.intersection(self.checks) else []
@@ -110,7 +127,7 @@ class Analyzer:
                 if not only_taint:
                     findings.extend(security.analyze(source))
             stage("Tracing possible untrusted data flows")
-            taint_findings, taint_errors = taint.analyze(sources, graphs)
+            taint_findings, taint_errors = self._taint(sources, graphs, errors)
             findings.extend(taint_findings)
             errors.extend(taint_errors)
         if "architecture" in self.checks:

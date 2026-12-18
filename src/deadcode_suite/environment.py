@@ -4,6 +4,7 @@ from email.parser import Parser
 import importlib.metadata as metadata
 from pathlib import Path
 import platform
+import re
 import sys
 
 from packaging.utils import canonicalize_name
@@ -48,6 +49,20 @@ def _local_directory(root: Path, path: Path) -> bool:
         return False
 
 
+def _venv_version(value):
+    # Accept both the PEP 440 spelling and tuple-style version_info metadata.
+    match = re.fullmatch(r"(\d+\.\d+\.\d+)\.(final|alpha|beta|candidate|rc)\.(\d+)", value)
+    if match:
+        release, stage, serial = match.groups()
+        if stage == "final":
+            if serial != "0":
+                raise InvalidVersion("invalid final serial")
+            value = release
+        else:
+            value = release + {"alpha": "a", "beta": "b", "candidate": "rc", "rc": "rc"}[stage] + serial
+    return Version(value)
+
+
 def select_environment(root: Path, selection: str = "auto") -> Environment:
     root = root.resolve()
     if selection == "active":
@@ -70,18 +85,21 @@ def select_environment(root: Path, selection: str = "auto") -> Environment:
     if not _local_directory(root, target):
         raise ValueError("environment must be an ordinary directory inside project root")
     config = {}
-    for line in read_text(target / "pyvenv.cfg").splitlines():
+    for line in read_text(target / "pyvenv.cfg").lstrip("\ufeff").splitlines():
         key, separator, value = line.partition("=")
         if separator:
             config[key.strip().lower()] = value.strip()
     if config.get("include-system-site-packages", "false").lower() == "true":
         raise ValueError("system-site-packages environments cannot be fully inspected offline; use --environment active if appropriate")
     try:
-        version = Version(config.get("version", ""))
+        versions = [_venv_version(config[key]) for key in ("version", "version_info") if key in config]
+        if not versions or any(v != versions[0] for v in versions):
+            raise InvalidVersion("missing or conflicting version")
+        version = versions[0]
         if len(version.release) < 3:
             raise InvalidVersion("full version required")
     except InvalidVersion:
-        raise ValueError("pyvenv.cfg does not declare a valid full Python version") from None
+        raise ValueError("pyvenv.cfg does not declare a valid consistent full Python version (version or version_info)") from None
     locations = [
         target / "Lib" / "site-packages",
         target / "lib" / f"python{version.major}.{version.minor}" / "site-packages",

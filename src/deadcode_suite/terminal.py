@@ -5,7 +5,6 @@ import shutil
 import sys
 import textwrap
 import threading
-import time
 
 from .model import Finding, Report, SEVERITIES
 
@@ -189,7 +188,8 @@ class Terminal:
                 for related in group:
                     if related.taint_kinds:
                         self.wrapped("Sources: " + ", ".join(related.taint_kinds), indent="    ")
-                    trace = related.trace
+                    bindings = tuple(step for step in related.trace if step.label.startswith("alias binding:"))
+                    trace = tuple(step for step in related.trace if step not in bindings)
                     if not verbose and len(trace) > 2:
                         first, last = trace[0], trace[-1]
                         self.wrapped(f"-> {first.path}:{first.line} {first.label}", indent="    ")
@@ -198,6 +198,10 @@ class Terminal:
                     else:
                         for step in trace:
                             self.wrapped(f"-> {step.path}:{step.line} {step.label}", indent="    ")
+                    if verbose and bindings:
+                        self.wrapped("Object identity evidence (not execution order):", indent="    ")
+                        for step in bindings:
+                            self.wrapped(f"= {step.path}:{step.line} {step.label}", indent="    ")
                     if verbose:
                         self.wrapped(f"Fix: {related.recommendation}", indent="    ")
         if report.errors:

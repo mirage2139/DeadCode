@@ -66,10 +66,11 @@ The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, indep
   bases, descriptors, dynamic attributes, method rebinding, virtual self
   dispatch through inherited methods, and nested scope/global-state effects are
   incomplete. Class body execution is not modeled. Call summaries transfer
-  scalar taint, selected returned allocation-site identities, receiver fields and direct parameter-field effects, not a fully shared interprocedural heap. Factory allocations are context-insensitive; distinct calls to the same factory can alias in the model.
+  scalar taint, selected returned allocation-site identities, receiver fields and direct parameter-field effects, not a fully shared interprocedural heap. Returned allocations have one bounded call-site context; repeated allocations at the same site, deep call strings and arbitrary heap effects remain merged.
+  Direct callable aliases and one-level explicit callback parameter contexts are modeled (64 contexts per evaluation, budget errors incomplete).
 - Boolean facts on direct assignments and negation refine true/false CFG edges
   for taint only; joins union facts. Unknown conditions retain both paths.
-  This is neither a constraint solver nor full path-sensitive execution.
+  Boolean conversion, constant equality, short-circuit expressions and conditional expressions are modeled in the supported subset. This is neither a constraint solver nor full path-sensitive execution.
 - Source-origin categories are stdin, environment, argv and HTTP. Multiple
   categories can reach one sink; JSON exposes optional taint_kinds while a
   representative trace is preserved. SQL sink matching uses method names, not
@@ -97,20 +98,20 @@ The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, indep
   lexical function references remain conservative roots. Method IDs use
   module.Class:method; legacy function IDs and JSON fields remain unchanged.
   Heap-derived receiver edges, interprocedural factory references in the separate
-  Call Graph, dynamic dispatch, local imports and nested functions are incomplete.
+  Call Graph, dynamic dispatch, general local imports and nested functions are incomplete. Selected local import and callable-reference bindings follow CFG assignments; unresolved branches and dynamic imports may hide edges.
   The legacy unresolved total is partitioned into recognized builtins, imported
   external calls, constructors without modeled init, and dynamic/unresolved calls. Closed-world DC108 remains
   an opt-in review candidate, including methods.
 - Architecture supports identifiable root and src-layout modules and direct
   imports (including relative imports); ambiguous module names, dynamic imports,
-  namespace setup and runtime import conditions are not modeled.
+  namespace setup and runtime import conditions are not modeled. Deferred function-local import SCCs are reported at low severity, startup-capable cycles at medium; neither proves a runtime import error. Comprehension reads suppress unused-variable candidates across Python versions, conservatively including nested syntax reads.
 - Dependencies cover static PEP 621 direct requirements and straightforward
   requirements.txt entries. Nested includes, constraints, options, editable
   installs and continuations are not supported and yield incomplete reports.
   Optional groups, lockfiles, transitive conflicts, extras and nonstandard
   metadata are not analyzed. Direct URL provenance is not verified.
 - Environment selection detects conventional project virtual environments and
-  reads their pyvenv.cfg and dist-info metadata without code execution. It does
+  reads their pyvenv.cfg (version/version_info, UTF-8 BOM accepted) and dist-info metadata without code execution. It does
   not resolve system-site packages, .pth paths, legacy egg or editable hooks.
   Missing distribution metadata is not proof that a package cannot be imported.
   Marker evaluation uses target Python version and current host platform;
@@ -124,9 +125,14 @@ A ScanCache is process-local and opt-in through the SDK. It stores only objects
 created by the scanner from freshly read content: AST, lexical symbol table,
 CFG and AST-node index. Cache identity includes root, path and SHA-256 plus
 text equality. Deleted, excluded or unreadable files are evicted. The bounded
-LRU caps text bytes and file count (not total RAM). There is no deserialization,
-disk cache or persistent summary reuse. Project-wide summaries, references,
-dependency checks and repository metadata are still recomputed on each scan.
+LRU caps text bytes and file count (not total RAM). Default analysis has no disk cache. Optional explicit trusted external cache
+reuses complete taint findings as bounded JSON (not AST or executable data).
+Its key hashes all discovered Python paths/content, runtime, release and installed
+engine source. Changes anywhere invalidate all taint results; fine-grained
+persistent dependency invalidation is still future work. Checksums detect
+corruption, not an attacker controlling the directory. All other checks and
+parsing are fresh; cache failures fall back to analysis. Use private ACLs and
+never consume untrusted artifacts.
 Source callbacks receive isolated AST copies when caching is active.
 
 Git diff selects file/trace-path findings after full analysis; it does not
@@ -137,6 +143,9 @@ traces or versions may invalidate fingerprints, and identical new findings may
 consume old counts. Baselines should be trusted artifacts and periodically
 reviewed. SARIF projects findings and traces into standard result/location/
 codeFlow structures; it is not an upload or code-scanning service integration.
+The terminal separates alias identity evidence from data steps; the JSON trace
+remains representative evidence, not execution order. --output writes UTF-8
+without BOM and refuses overwrite.
 
 ## Extension direction
 

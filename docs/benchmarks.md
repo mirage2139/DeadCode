@@ -53,3 +53,13 @@ No reported scan errors in these runs. These are counts of different
 review signals, not independently labeled true or false positives. DeadCode
 dev6 is slower than dev5 on these samples; deeper data flow has a cost.
 Performance and memory on large repositories still need investigation.
+
+Final code rerun (same libraries, separate run; timing varies with host load):
+
+| Project | dev5 median | dev6 median | dev5/dev6 Python peak MiB | Findings dev5/dev6 | Scan errors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| json | 121 ms | 132 ms | 3.16 / 3.16 | 14 / 14 | 0 / 0 |
+| packaging | 2,269 ms | 3,623 ms | 21.11 / 21.15 | 50 / 50 | 0 / 0 |
+
+The final run confirms the runtime regression, especially on packaging.
+The two samples do not demonstrate scalability to large repositories.

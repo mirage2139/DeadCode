@@ -6,6 +6,13 @@ Severity = Literal["info", "low", "medium", "high"]
 SEVERITIES = ("info", "low", "medium", "high")
 
 
+@dataclass(frozen=True, order=True)
+class TraceStep:
+    path: str
+    line: int
+    label: str
+
+
 @dataclass(frozen=True)
 class Finding:
     rule: str
@@ -16,6 +23,7 @@ class Finding:
     message: str
     recommendation: str
     confidence: Literal["high", "medium", "low"] = "high"
+    trace: tuple[TraceStep, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -41,7 +49,8 @@ class Report:
             "checks": list(self.checks),
             "files_analyzed": self.files_analyzed,
             "complete": self.complete,
-            "findings": [asdict(item) for item in self.findings],
+            "findings": [dict(asdict(item), trace=[asdict(step) for step in item.trace]) if item.trace
+                         else {k: v for k, v in asdict(item).items() if k != "trace"} for item in self.findings],
             "errors": [asdict(item) for item in self.errors],
             "summary": {
                 level: sum(item.severity == level for item in self.findings)

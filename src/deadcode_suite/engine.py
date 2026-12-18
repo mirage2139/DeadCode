@@ -5,7 +5,9 @@ from collections.abc import Callable
 from .checks import architecture, code, project, security, symbols
 from .config import Config
 from .discovery import Source, discover
-from .model import Report
+from .model import Report, ScanError
+from .flow import build_cfgs, reaching_definitions, unreachable_findings as flow_unreachable
+from . import taint
 from .callgraph import build_graph, unreachable_findings
 
 CHECKS = ("code", "security", "architecture", "dependencies", "env", "repo")
@@ -30,8 +32,37 @@ class Analyzer:
         graph = build_graph(sources, self.entry_points)
         return graph, tuple(errors) + graph.errors
 
+    def flow(self):
+        sources, errors = discover(self.root, self.config)
+        result = []
+        for source in sources:
+            try:
+                for graph in build_cfgs(source):
+                    data = graph.to_dict()
+                    data["reaching_definitions"] = reaching_definitions(graph)
+                    result.append(data)
+            except (ValueError, RecursionError):
+                errors.append(ScanError(source.path, "flow analysis budget exceeded"))
+        return result, tuple(errors)
+
+    def taint(self):
+        sources, errors = discover(self.root, self.config)
+        graphs = self._cfgs(sources, errors)
+        findings, issues = taint.analyze(sources, graphs)
+        return Report(("security",), len(sources), tuple(f for f in findings if f.rule not in self.config.ignore), tuple(errors + issues))
+
+    @staticmethod
+    def _cfgs(sources, errors):
+        graphs = []
+        for source in sources:
+            try:
+                graphs.extend(build_cfgs(source))
+            except (ValueError, RecursionError):
+                errors.append(ScanError(source.path, "CFG construction budget exceeded"))
+        return graphs
+
     def run(self, *, on_stage: Callable[[str], None] | None = None,
-            on_source: Callable[[Source], None] | None = None) -> Report:
+            on_source: Callable[[Source], None] | None = None, only_taint: bool = False) -> Report:
         def stage(label: str) -> None:
             if on_stage is not None:
                 on_stage(label)
@@ -44,10 +75,14 @@ class Analyzer:
                 for source in sources:
                     on_source(source)
         findings = []
+        graphs = self._cfgs(sources, errors) if {"code", "security"}.intersection(self.checks) else []
         if "code" in self.checks:
             stage("Analyzing code quality")
             for source in sources:
                 findings.extend(code.analyze(source, self.config))
+            covered = {(f.path, f.line) for f in findings if f.rule == "DC102"}
+            for graph in graphs:
+                findings.extend(f for f in flow_unreachable(graph) if (f.path, f.line) not in covered)
             stage("Indexing names and lexical scopes")
             symbol_findings, symbol_errors = symbols.analyze(sources)
             findings.extend(symbol_findings)
@@ -62,7 +97,12 @@ class Analyzer:
         if "security" in self.checks:
             stage("Checking security patterns")
             for source in sources:
-                findings.extend(security.analyze(source))
+                if not only_taint:
+                    findings.extend(security.analyze(source))
+            stage("Tracing possible untrusted data flows")
+            taint_findings, taint_errors = taint.analyze(sources, graphs)
+            findings.extend(taint_findings)
+            errors.extend(taint_errors)
         if "architecture" in self.checks:
             stage("Building import graph")
             findings.extend(architecture.analyze(sources))

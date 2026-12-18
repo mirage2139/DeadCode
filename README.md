@@ -7,7 +7,7 @@ environment diagnostics and repository checks into a single read-only report.
 It is an early independent project, not a distribution of the existing
 [deadcode](https://pypi.org/project/deadcode/) package.
 
-> Status: pre-alpha (`0.1.0.dev3`). Install from this repository, not from PyPI.
+> Status: pre-alpha (`0.1.0.dev4`). Install from this repository, not from PyPI.
 > Findings are review candidates, not proof of vulnerabilities or dead code.
 
 ## Quick start
@@ -64,7 +64,7 @@ without color or animation. Ctrl+C cancels the scan (exit 130).
 
 All checks operate locally. The scanner does not import, execute or modify the
 target's Python code, install its dependencies or send source to a service.
-It does not provide CVE detection, a fully resolved call graph, taint analysis, program tracing or a
+It does not provide CVE detection, a fully resolved call graph, comprehensive taint analysis, program tracing or a
 production-readiness certification.
 
 ## Call graph and reachability
@@ -87,6 +87,46 @@ chains. Supplying an explicit entry point on a code/audit command also enables
 this mode. It is not proof of dead code; unresolved calls, external users,
 framework registration, methods and nested scopes are not fully modeled.
 The ordinary audit remains open-world.
+
+## Control flow, reaching definitions and taint
+
+```powershell
+deadcode-suite flow .\project
+deadcode-suite flow .\project --format json > flow.json
+deadcode-suite taint .\project --context -v
+deadcode-suite taint .\project --format json > taint.json
+```
+
+The statement-level CFG has entry/exit nodes, conditional edges, loop back
+edges, break/continue and return/raise. Boolean literal branches are pruned.
+Flow output includes reachable blocks and may-reaching definition/use links
+from a bounded worklist. DC109 flags modeled unreachable statements and avoids
+overlapping DC102 locations. Try/with/match bodies are opaque in this first version.
+
+The experimental taint engine runs a may-analysis on CFGs and iterates summaries
+for direct, undecorated module-level functions, including simple imported aliases.
+It tracks `input()` through scalar names, assignments, merges, parameters,
+returns and calls. Candidate sinks are eval/exec, os.system, literal
+subprocess shell=True and pickle/dill loads. Unknown calls propagate tainted
+arguments/receivers conservatively; they are not recognized sanitizers.
+DC211 includes an example source-to-sink trace of locations and labels,
+not raw input values. The security and audit commands include this check;
+the taint command isolates it.
+
+Example SDK:
+
+```python
+graphs, errors = Analyzer("./project").flow()
+report = Analyzer("./project").taint()
+for finding in report.findings:
+    for step in finding.trace:
+        print(step.path, step.line, step.label)
+```
+
+Scope limits are detailed in [architecture](docs/architecture.md). Findings
+are hypotheses, not proof of exploitability. Trace coverage is incomplete for
+dynamic dispatch, globals, nested functions, objects, exceptions, callbacks and
+sanitizers. Do not equate absence of DC211 with safety.
 
 ## Environment selection
 

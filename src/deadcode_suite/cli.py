@@ -28,6 +28,8 @@ def plain_report(report: Report, *, sources=None, redacted=None, hidden=0) -> No
         if sources is not None:
             for number, line, selected in context_rows(item, sources, redacted or set()):
                 print(f"  {'>' if selected else ' '} {number:4} | {json.dumps(line)[1:-1]}")
+        for step in item.trace:
+            print(f"  -> {json.dumps(step.path)}:{step.line} {json.dumps(step.label)}")
         print(f"  {json.dumps(item.recommendation)[1:-1]} (confidence: {item.confidence})")
     for error in report.errors:
         print(f"INCOMPLETE {json.dumps(error.path)}: {json.dumps(error.message)}")
@@ -41,7 +43,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="deadcode-suite", description="Read-only Python and repository analysis")
     release = __version__
     parser.add_argument("--version", action="version", version=release)
-    parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", "graph", *CHECKS))
+    parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", "graph", "flow", "taint", *CHECKS))
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument("--format", choices=("text", "json"), default="text")
     parser.add_argument("--fail-on", choices=(*SEVERITIES, "never"), default="high")
@@ -73,8 +75,26 @@ def main(argv=None) -> int:
         return replace(report, findings=visible), len(report.findings) - len(visible), redacted
 
     try:
-        analyzer = Analyzer(args.path, checks=None if args.command in ("scan", "audit") else ["code"] if args.command == "graph" else [args.command],
+        analyzer = Analyzer(args.path, checks=None if args.command in ("scan", "audit") else ["code"] if args.command in ("graph", "flow") else ["security"] if args.command == "taint" else [args.command],
                             closed_world=args.closed_world or bool(args.entry_point), entry_points=args.entry_point, environment=args.environment)
+        if args.command == "flow":
+            from dataclasses import asdict
+            graphs, errors = analyzer.flow()
+            if args.format == "json":
+                print(json.dumps({"graphs": graphs, "errors": [asdict(e) for e in errors]}, indent=2))
+            else:
+                print(f"DEADCODE FLOW | {len(graphs)} scopes")
+                for graph in graphs:
+                    print(f"{graph['path']}:{graph['scope']} | {len(graph['blocks'])} blocks | {len(graph['reaching_definitions'])} use-def links")
+                    for block in graph["blocks"]:
+                        print(f"  B{block['id']}  line {block['line']}  {block['kind']}" + ("" if block["reachable"] else " [unreachable]"))
+                    for edge in graph["edges"]:
+                        print(f"    B{edge['from']} --{edge['kind']}--> B{edge['to']}")
+                    for link in graph["reaching_definitions"]:
+                        print(f"    {link['name']}: B{link['definition']} -> use B{link['use']}")
+                for error in errors:
+                    print(f"  Scan error: {json.dumps(error.path)}: {json.dumps(error.message)}")
+            return 2 if errors else 0
         if args.command == "graph":
             graph, errors = analyzer.graph()
             if args.format == "json":
@@ -103,13 +123,13 @@ def main(argv=None) -> int:
                 terminal.header(release, str(analyzer.root), args.command)
                 start = time.monotonic()
                 with terminal.progress() as progress:
-                    report = analyzer.run(on_stage=progress.update, on_source=capture if args.context else None)
+                    report = analyzer.run(on_stage=progress.update, on_source=capture if args.context else None, only_taint=args.command == "taint")
                 result = exit_status(report, args.fail_on)
                 visible, hidden, redacted = view(report)
                 terminal.report(visible, time.monotonic() - start, result, verbose=args.verbose,
                                 sources=snapshots, hidden=hidden, redacted=redacted, total_summary=report.to_dict()["summary"])
                 return result
-        report = analyzer.run(on_source=capture if args.context else None)
+        report = analyzer.run(on_source=capture if args.context else None, only_taint=args.command == "taint")
         visible, hidden, redacted = view(report)
         if args.format == "json":
             data = visible.to_dict()

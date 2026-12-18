@@ -180,6 +180,8 @@ class Terminal:
                         prefix = f"    {'>' if selected else ' '} {number:4} | "
                         available = max(1, self.width - len(prefix) - 1)
                         self.line(self.style(prefix + line[:available], level if selected else "muted"))
+                for step in item.trace:
+                    self.wrapped(f"-> {step.path}:{step.line} {step.label}", indent="    ")
                 if verbose:
                     self.wrapped(f"Fix: {item.recommendation}", indent="    ")
         if report.errors:

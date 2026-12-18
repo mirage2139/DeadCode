@@ -10,6 +10,7 @@
 | DC106 | code | low | medium | Unread local binding in a lexical function scope |
 | DC107 | code | low | low | Unread parameter in a lexical function scope |
 | DC108 | code | low | low | No modeled path from graph roots (opt-in closed-world mode) |
+| DC109 | code | low | medium | Statement unreachable in modeled CFG |
 | DC201 | security | high | medium | Dynamic execution via eval/exec |
 | DC202 | security | medium | medium | Subprocess with literal shell=True |
 | DC203 | security | high | medium | Potentially unsafe pickle/dill deserialization |
@@ -20,6 +21,7 @@
 | DC208 | security | medium | medium | Possible literal credential in a sensitive variable |
 | DC209 | security | high | medium | Legacy fast hash applied to a password-like value |
 | DC210 | security | low | medium | Exception handler with only pass statements |
+| DC211 | security | high | medium | Modeled input-to-dangerous-sink path with trace |
 | DC301 | dependencies | low | high | Duplicate direct requirement |
 | DC302 | dependencies | info | high | No explicit version constraint or URL |
 | DC401 | repo | low | high | Conventional README missing |

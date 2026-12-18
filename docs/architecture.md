@@ -43,8 +43,23 @@ The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, indep
   checks use Python's built-in symtable and suppress common dynamic scope access,
   captured names and decorated callback parameters. They do not model per-assignment
   liveness, methods as unused definitions or path-sensitive data flow.
-- Security checks are syntactic signals; they do not track taint, prove
-  exploitability, resolve all aliases or distinguish all shadowed names.
+- CFG uses statement nodes for module and function scopes; literal Boolean
+  branches, loops, break/continue and return/raise are modeled. Try/with/match
+  interiors and expression-level control flow are opaque or conservatively
+  approximated. Reaching definitions tracks simple name bindings and uses, not
+  heap locations or path predicates. Worklist budget is 50,000 transfers per scope.
+- Security has syntactic rules plus initial may-taint analysis. Source is
+  builtin input (including simple imported alias); sinks are selected execution
+  and deserialization calls. Summaries apply to direct undecorated module-level
+  calls with ordinary arguments. The analysis propagates receiver and argument
+  taint through unknown calls. It does not resolve heap aliases, globals across
+  scopes, methods, nested functions, comprehensions, callbacks, dynamic imports,
+  sanitizer contracts, exception paths, or all argument forms. Traces are
+  bounded to 32 steps and 32 origins per value; one representative trace is
+  emitted per sink finding. Summary convergence is capped at 16 rounds;
+  exceeding a worklist/summary bound is reported as incomplete. This is
+  deliberately not proof of exploitability, and absence of findings is not a
+  security guarantee.
 - Call graph analysis indexes unambiguous module-level functions, simple global
   imports, direct calls and function references. Module-level statements across
   scanned modules, decorated functions, literal exports and configured entries

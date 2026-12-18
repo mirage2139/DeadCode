@@ -13,7 +13,9 @@
 - [x] Initial project-wide name index and lexical scope checks for candidate unused definitions and bindings.
 - [x] Initial direct module-level call/reference graph and opt-in reachability with explicit roots.
 - [x] Initial statement CFG and reaching-definitions worklist.
-- [ ] Scope-aware local import resolution, methods and deeper reachability.
+- [x] Initial try/except/else/finally CFG and compact terminal flow output.
+- [x] Initial receiver/field/method analysis in taint summaries.
+- [ ] Scope-aware local import resolution, richer object dispatch and call graph reachability.
 - Better module resolution, explicit entry points, framework-aware exclusions.
 - Incremental scanning, baselines, diff-aware reporting and project metrics.
 - Document and validate SARIF output.
@@ -23,7 +25,9 @@
 - [x] Initial dynamic query, TLS and credential literal heuristics.
 - [x] Password-like weak hash and silent exception heuristics; offline virtual environment selection.
 - [x] Initial bounded input-to-sink taint summaries and trace evidence.
-- [ ] Richer source/sink models, sanitizers, exception paths and broader secret detection.
+- [x] Selected environment, CLI, Flask, SQL and filesystem taint models; narrow SQL constraints.
+- [x] Interactive finding-family correlation and synthetic benchmark corpus.
+- [ ] Broader framework models, sanitizer contracts, exception precision and secret detection.
 - OSV/advisory-backed vulnerability checks and dependency graph.
 - Lockfile, optional groups and reproducibility support.
 - Optional vetted Ruff, Bandit and Vulture adapters; correlation and deduplication.

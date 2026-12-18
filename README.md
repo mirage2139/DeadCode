@@ -7,7 +7,7 @@ environment diagnostics and repository checks into a single read-only report.
 It is an early independent project, not a distribution of the existing
 [deadcode](https://pypi.org/project/deadcode/) package.
 
-> Status: pre-alpha (`0.1.0.dev4`). Install from this repository, not from PyPI.
+> Status: pre-alpha (`0.1.0.dev5`). Install from this repository, not from PyPI.
 > Findings are review candidates, not proof of vulnerabilities or dead code.
 
 ## Quick start
@@ -32,7 +32,9 @@ The distribution name is provisional; nothing has been published to PyPI.
 Run `deadcode-suite` (current directory) or `deadcode-suite audit ./project`
 for a compact report in the terminal. The default interactive interface includes
 an ASCII banner, a single live progress line reflecting actual scan stages,
-severity groups, file locations, confidence and a summary. No dashboard,
+severity groups, file locations, confidence and a summary. Related findings at the
+same location and in the same known rule family share context in interactive
+output; raw findings, counts, exit status, plain output and JSON are unchanged. No dashboard,
 browser or separate windows are required.
 
 ```powershell
@@ -92,6 +94,8 @@ The ordinary audit remains open-world.
 
 ```powershell
 deadcode-suite flow .\project
+deadcode-suite flow .\project -v
+deadcode-suite flow .\project --plain
 deadcode-suite flow .\project --format json > flow.json
 deadcode-suite taint .\project --context -v
 deadcode-suite taint .\project --format json > taint.json
@@ -99,19 +103,32 @@ deadcode-suite taint .\project --format json > taint.json
 
 The statement-level CFG has entry/exit nodes, conditional edges, loop back
 edges, break/continue and return/raise. Boolean literal branches are pruned.
-Flow output includes reachable blocks and may-reaching definition/use links
-from a bounded worklist. DC109 flags modeled unreachable statements and avoids
-overlapping DC102 locations. Try/with/match bodies are opaque in this first version.
+Ordinary try/except/else/finally has conservative exception dispatch and separate
+cleanup routes for normal and abrupt completion. With, match and exception groups
+remain opaque. DC109 flags modeled unreachable statements and avoids overlapping
+DC102 locations. Default flow text places labeled edges beside source-ordered
+blocks; `-v` expands reaching definition/use links, while `--plain` retains
+the detailed text layout. Block IDs are graph-local and can change between versions.
 
-The experimental taint engine runs a may-analysis on CFGs and iterates summaries
-for direct, undecorated module-level functions, including simple imported aliases.
-It tracks `input()` through scalar names, assignments, merges, parameters,
-returns and calls. Candidate sinks are eval/exec, os.system, literal
-subprocess shell=True and pickle/dill loads. Unknown calls propagate tainted
-arguments/receivers conservatively; they are not recognized sanitizers.
-DC211 includes an example source-to-sink trace of locations and labels,
-not raw input values. The security and audit commands include this check;
-the taint command isolates it.
+The experimental may-taint engine models selected sources, sinks and transformations:
+
+- Sources: builtin input, os.getenv, os.environ, sys.argv and selected
+  Flask request attributes/methods, using unambiguous global imports.
+- Sinks: eval/exec, os.system, literal subprocess shell=True, pickle/dill loads
+  (DC211), possible SQL execution through execute/executemany/executescript
+  (DC212), and selected file path operations (DC213).
+- Direct module-level functions and simple project-local instance methods,
+  including constructor fields, receiver-field reads and weak method updates.
+- SQL-specific constraints: separately supplied query parameters are not SQL
+  text; builtin int conversion is treated as numeric-constrained through simple
+  string conversion/formatting/concatenation. Other sink categories retain
+  numeric taint. Unknown calls invalidate numeric constraints; generic
+  sanitizers are not assumed safe.
+
+All findings are review candidates, including SQL method-name heuristics and
+path-use findings (which do not establish SQL injection or path traversal).
+Traces contain locations and labels, not raw input values. The security/audit
+commands include these checks; the taint command isolates them.
 
 Example SDK:
 
@@ -124,9 +141,26 @@ for finding in report.findings:
 ```
 
 Scope limits are detailed in [architecture](docs/architecture.md). Findings
-are hypotheses, not proof of exploitability. Trace coverage is incomplete for
-dynamic dispatch, globals, nested functions, objects, exceptions, callbacks and
-sanitizers. Do not equate absence of DC211 with safety.
+are hypotheses, not proof of exploitability. Dynamic dispatch, aliases, global
+state, nested functions, exception matching, arbitrary sanitizer contracts and
+framework behavior are not fully modeled. Absence of findings is not assurance.
+
+`report.correlated()` returns tuples of related findings for display; it does not
+remove or merge raw evidence. Each grouping is location- and rule-family-based,
+not a proven shared root cause.
+
+## Synthetic benchmarks
+
+```powershell
+deadcode-suite benchmark
+deadcode-suite benchmark --format json
+```
+
+The built-in corpus scans temporary synthetic snippets without executing them
+or writing into a target repository. It compares labeled rule/line pairs and
+reports per-case duration, true positives, false positives, false negatives
+and errors. A failed expectation returns exit 1. This small, curated corpus
+is a regression check, not an estimate of real-world precision or recall.
 
 ## Environment selection
 

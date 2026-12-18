@@ -22,6 +22,8 @@
 | DC209 | security | high | medium | Legacy fast hash applied to a password-like value |
 | DC210 | security | low | medium | Exception handler with only pass statements |
 | DC211 | security | high | medium | Modeled input-to-dangerous-sink path with trace |
+| DC212 | security | high | medium | Possible untrusted input flow to SQL-like execution method |
+| DC213 | security | medium | medium | Possible untrusted input flow to filesystem path operation |
 | DC301 | dependencies | low | high | Duplicate direct requirement |
 | DC302 | dependencies | info | high | No explicit version constraint or URL |
 | DC401 | repo | low | high | Conventional README missing |

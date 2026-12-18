@@ -54,6 +54,8 @@ class Builder:
 
     def node(self, stmt, kind=None):
         idx = len(self.graph.blocks)
+        if idx >= 10000:
+            raise ValueError("CFG block budget exceeded")
         self.graph.blocks.append(Block(idx, stmt.lineno, kind or type(stmt).__name__, stmt))
         return idx
 
@@ -67,41 +69,71 @@ class Builder:
         if value is not True:
             self.edge(node, no, "false")
 
-    def sequence(self, body, follow, loop=None):
+    def sequence(self, body, follow, loop=None, on_return=1, on_raise=1, exceptional=None):
         for stmt in reversed(body):
             node = self.node(stmt)
             if isinstance(stmt, ast.If):
-                self.branch(stmt.test, node, self.sequence(stmt.body, follow, loop),
-                            self.sequence(stmt.orelse, follow, loop))
+                self.branch(stmt.test, node, self.sequence(stmt.body, follow, loop, on_return, on_raise, exceptional),
+                            self.sequence(stmt.orelse, follow, loop, on_return, on_raise, exceptional))
             elif isinstance(stmt, ast.While):
-                otherwise = self.sequence(stmt.orelse, follow, loop)
-                body_start = self.sequence(stmt.body, node, (follow, node))
+                otherwise = self.sequence(stmt.orelse, follow, loop, on_return, on_raise, exceptional)
+                body_start = self.sequence(stmt.body, node, (follow, node), on_return, on_raise, exceptional)
                 self.branch(stmt.test, node, body_start, otherwise)
             elif isinstance(stmt, (ast.For, ast.AsyncFor)):
-                otherwise = self.sequence(stmt.orelse, follow, loop)
+                otherwise = self.sequence(stmt.orelse, follow, loop, on_return, on_raise, exceptional)
                 bind = self.node(stmt, "loop-bind")
                 self.edge(node, bind, "iterate")
                 self.edge(node, otherwise, "exhausted")
-                self.edge(bind, self.sequence(stmt.body, node, (follow, node)))
+                self.edge(bind, self.sequence(stmt.body, node, (follow, node), on_return, on_raise, exceptional))
             elif isinstance(stmt, (ast.Return, ast.Raise)):
-                self.edge(node, 1, "return" if isinstance(stmt, ast.Return) else "raise")
+                self.edge(node, on_return if isinstance(stmt, ast.Return) else on_raise, "return" if isinstance(stmt, ast.Return) else "raise")
             elif isinstance(stmt, (ast.Break, ast.Continue)):
                 self.edge(node, loop[0 if isinstance(stmt, ast.Break) else 1] if loop else 1,
                           "break" if isinstance(stmt, ast.Break) else "continue")
+            elif isinstance(stmt, ast.Try):
+                # Clone finally for each completion reason so return/break cannot
+                # accidentally reach the normal continuation.
+                routes = {}
+                def cleanup(dest):
+                    if dest not in routes:
+                        routes[dest] = self.sequence(stmt.finalbody, dest, loop, on_return, on_raise, exceptional)
+                    return routes[dest]
+                normal, returned, raised = cleanup(follow), cleanup(on_return), cleanup(on_raise)
+                inner_loop = tuple(cleanup(x) for x in loop) if loop else None
+                dispatch = self.node(stmt, "exception-dispatch")
+                if not any(h.type is None for h in stmt.handlers):
+                    self.edge(dispatch, raised, "unhandled")
+                for handler in stmt.handlers:
+                    entry = self.node(handler, "except")
+                    target = self.sequence(handler.body, normal, inner_loop, returned, raised, raised)
+                    self.edge(entry, target)
+                    self.edge(dispatch, entry, "handler")
+                otherwise = self.sequence(stmt.orelse, normal, inner_loop, returned, raised, raised)
+                self.edge(node, self.sequence(stmt.body, otherwise, inner_loop, returned, dispatch, dispatch))
             else:
-                # Exceptions, with and match have unmodeled interiors; fall through conservatively.
-                if isinstance(stmt, (ast.Try, ast.TryStar, ast.With, ast.AsyncWith, ast.Match)):
+                # with, match and exception groups retain opaque interiors.
+                if isinstance(stmt, (ast.TryStar, ast.With, ast.AsyncWith, ast.Match)):
                     self.graph.blocks[node].kind = "opaque-" + type(stmt).__name__
                     # An opaque body can contain a loop break or continue.
                     if loop:
                         self.edge(node, loop[0], "possible-break")
                         self.edge(node, loop[1], "possible-continue")
                 self.edge(node, follow)
+            if exceptional is not None and not isinstance(stmt, (ast.Break, ast.Continue, ast.Pass, ast.Raise, ast.Try)):
+                self.edge(node, exceptional, "exception")
             follow = node
         return follow
 
     def build(self):
         self.edge(0, self.sequence(self.graph.owner.body, 1))
+        # Entry/exit IDs remain stable for SDK consumers; other IDs follow source order.
+        old = self.graph.blocks
+        ordered = old[:2] + sorted(old[2:], key=lambda b: (b.line, b.id))
+        remap = {b.id: i for i, b in enumerate(ordered)}
+        self.graph.edges = sorted((remap[a], remap[b], k) for a, b, k in self.graph.edges)
+        for i, b in enumerate(ordered):
+            b.id = i
+        self.graph.blocks = ordered
         return self.graph
 
 
@@ -133,6 +165,10 @@ def target_names(node):
 
 def expressions(block):
     stmt = block.ast_node
+    if isinstance(stmt, ast.Try):
+        return []
+    if isinstance(stmt, ast.ExceptHandler):
+        return [stmt.type] if stmt.type else []
     if isinstance(stmt, (ast.If, ast.While)):
         return [stmt.test]
     if isinstance(stmt, (ast.For, ast.AsyncFor)):
@@ -154,6 +190,8 @@ def uses(block):
 
 def definitions(block):
     stmt = block.ast_node
+    if isinstance(stmt, ast.ExceptHandler):
+        return {stmt.name} if stmt.name else set()
     if isinstance(stmt, ast.Assign):
         return set().union(*(target_names(x) for x in stmt.targets))
     if isinstance(stmt, (ast.AnnAssign, ast.AugAssign)) and stmt.value is not None:
@@ -171,7 +209,9 @@ def forward(graph, initial, transfer, merge, limit=50000):
     """Finite monotone worklist over reachable blocks. Limit signals incompleteness."""
     states = {0: initial}
     pending, queued = deque([0]), {0}
-    successors = graph.successors()
+    successors = {b.id: [] for b in graph.blocks}
+    for a, b, kind in graph.edges:
+        successors[a].append((b, kind))
     count = 0
     while pending:
         i = pending.popleft()
@@ -180,8 +220,9 @@ def forward(graph, initial, transfer, merge, limit=50000):
         if count > limit:
             raise ValueError("data-flow worklist budget exceeded")
         result = transfer(graph.blocks[i], states[i])
-        for j in successors[i]:
-            joined = result if j not in states else merge(states[j], result)
+        for j, kind in successors[i]:
+            outgoing = merge(states[i], result) if kind == "exception" else result
+            joined = outgoing if j not in states else merge(states[j], outgoing)
             if j not in states or joined != states[j]:
                 states[j] = joined
                 if j not in queued:
@@ -215,7 +256,7 @@ def reaching_definitions(graph):
 def unreachable_findings(graph):
     reached = graph.reachable()
     # Report disconnected statements; existing DC102 locations are deduplicated by the engine.
-    unreachable = sorted({b.line for b in graph.blocks if b.id not in reached and b.id > 1 and b.kind != "loop-bind"})
+    unreachable = sorted({b.line for b in graph.blocks if b.id not in reached and b.id > 1 and b.kind not in {"loop-bind", "exception-dispatch"}} - {b.line for b in graph.blocks if b.id in reached})
     for line in unreachable:
         yield Finding("DC109", "code", "low", graph.path, line,
                       "Statement not reachable in modeled control flow.",

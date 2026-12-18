@@ -9,7 +9,7 @@ import time
 
 from .engine import Analyzer, CHECKS
 from .model import Report, SEVERITIES
-from .terminal import Terminal, context_rows, is_terminal, virtual_terminal
+from .terminal import Terminal, context_rows, is_terminal, virtual_terminal, flow_lines
 
 
 def exit_status(report: Report, fail_on: str) -> int:
@@ -43,7 +43,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="deadcode-suite", description="Read-only Python and repository analysis")
     release = __version__
     parser.add_argument("--version", action="version", version=release)
-    parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", "graph", "flow", "taint", *CHECKS))
+    parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", "graph", "flow", "taint", "benchmark", *CHECKS))
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument("--format", choices=("text", "json"), default="text")
     parser.add_argument("--fail-on", choices=(*SEVERITIES, "never"), default="high")
@@ -75,6 +75,17 @@ def main(argv=None) -> int:
         return replace(report, findings=visible), len(report.findings) - len(visible), redacted
 
     try:
+        if args.command == "benchmark":
+            from .benchmark import run_benchmark
+            result = run_benchmark()
+            if args.format == "json":
+                print(json.dumps(result, indent=2))
+            else:
+                print("DEADCODE BENCHMARK | synthetic, not a real-world accuracy estimate")
+                for case in result["cases"]:
+                    print(f"  {'PASS' if case['pass'] else 'FAIL'} {case['name']} | {case['milliseconds']:.2f} ms")
+                print(f"TP {result['tp']} | FP {result['fp']} | FN {result['fn']} | {result['errors']} errors")
+            return 0 if all(case["pass"] for case in result["cases"]) else 1
         analyzer = Analyzer(args.path, checks=None if args.command in ("scan", "audit") else ["code"] if args.command in ("graph", "flow") else ["security"] if args.command == "taint" else [args.command],
                             closed_world=args.closed_world or bool(args.entry_point), entry_points=args.entry_point, environment=args.environment)
         if args.command == "flow":
@@ -85,6 +96,10 @@ def main(argv=None) -> int:
             else:
                 print(f"DEADCODE FLOW | {len(graphs)} scopes")
                 for graph in graphs:
+                    if not args.plain:
+                        for line in flow_lines(graph, args.verbose):
+                            print(line)
+                        continue
                     print(f"{graph['path']}:{graph['scope']} | {len(graph['blocks'])} blocks | {len(graph['reaching_definitions'])} use-def links")
                     for block in graph["blocks"]:
                         print(f"  B{block['id']}  line {block['line']}  {block['kind']}" + ("" if block["reachable"] else " [unreachable]"))

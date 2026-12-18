@@ -44,22 +44,41 @@ The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, indep
   captured names and decorated callback parameters. They do not model per-assignment
   liveness, methods as unused definitions or path-sensitive data flow.
 - CFG uses statement nodes for module and function scopes; literal Boolean
-  branches, loops, break/continue and return/raise are modeled. Try/with/match
-  interiors and expression-level control flow are opaque or conservatively
-  approximated. Reaching definitions tracks simple name bindings and uses, not
-  heap locations or path predicates. Worklist budget is 50,000 transfers per scope.
-- Security has syntactic rules plus initial may-taint analysis. Source is
-  builtin input (including simple imported alias); sinks are selected execution
-  and deserialization calls. Summaries apply to direct undecorated module-level
-  calls with ordinary arguments. The analysis propagates receiver and argument
-  taint through unknown calls. It does not resolve heap aliases, globals across
-  scopes, methods, nested functions, comprehensions, callbacks, dynamic imports,
-  sanitizer contracts, exception paths, or all argument forms. Traces are
-  bounded to 32 steps and 32 origins per value; one representative trace is
-  emitted per sink finding. Summary convergence is capped at 16 rounds;
-  exceeding a worklist/summary bound is reported as incomplete. This is
-  deliberately not proof of exploitability, and absence of findings is not a
-  security guarantee.
+  branches, loops, break/continue and return/raise are modeled. Ordinary try
+  statements route possible exceptions to a dispatch node, conservatively
+  consider every handler and an unhandled route (except for a bare handler),
+  and clone finally per continuation target. Exceptional edges join pre- and
+  post-statement state. Exception types, suppression, handler-name lifetime,
+  expression-level exceptions, and overriding return values in finally
+  are not precisely modeled. With, match and try-star remain opaque.
+  Reaching definitions tracks simple name bindings and uses, not heap locations
+  or path predicates. Budgets: 10,000 CFG blocks and 50,000 worklist transfers
+  per scope. Duplicated finally blocks share source lines; unreachable reporting
+  excludes a line if another modeled copy is reachable.
+- Security may-taint tracks values through CFGs and direct undecorated functions
+  plus simple methods of non-inherited, undecorated top-level classes.
+  A direct constructor assignment establishes a receiver type; the analysis
+  tracks single-level receiver fields and weakly merges method field updates.
+  Ambiguous receiver types do not dispatch. Aliases, inherited/overridden methods,
+  dynamic attributes, descriptors, class-body execution, nested scopes, global
+  state, indirect callbacks, local imports, sophisticated argument binding
+  and heap/container mutation are not modeled precisely. The standalone call
+  graph remains module-function-only. Unknown calls conservatively propagate
+  receiver and arguments. SQL sink matching uses method names, not runtime
+  database types; filesystem path use alone does not establish traversal.
+  The SQL model ignores separate bound parameter values and recognizes a
+  narrow numeric-conversion constraint, not arbitrary escaping/validation
+  or a universal sanitizer. Numeric constraints are invalidated by unknown
+  transforms and do not suppress other sink categories. Source models are
+  explicit, incomplete and do not cover every framework or entry point.
+  Traces are bounded to 32 steps and 32 origins per value; one representative
+  trace per sink finding. Summary convergence is capped at 16 rounds;
+  exceeding a worklist/summary bound is reported as incomplete. Findings
+  are neither proof of feasibility nor exploitability; absence is not safety.
+- Interactive correlation groups known related rule families at the same
+  path and line, retaining every raw finding and its confidence, trace and
+  recommendation. Group counts are not counts of unique vulnerabilities.
+  JSON and plain text remain raw; `Report.correlated()` exposes groups.
 - Call graph analysis indexes unambiguous module-level functions, simple global
   imports, direct calls and function references. Module-level statements across
   scanned modules, decorated functions, literal exports and configured entries

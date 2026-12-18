@@ -43,6 +43,11 @@ class Report:
     def complete(self) -> bool:
         return not self.errors
 
+    def correlated(self):
+        """Presentation groups; raw findings and severity counts remain unchanged."""
+        from .correlation import correlate
+        return correlate(self.findings)
+
     def to_dict(self) -> dict:
         return {
             "schema_version": 1,

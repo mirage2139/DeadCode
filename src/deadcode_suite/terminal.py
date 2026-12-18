@@ -167,23 +167,27 @@ class Terminal:
         self.wrapped(f"Python files: {report.files_analyzed} | Checks: {len(report.checks)} | {format_duration(elapsed)}")
         counts = total_summary if total_summary is not None else report.to_dict()["summary"]
         for level in reversed(SEVERITIES):
-            items = [item for item in report.findings if item.severity == level]
+            items = [group for group in report.correlated() if group[0].severity == level]
             if not items:
                 continue
             self.line()
             self.line(self.style(f"{level.upper()}  ({len(items)})", level))
-            for item in items:
+            for group in items:
+                item = group[0]
                 self.wrapped(f"{item.rule}  {item.message}", subsequent="        ")
+                for related in group[1:]:
+                    self.wrapped(f"+ {related.rule} [{related.severity.upper()}] {related.message} (confidence: {related.confidence})", indent="    ")
                 self.wrapped(f"{item.path}:{item.line}  |  confidence: {item.confidence}", indent="    ")
                 if sources is not None:
                     for number, line, selected in context_rows(item, sources, redacted or set()):
                         prefix = f"    {'>' if selected else ' '} {number:4} | "
                         available = max(1, self.width - len(prefix) - 1)
                         self.line(self.style(prefix + line[:available], level if selected else "muted"))
-                for step in item.trace:
-                    self.wrapped(f"-> {step.path}:{step.line} {step.label}", indent="    ")
-                if verbose:
-                    self.wrapped(f"Fix: {item.recommendation}", indent="    ")
+                for related in group:
+                    for step in related.trace:
+                        self.wrapped(f"-> {step.path}:{step.line} {step.label}", indent="    ")
+                    if verbose:
+                        self.wrapped(f"Fix: {related.recommendation}", indent="    ")
         if report.errors:
             self.line()
             self.line(self.style(f"SCAN ERRORS  ({len(report.errors)})", "error"))
@@ -196,7 +200,25 @@ class Terminal:
         self.line("  " + "  ".join(self.style(f"{level.upper()} {counts[level]}", level)
                                    for level in reversed(SEVERITIES)) if self.width >= 42
                   else "  " + " ".join(f"{level[0].upper()}:{counts[level]}" for level in reversed(SEVERITIES)))
+        if len(report.correlated()) != len(report.findings):
+            self.wrapped(f"{len(report.correlated())} displayed groups | {len(report.findings)} visible raw findings (totals count raw findings).")
         if hidden:
             self.wrapped(f"Showing {len(report.findings)} of {len(report.findings) + hidden} findings; {hidden} hidden. Totals and exit status include all.")
         status = {0: "PASS", 1: "THRESHOLD EXCEEDED", 2: "INCOMPLETE"}[exit_code]
         self.wrapped(f"{len(report.findings) + hidden} findings | {len(report.errors)} errors | exit {exit_code}: {status}")
+
+
+def flow_lines(graph, verbose=False):
+    """One ASCII row per block; full edges preserved as labeled destinations."""
+    from collections import defaultdict
+    outgoing = defaultdict(list)
+    for edge in graph["edges"]:
+        outgoing[edge["from"]].append(f"{edge['kind']} -> B{edge['to']}")
+    yield safe_text(f"{graph['path']}:{graph['scope']} | {len(graph['blocks'])} blocks | {len(graph['reaching_definitions'])} use-def links")
+    blocks = sorted(graph["blocks"], key=lambda b: (b["kind"] == "exit", b["id"]))
+    for block in blocks:
+        mark = " " if block["reachable"] else "?"
+        yield safe_text(f"  {mark} B{block['id']:<4} L{block['line']:<5} {block['kind']:<20} " + " | ".join(outgoing[block["id"]]))
+    if verbose:
+        for link in graph["reaching_definitions"]:
+            yield safe_text(f"    {link['name']}: B{link['definition']} -> use B{link['use']}")

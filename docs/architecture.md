@@ -1,0 +1,58 @@
+# Architecture
+
+The first version uses Python 3.11+ standard library AST parsing and the
+`packaging` library for Python requirement/version semantics. No C++ is
+justified before profiling identifies a bottleneck.
+
+```text
+CLI / Python SDK (Analyzer)
+    -> Config
+    -> Discovery / parsed AST index (one parse per source)
+    -> Code, Security, Architecture checks
+    -> Project metadata: Dependencies, Env, Repo
+    -> Findings + ScanErrors -> deterministic Report -> text / JSON
+```
+
+The check modules return structured findings without printing or changing source.
+Every finding has a rule identifier, category, severity, relative path,
+one-based line (1 for project-level metadata), explanation, recommendation
+and qualitative confidence. Confidence is not a probability.
+Report completeness describes surfaced operational errors, not semantic coverage.
+The public SDK is pre-alpha and may change before 1.0.
+
+## Scope and trust boundaries
+
+- Intended for local Python project directories. Never imports scanned modules,
+  runs their commands or reads installed dependencies by importing them.
+- No network, vulnerability database, package installation, autofix or secrets
+  extraction. No remote repository fetching.
+- Python source files use detected encoding and a 2 MiB limit; unreadable,
+  oversized or unparsable sources produce errors. Standard excluded directories,
+  user exclusions and symlinks are skipped intentionally.
+- Not a sandbox: use OS resource limits and a read-only checkout when scanning
+  arbitrary hostile data; pathological ASTs, concurrent file mutations and
+  resource exhaustion are not fully protected against.
+- Import checks are syntactic and intentionally conservative, not lexical
+  resolution or whole-program reachability. Import side effects, dynamic use,
+  re-exports, shadowing and string-based access can change conclusions.
+- Security checks are syntactic signals; they do not track taint, prove
+  exploitability, resolve all aliases or distinguish all shadowed names.
+- Architecture supports identifiable root and src-layout modules and direct
+  imports (including relative imports); ambiguous module names, dynamic imports,
+  namespace setup and runtime import conditions are not modeled.
+- Dependencies cover static PEP 621 direct requirements and straightforward
+  requirements.txt entries. Nested includes, constraints, options, editable
+  installs and continuations are not supported and yield incomplete reports.
+  Optional groups, lockfiles, transitive conflicts, extras and nonstandard
+  metadata are not analyzed. Direct URL provenance is not verified.
+- Environment checks compare against the interpreter running DeadCode, not
+  automatically against the target's virtual environment.
+- Repository checks are presence heuristics, not quality or security scores.
+
+## Extension direction
+
+A future rule protocol should allow check registration with explicit capabilities,
+stable IDs, golden test fixtures and report schema compatibility. External
+analyzer adapters must keep their execution opt-in, review licenses and
+normalize findings instead of claiming identical semantics. Cache and parallel
+parsing should be measured before adding native extensions.

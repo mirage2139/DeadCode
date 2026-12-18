@@ -1,0 +1,38 @@
+"""Public SDK: orchestrate independent checks over one parsed source index."""
+from pathlib import Path
+
+from .checks import architecture, code, project, security
+from .config import Config
+from .discovery import discover
+from .model import Report
+
+CHECKS = ("code", "security", "architecture", "dependencies", "env", "repo")
+
+
+class Analyzer:
+    def __init__(self, path: str | Path = ".", *, checks=None, config: Config | None = None):
+        self.root = Path(path).resolve()
+        if not self.root.is_dir():
+            raise ValueError("scan target must be an existing directory")
+        self.checks = tuple(dict.fromkeys(CHECKS if checks is None else checks))
+        if not self.checks or set(self.checks) - set(CHECKS):
+            raise ValueError(f"checks must be selected from {', '.join(CHECKS)}")
+        self.config = config if config is not None else Config.from_root(self.root)
+
+    def run(self) -> Report:
+        sources, errors = discover(self.root, self.config) if {"code", "security", "architecture"}.intersection(self.checks) else ([], [])
+        findings = []
+        for source in sources:
+            if "code" in self.checks:
+                findings.extend(code.analyze(source, self.config))
+            if "security" in self.checks:
+                findings.extend(security.analyze(source))
+        if "architecture" in self.checks:
+            findings.extend(architecture.analyze(sources))
+        project_findings, project_errors = project.inspect_project(self.root, self.checks)
+        findings.extend(project_findings)
+        errors.extend(project_errors)
+        findings = [f for f in findings if f.rule not in self.config.ignore]
+        return Report(self.checks, len(sources),
+                      tuple(sorted(set(findings), key=lambda f: (f.path, f.line, f.rule, f.message))),
+                      tuple(sorted(set(errors), key=lambda e: (e.path, e.message))))

@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deadcode-suite"
+version = "0.1.0.dev0"
+description = "Local software intelligence and repository auditing toolkit"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = ["packaging>=23"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.urls]
+Repository = "https://github.com/mirage2139/DeadCode"
+Issues = "https://github.com/mirage2139/DeadCode/issues"
+
+[project.scripts]
+deadcode-suite = "deadcode_suite.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.deadcode-suite]
+exclude = ["build", "dist"]
+complexity_threshold = 10
+ignore = []

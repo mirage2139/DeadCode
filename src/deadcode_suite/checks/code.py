@@ -19,7 +19,7 @@ def analyze(source: Source, config: Config):
                if isinstance(n, ast.Constant) and isinstance(n.value, str)}
     dynamic = any(isinstance(n, ast.Name) and n.id in {"globals", "locals", "eval", "exec"}
                   for n in ast.walk(source.tree))
-    if not source.path.endswith("__init__.py") and not dynamic:
+    if not source.path.endswith("__init__.py"):
         for node in source.tree.body:
             if isinstance(node, (ast.Import, ast.ImportFrom)):
                 if isinstance(node, ast.ImportFrom) and node.module == "__future__":
@@ -29,7 +29,8 @@ def analyze(source: Source, config: Config):
                     if (name != "*" and alias.asname != alias.name
                             and name not in referenced and not any(name in s for s in strings)):
                         yield finding("DC101", node, f"Possibly unused module import: {name}",
-                                      "Check side effects and public exports before removing.", "medium")
+                                      "Check side effects, dynamic access and public exports before removing.",
+                                      "low" if dynamic else "medium")
 
     for owner in ast.walk(source.tree):
         for _, body in ast.iter_fields(owner):

@@ -94,10 +94,13 @@ def inspect_project(root: Path, checks: tuple[str, ...]):
             continue
         if req.marker and not req.marker.evaluate({"extra": ""}):
             continue
-        key = (path, canonicalize_name(req.name), str(req.specifier), str(req.marker), req.url)
-        if key in seen and "dependencies" in checks:
-            issue("DC301", "dependencies", path, f"Duplicate dependency declaration: {req.name}.",
-                  "Keep one declaration for the same constraint.", line=line)
+        key = (path, canonicalize_name(req.name), frozenset(req.extras),
+               str(req.specifier), str(req.marker), req.url)
+        if key in seen:
+            if "dependencies" in checks:
+                issue("DC301", "dependencies", path, f"Duplicate dependency declaration: {req.name}.",
+                      "Keep one declaration for the same constraint.", line=line)
+            continue
         seen.add(key)
         if "dependencies" in checks and not req.specifier and not req.url:
             issue("DC302", "dependencies", path, f"Unconstrained dependency: {req.name}.",

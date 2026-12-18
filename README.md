@@ -7,7 +7,7 @@ environment diagnostics and repository checks into a single read-only report.
 It is an early independent project, not a distribution of the existing
 [deadcode](https://pypi.org/project/deadcode/) package.
 
-> Status: pre-alpha (`0.1.0.dev0`). Install from this repository, not from PyPI.
+> Status: pre-alpha (`0.1.0.dev1`). Install from this repository, not from PyPI.
 > Findings are review candidates, not proof of vulnerabilities or dead code.
 
 ## Quick start
@@ -26,6 +26,28 @@ deadcode-suite architecture .
 The distribution, CLI and import names are deliberately distinct from the existing
 PyPI project: `deadcode-suite`, `deadcode-suite`, and `deadcode_suite`.
 The distribution name is provisional; nothing has been published to PyPI.
+
+## Terminal interface
+
+Run `deadcode-suite` (current directory) or `deadcode-suite audit ./project`
+for a compact report in the terminal. The default interactive interface includes
+an ASCII banner, a single live progress line reflecting actual scan stages,
+severity groups, file locations, confidence and a summary. No dashboard,
+browser or separate windows are required.
+
+```powershell
+deadcode-suite audit .\broken_project
+deadcode-suite audit .\broken_project --verbose
+deadcode-suite audit .\broken_project --no-animation
+deadcode-suite audit .\broken_project --plain
+deadcode-suite audit .\broken_project --format json > report.json
+```
+
+`--verbose` expands recommendations in interactive results. `--plain` retains
+the original text output. Redirected output is always plain or JSON, never
+animated. Set `NO_COLOR` to suppress color. On Windows, virtual-terminal
+processing is enabled where supported; otherwise interactive reports use ASCII
+without color or animation. Ctrl+C cancels the scan (exit 130).
 
 ## What's implemented
 

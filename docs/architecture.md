@@ -18,7 +18,7 @@ Every finding has a rule identifier, category, severity, relative path,
 one-based line (1 for project-level metadata), explanation, recommendation
 and qualitative confidence. Confidence is not a probability.
 Report completeness describes surfaced operational errors, not semantic coverage.
-The public SDK is pre-alpha and may change before 1.0.
+The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, independent of presentation. The interactive CLI uses this hook for a single progress line without delaying scans. The public SDK is pre-alpha and may change before 1.0.
 
 ## Scope and trust boundaries
 
@@ -33,7 +33,7 @@ The public SDK is pre-alpha and may change before 1.0.
   arbitrary hostile data; pathological ASTs, concurrent file mutations and
   resource exhaustion are not fully protected against.
 - Import checks are syntactic and intentionally conservative, not lexical
-  resolution or whole-program reachability. Import side effects, dynamic use,
+  resolution or whole-program reachability. Dynamic name access lowers unused-import confidence rather than suppressing every candidate in a file. Import side effects, dynamic use,
   re-exports, shadowing and string-based access can change conclusions.
 - Security checks are syntactic signals; they do not track taint, prove
   exploitability, resolve all aliases or distinguish all shadowed names.

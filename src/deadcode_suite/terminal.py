@@ -1,0 +1,173 @@
+"""Compact interactive terminal reporter; standard library only."""
+from contextlib import contextmanager
+import os
+import shutil
+import sys
+import textwrap
+import threading
+import time
+
+from .model import Report, SEVERITIES
+
+LOGO = (
+    " ____  _____    _    ____   ____ ___  ____  _____",
+    "|  _ \\| ____|  / \\  |  _ \\ / ___/ _ \\|  _ \\| ____|",
+    "| | | |  _|   / _ \\ | | | | |  | | | | | | |  _|",
+    "| |_| | |___ / ___ \\| |_| | |__| |_| | |_| | |___",
+    "|____/|_____/_/   \\_\\____/ \\____\\___/|____/|_____|",
+)
+STYLES = {"high": "1;91", "medium": "1;93", "low": "1;96", "info": "90",
+          "accent": "1;36", "muted": "90", "ok": "1;92", "error": "1;91"}
+
+
+def is_terminal(stream) -> bool:
+    return bool(getattr(stream, "isatty", lambda: False)()) and os.getenv("TERM") != "dumb"
+
+
+@contextmanager
+def virtual_terminal(stream):
+    """Enable Windows virtual terminal processing and restore console mode."""
+    if not is_terminal(stream):
+        yield False
+        return
+    if os.name != "nt":
+        yield True
+        return
+    import ctypes
+    from ctypes import wintypes
+    import msvcrt
+
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    get_mode = kernel.GetConsoleMode
+    get_mode.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    get_mode.restype = wintypes.BOOL
+    set_mode = kernel.SetConsoleMode
+    set_mode.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    set_mode.restype = wintypes.BOOL
+    try:
+        handle = wintypes.HANDLE(msvcrt.get_osfhandle(stream.fileno()))
+        mode = wintypes.DWORD()
+        enabled = bool(get_mode(handle, ctypes.byref(mode))
+                       and set_mode(handle, mode.value | 0x0004))
+    except (OSError, ValueError, AttributeError):
+        enabled = False
+    try:
+        yield enabled
+    finally:
+        if enabled:
+            set_mode(handle, mode.value)
+
+
+def safe_text(value: str) -> str:
+    """Do not allow filenames or findings to control a terminal."""
+    return "".join(char if char.isprintable() else ascii(char)[1:-1] for char in str(value))
+
+
+class Spinner:
+    """One real progress line; no artificial delays or screen switching."""
+    def __init__(self, stream, width: int, enabled: bool):
+        self.stream = stream
+        self.width = width
+        self.enabled = enabled
+        self.label = "Starting analysis"
+        self.stop_event = threading.Event()
+        self.lock = threading.Lock()
+        self.thread = None
+
+    def __enter__(self):
+        if self.enabled:
+            self.thread = threading.Thread(target=self._animate, daemon=True)
+            self.thread.start()
+        return self
+
+    def update(self, label: str):
+        with self.lock:
+            self.label = label
+
+    def _animate(self):
+        frames = "|/-" + chr(92)
+        index = 0
+        while not self.stop_event.is_set():
+            with self.lock:
+                label = self.label
+            line = f"  [{frames[index % len(frames)]}] {safe_text(label)}"
+            try:
+                self.stream.write("\r\x1b[2K" + line[:max(1, self.width - 1)])
+                self.stream.flush()
+            except (OSError, ValueError):
+                return
+            index += 1
+            self.stop_event.wait(0.09)
+
+    def __exit__(self, *_):
+        if self.thread is not None:
+            self.stop_event.set()
+            self.thread.join()
+            self.stream.write("\r\x1b[2K")
+            self.stream.flush()
+
+
+class Terminal:
+    def __init__(self, stream=None, *, colors=True, animate=True, width=None):
+        self.stream = sys.stdout if stream is None else stream
+        self.width = max(20, width if width is not None else shutil.get_terminal_size((80, 24)).columns)
+        self.colors = colors
+        self.animate = animate
+
+    def style(self, text: str, kind: str) -> str:
+        return f"\x1b[{STYLES[kind]}m{text}\x1b[0m" if self.colors else text
+
+    def line(self, text=""):
+        encoding = getattr(self.stream, "encoding", None)
+        if encoding:
+            text = text.encode(encoding, "backslashreplace").decode(encoding)
+        print(text, file=self.stream, flush=True)
+
+    def wrapped(self, value: str, *, indent="  ", subsequent=None):
+        for line in textwrap.wrap(safe_text(value), width=self.width,
+                                  initial_indent=indent, subsequent_indent=subsequent or indent):
+            self.line(line)
+
+    def header(self, release: str, target: str, command: str):
+        self.line()
+        if self.width >= max(map(len, LOGO)) + 2:
+            for line in LOGO:
+                self.line(self.style(line, "accent"))
+        else:
+            self.line(self.style("DEADCODE", "accent"))
+        self.wrapped(f"v{release}  |  {command.upper()}  |  {target}")
+        self.line(self.style("-" * min(72, self.width - 1), "muted"))
+
+    def progress(self):
+        return Spinner(self.stream, self.width, self.animate)
+
+    def report(self, report: Report, elapsed: float, exit_code: int, *, verbose: bool):
+        state = "INCOMPLETE" if not report.complete else "COMPLETE"
+        self.line(self.style(f"  [{state}]", "ok" if report.complete else "error"))
+        self.wrapped(f"{report.files_analyzed} Python files | {len(report.checks)} categories | {elapsed:.2f}s")
+        counts = report.to_dict()["summary"]
+        for level in reversed(SEVERITIES):
+            items = [item for item in report.findings if item.severity == level]
+            if not items:
+                continue
+            self.line()
+            self.line(self.style(f"{level.upper()}  ({len(items)})", level))
+            for item in items:
+                self.wrapped(f"{item.rule}  {item.message}", subsequent="        ")
+                self.wrapped(f"{item.path}:{item.line}  |  confidence: {item.confidence}", indent="    ")
+                if verbose:
+                    self.wrapped(f"Fix: {item.recommendation}", indent="    ")
+        if report.errors:
+            self.line()
+            self.line(self.style(f"SCAN ERRORS  ({len(report.errors)})", "error"))
+            for error in report.errors:
+                self.wrapped(f"{error.path}: {error.message}")
+        if not report.findings and report.complete:
+            self.line(self.style("  No findings for the selected checks.", "ok"))
+        self.line()
+        self.line(self.style("-" * min(72, self.width - 1), "muted"))
+        self.line("  " + "  ".join(self.style(f"{level.upper()} {counts[level]}", level)
+                                   for level in reversed(SEVERITIES)) if self.width >= 42
+                  else "  " + " ".join(f"{level[0].upper()}:{counts[level]}" for level in reversed(SEVERITIES)))
+        status = {0: "PASS", 1: "THRESHOLD EXCEEDED", 2: "INCOMPLETE"}[exit_code]
+        self.wrapped(f"{len(report.findings)} findings | {len(report.errors)} errors | exit {exit_code}: {status}")

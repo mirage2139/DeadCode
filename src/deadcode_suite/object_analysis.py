@@ -10,9 +10,12 @@ from .abstract_values import Value, UNKNOWN, BOTTOM, MAX_ITEMS, known, constant,
 from .resolution import module_name, global_bindings, lexical_nodes
 from .points import index_classes, qualified
 from .heap_flow import Program, run as run_cfg
+from .heap_exceptions import EXCEPTION_BUILTINS
 
 MAX_FIELDS = 32
 MAX_CACHED_CFGS = 64
+CONTAINER_BUILTINS = frozenset({"len", "range", "tuple"})
+OBJECT_BUILTINS = CONTAINER_BUILTINS | EXCEPTION_BUILTINS
 
 
 def function_creation_nodes(body):
@@ -213,7 +216,7 @@ class ObjectAnalysis:
                 scope = scopes.pop()
                 scopes.extend(scope.get_children())
                 bound = set()
-                for name in ("tuple", "len", "range"):
+                for name in OBJECT_BUILTINS.intersection(scope.get_identifiers()):
                     try:
                         sym = scope.lookup(name)
                     except KeyError:
@@ -234,15 +237,20 @@ class ObjectAnalysis:
                 if args.kwarg: names.add(args.kwarg.arg)
                 unsupported = False
                 generator = False
+                has_exceptions = False
                 for n in function_creation_nodes(node.body):
                     if isinstance(n, (ast.Yield, ast.YieldFrom)):
                         generator = True
+                    if isinstance(n, (ast.Try, ast.Raise)):
+                        has_exceptions = True
                     if isinstance(n, (ast.Global, ast.Nonlocal)):
                         unsupported = True
                         break
                     if isinstance(n,ast.Name) and isinstance(n.ctx,(ast.Store,ast.Del)):
                         names.add(n.id)
                     elif isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):
+                        names.add(n.name)
+                    elif isinstance(n, ast.ExceptHandler) and n.name:
                         names.add(n.name)
                     elif isinstance(n,(ast.Import,ast.ImportFrom)):
                         names.update(a.asname or a.name.split(".")[0] for a in n.names)
@@ -252,7 +260,7 @@ class ObjectAnalysis:
                 # assignment expressions in comprehensions).
                 builtins=set()
                 if not wildcard:
-                    for name in ("len","range","tuple"):
+                    for name in OBJECT_BUILTINS if has_exceptions else CONTAINER_BUILTINS:
                         if name in names or name in reserved.get((node.name, node.lineno), ()): continue
                         if name in mutated_globals: continue
                         try:

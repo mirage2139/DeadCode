@@ -1,4 +1,4 @@
-"""Opt-in, offline line evidence and snapshots for caller-owned JSON exports.
+"""Opt-in, offline line evidence and snapshots for caller-owned coverage exports.
 
 No path *inside* any document is opened. Static findings are never suppressed.
 """
@@ -9,6 +9,7 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -19,7 +20,7 @@ import unicodedata
 
 MAX_BYTES = 4 * 1024 * 1024  # per artifact, before decoding
 MAX_FILES = 4_096
-MAX_REFS = 200_000         # includes duplicates in all imported line arrays
+MAX_REFS = 200_000         # includes duplicate line references before deduplication
 MAX_FINDINGS = 25_000
 MAX_LINE = 10_000_000
 MAX_CHANGED_DETAILS = 10_000
@@ -43,31 +44,43 @@ def _invalid_constant(_):
     raise EvidenceError("non-finite JSON constant")
 
 
-def _read(path: Path):
+def _read_artifact_bytes(path: Path):
     # lstat rejects symlinks, directories and FIFOs before opening. NOFOLLOW and
     # descriptor rechecking defend a swapped final component where supported.
     try:
         if not stat.S_ISREG(path.lstat().st_mode):
-            raise EvidenceError("expected regular, non-symlink JSON artifact")
+            raise EvidenceError("expected regular, non-symlink artifact")
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         with os.fdopen(os.open(path, flags | getattr(os, "O_BINARY", 0)), "rb") as stream:
             info = os.fstat(stream.fileno())
             if not stat.S_ISREG(info.st_mode):
-                raise EvidenceError("expected regular JSON artifact")
+                raise EvidenceError("expected regular artifact")
             if info.st_size > MAX_BYTES:
-                raise EvidenceError("JSON artifact exceeds byte limit")
+                raise EvidenceError("artifact exceeds byte limit")
             raw = stream.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES:
-            raise EvidenceError("JSON artifact exceeds byte limit")
+            raise EvidenceError("artifact exceeds byte limit")
+    except OSError as exc:
+        raise EvidenceError("could not read bounded artifact") from exc
+    return raw
+
+
+def _parse_json(raw: bytes):
+    try:
         obj = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_pairs,
                          parse_constant=_invalid_constant)
     except EvidenceError:
         raise
-    except (OSError, UnicodeError, ValueError, RecursionError, OverflowError) as exc:
+    except (UnicodeError, ValueError, RecursionError, OverflowError) as exc:
         raise EvidenceError("could not read valid bounded UTF-8 JSON") from exc
     if not isinstance(obj, dict):
         raise EvidenceError("expected a JSON object")
-    return obj, hashlib.sha256(raw).hexdigest()
+    return obj
+
+
+def _read(path: Path):
+    raw = _read_artifact_bytes(path)
+    return _parse_json(raw), hashlib.sha256(raw).hexdigest()
 
 
 def _path(raw, *, root=False):
@@ -120,7 +133,78 @@ def _coverage(data):
         if record.missing & (record.executed | record.excluded):
             raise EvidenceError("coverage line states contradict one another")
         indexed[path] = record
-    return indexed, meta["format"]
+    return indexed, meta["format"], refs
+
+
+_LCOV_LINE = re.compile(r"([0-9]{1,8}),([0-9]{1,20})(?:,[A-Za-z0-9+/_=-]{1,128})?")
+_LCOV_COUNT = re.compile(r"[0-9]{1,8}")
+_LCOV_IGNORED = frozenset(("VER", "FN", "FNDA", "FNL", "FNA", "FNF", "FNH",
+                           "BRDA", "BRF", "BRH", "MCDC", "MCF", "MCH"))
+
+
+def _lcov_coverage(text: str):
+    """Read LCOV's line records only; metadata never proves source alignment."""
+    indexed = {}
+    path = None
+    measured = None
+    totals = {}
+    refs = 0
+    for row in io.StringIO(text, newline="\n"):
+        line = row.removesuffix("\n").removesuffix("\r")
+        if not line:
+            continue
+        if line.startswith("#") and path is None and not indexed:
+            continue
+        field, sep, value = line.partition(":")
+        if field == "TN" and sep and path is None:
+            continue
+        if field == "SF" and sep and path is None:
+            path = _path(value)
+            if path in indexed or not path.endswith(".py") or len(indexed) >= MAX_FILES:
+                raise EvidenceError("invalid, duplicate or excessive LCOV source files")
+            measured = _Lines(set(), set(), set())
+            totals = {}
+            continue
+        if path is None:
+            raise EvidenceError("invalid LCOV record boundary")
+        if line == "end_of_record":
+            if (("LF" in totals and totals["LF"] != len(measured.executed) + len(measured.missing))
+                    or ("LH" in totals and totals["LH"] != len(measured.executed))):
+                raise EvidenceError("LCOV line totals contradict measurements")
+            indexed[path] = measured
+            path = None
+        elif field == "DA" and sep:
+            match = _LCOV_LINE.fullmatch(value)
+            refs += 1
+            if match is None or refs > MAX_REFS:
+                raise EvidenceError("LCOV line measurement or reference limit invalid")
+            number, count = map(int, match.groups()[:2])
+            if not _valid_line(number) or number in measured.executed or number in measured.missing:
+                raise EvidenceError("invalid or duplicate LCOV measured line number")
+            (measured.executed if count else measured.missing).add(number)
+        elif field in ("LF", "LH") and sep:
+            if field in totals or _LCOV_COUNT.fullmatch(value) is None:
+                raise EvidenceError("invalid or duplicate LCOV line total")
+            totals[field] = int(value)
+        elif not (sep and field in _LCOV_IGNORED):
+            raise EvidenceError("invalid or unsupported LCOV field")
+    if path is not None or not indexed:
+        raise EvidenceError("expected complete LCOV source records")
+    return indexed, "lcov", refs
+
+
+def _load_coverage(path: Path, *, json_only: bool = False):
+    raw = _read_artifact_bytes(path)
+    prefix = raw.removeprefix(b"\xef\xbb\xbf").lstrip(b" \t\n\r")
+    if not json_only and prefix.startswith((b"#", b"TN:", b"SF:")):
+        try:
+            content = raw.decode("utf-8-sig")
+        except UnicodeError as exc:
+            raise EvidenceError("expected bounded UTF-8 LCOV") from exc
+        parsed = _lcov_coverage(content)
+    else:
+        parsed = _coverage(_parse_json(raw))
+    return *parsed, hashlib.sha256(raw).hexdigest()
 
 
 def _annotation(indexed, path, line):
@@ -188,14 +272,14 @@ def capture_snapshot(artifact_json: Path, artifact_kind: str, root: Path, source
         selected.add(name)
     if not selected:
         raise EvidenceError("at least one explicit --source is required for a snapshot")
-    data, artifact_hash = _read(Path(artifact_json))
     if artifact_kind == "coverage":
-        _coverage(data)
+        _, _, _, artifact_hash = _load_coverage(Path(artifact_json))
     elif artifact_kind == "findings":
+        data, artifact_hash = _read(Path(artifact_json))
         _finding_locations(data)
+        del data
     else:
         raise EvidenceError("invalid snapshot artifact role")
-    del data
     try:
         digests = digest_selected_sources(Path(root), tuple(sorted(selected)))
     except SnapshotError as exc:
@@ -236,7 +320,7 @@ def _alignment(indexed, left, right):
 
 def summarize(coverage_json: Path, findings_json: Path | None = None, *,
               same_checkout: bool = False, coverage_manifest: Path | None = None,
-              findings_manifest: Path | None = None) -> dict:
+              findings_manifest: Path | None = None, _json_only: bool = False) -> dict:
     """Summarize artifacts; joins require caller assertion or two bound snapshots."""
     snapshot_join = coverage_manifest is not None and findings_manifest is not None
     if ((coverage_manifest is not None or findings_manifest is not None) and not snapshot_join
@@ -244,11 +328,9 @@ def summarize(coverage_json: Path, findings_json: Path | None = None, *,
         raise EvidenceError("use both source snapshots or --same-checkout, not both modes")
     if (findings_json is not None) != (same_checkout or snapshot_join):
         raise EvidenceError("joining requires --findings-json and --same-checkout or both source snapshots")
-    data, coverage_hash = _read(Path(coverage_json))
-    indexed, fmt = _coverage(data)
-    del data
+    indexed, fmt, _, coverage_hash = _load_coverage(Path(coverage_json), json_only=_json_only)
     counts = [{"path": p, "observed": len(r.executed - r.excluded),
-               "not_observed_in_run": len(r.missing), "excluded": len(r.excluded)}
+               "not_observed_in_run": len(r.missing), "excluded": None if fmt == "lcov" else len(r.excluded)}
               for p, r in sorted(indexed.items())]
     result = {
         "schema_version": 1, "kind": "flowtrellis.ghosttrace.line_evidence",
@@ -293,14 +375,10 @@ def _measure_changes(current, baseline):
 
 
 def compare_runs(coverage_json: Path, baseline_json: Path, *,
-                 coverage_manifest: Path, baseline_manifest: Path) -> dict:
+                 coverage_manifest: Path, baseline_manifest: Path, _json_only: bool = False) -> dict:
     """Compare explicit line measurements only for files with matching snapshotted bytes."""
-    current, current_hash = _read(Path(coverage_json))
-    current_index, current_fmt = _coverage(current)
-    del current
-    baseline, baseline_hash = _read(Path(baseline_json))
-    baseline_index, baseline_fmt = _coverage(baseline)
-    del baseline
+    current_index, current_fmt, _, current_hash = _load_coverage(Path(coverage_json), json_only=_json_only)
+    baseline_index, baseline_fmt, _, baseline_hash = _load_coverage(Path(baseline_json))
     left, left_hash = _load_snapshot(coverage_manifest, "coverage", current_hash)
     right, right_hash = _load_snapshot(baseline_manifest, "coverage", baseline_hash)
     alignment = _alignment(current_index.keys() & baseline_index.keys(), left, right)
@@ -372,15 +450,12 @@ def workload_matrix(workloads):
     records, runs, seen = [], [], set()
     file_count = ref_count = 0
     for i, (coverage, snapshot) in enumerate(pairs, 1):
-        data, digest = _read(Path(coverage))
+        index, fmt, refs, digest = _load_coverage(Path(coverage))
         if digest in seen:
             raise EvidenceError("duplicate coverage artifact")
         seen.add(digest)
-        index, fmt = _coverage(data)
         file_count += len(index)
-        ref_count += sum(len(entry[field]) for entry in data["files"].values()
-                         for field in ("executed_lines", "missing_lines", "excluded_lines"))
-        del data
+        ref_count += refs
         if file_count > MAX_FILES or ref_count > MAX_REFS:
             raise EvidenceError("workload matrix exceeds aggregate file or line limit")
         manifest, manifest_hash = _load_snapshot(snapshot, "coverage", digest)
@@ -417,7 +492,8 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="flowtrellis ghosttrace",
                                      description="Summarize caller-owned line evidence, offline. Does not run the project.")
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument("--coverage-json", type=Path, help="local coverage.py JSON (format 2 or 3)")
+    mode.add_argument("--coverage", type=Path, help="local coverage.py JSON or first-party LCOV")
+    mode.add_argument("--coverage-json", type=Path, help="local coverage.py JSON only (format 2 or 3)")
     mode.add_argument("--snapshot-coverage", type=Path, metavar="FILE", help="capture source bytes for a coverage artifact")
     mode.add_argument("--snapshot-findings", type=Path, metavar="FILE", help="capture source bytes for a static artifact")
     mode.add_argument("--workload", action="append", nargs=2, type=Path, metavar=("COVERAGE", "MANIFEST"),
@@ -446,13 +522,14 @@ def _from_args(args):
                 args.baseline_coverage, args.baseline_manifest, args.source_root, args.source)):
             raise EvidenceError("workload matrix does not accept snapshot, baseline or join options")
         return workload_matrix(args.workload)
-    if args.coverage_json is not None:
+    if args.coverage is not None or args.coverage_json is not None:
         if args.source_root is not None or args.source is not None:
             raise EvidenceError("source paths are only used in snapshot mode")
         if args.baseline_coverage is not None or args.baseline_manifest is not None:
             return _compare_from_args(args)
-        return summarize(args.coverage_json, args.findings_json, same_checkout=args.same_checkout,
-                         coverage_manifest=args.coverage_manifest, findings_manifest=args.findings_manifest)
+        return summarize(args.coverage or args.coverage_json, args.findings_json, same_checkout=args.same_checkout,
+                         coverage_manifest=args.coverage_manifest, findings_manifest=args.findings_manifest,
+                         _json_only=args.coverage_json is not None)
     if (args.findings_json or args.same_checkout or args.coverage_manifest or args.findings_manifest
             or args.baseline_coverage or args.baseline_manifest):
         raise EvidenceError("report join options cannot be used in snapshot mode")
@@ -468,8 +545,9 @@ def _compare_from_args(args):
         raise EvidenceError("run comparison does not accept a static report or --same-checkout")
     if args.baseline_coverage is None or args.coverage_manifest is None or args.baseline_manifest is None:
         raise EvidenceError("run comparison requires baseline coverage and both coverage snapshots")
-    return compare_runs(args.coverage_json, args.baseline_coverage,
-                        coverage_manifest=args.coverage_manifest, baseline_manifest=args.baseline_manifest)
+    return compare_runs(args.coverage or args.coverage_json, args.baseline_coverage,
+                        coverage_manifest=args.coverage_manifest, baseline_manifest=args.baseline_manifest,
+                        _json_only=args.coverage_json is not None)
 
 
 if __name__ == "__main__":

@@ -136,6 +136,10 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
 - [x] Improve the pinned external return-shape baseline from 0/9 to 6/9
   without new disagreements; keep the three unknowns explicit and add
   independent false-positive controls.
+- [x] Refuse scalar call claims for volatile global names and implicit local
+  bindings, even when the name was imported through an alias.
+- [x] Follow proven builtin exceptions to ordered handlers in the bounded
+  object CFG; retain unknown for opaque exception effects.
 
 ## dev13 — Architecture intelligence (preview)
 
@@ -147,6 +151,8 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
   and unreachability candidates below explicitly configured roots.
 - [x] Add versioned import-boundary rules for direct and transitive paths,
   with located witnesses and checks against representative project layouts.
+- [x] Support explicit disjoint import roots and test located dependency
+  witnesses and absence controls on pinned packaging and PyYAML sources.
 - [ ] Broaden coverage across project conventions and refine dependency policies.
   Preview does not release dev13.
 
@@ -160,8 +166,10 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
   and compare observed lines between coverage runs.
 - [x] Compare two to eight supplied workloads, separating measured gaps from
   unknown lines; validate with real coverage.py JSON exports and bound snapshots.
-- [ ] Extend alignment beyond selected source snapshots and evaluate other
-  tracing backends. Preview does not release dev14.
+- [x] Import LCOV line data in addition to JSON and compare mixed formats;
+  keep unreported and excluded measurements distinct from explicit misses.
+- [ ] Extend alignment beyond selected source snapshots and validate more
+  workloads and independent producers. Preview does not release dev14.
 
 The milestone versions continue to follow the checks above. No later numbered
 milestone is defined by this roadmap.

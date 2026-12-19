@@ -21,6 +21,6 @@ def main(argv=None) -> int:
     if args in (["--help"], ["-h"]):
         print(f"FlowTrellis {__version__} | local Python repository analysis")
         print("  flowtrellis architecture-preview PATH   Inspect local imports and layer constraints.")
-        print("  flowtrellis ghosttrace --coverage-json FILE   Read existing local coverage evidence.")
+        print("  flowtrellis ghosttrace --coverage FILE   Read local JSON or LCOV line evidence.")
         print("  flowtrellis skill-path    Show the bundled Codex skill directory.")
     return engine_main(args, prog="flowtrellis", product=("FlowTrellis", __version__))

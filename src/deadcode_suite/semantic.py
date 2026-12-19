@@ -24,6 +24,31 @@ class Function:
     kind: str
 
 
+_BUILTINS = ("len", "range", "isinstance", "int", "str", "bool", "float",
+             "bytes", "tuple", "list", "set", "dict")
+
+
+def lexical_facts(source):
+    """Use compiler scopes to cover implicit bindings and global writes."""
+    try:
+        table = source.lexical_table
+    except (SyntaxError, ValueError):
+        return None, {}, set()
+    reserved, global_writes = {}, set()
+    pending = [table]
+    while pending:
+        scope = pending.pop()
+        pending.extend(scope.get_children())
+        local = reserved.setdefault((scope.get_name(), scope.get_lineno()), set())
+        for symbol in scope.get_symbols():
+            if not symbol.is_global():
+                local.add(symbol.get_name())
+            elif symbol.is_declared_global() and (
+                    symbol.is_assigned() or symbol.is_imported()):
+                global_writes.add(symbol.get_name())
+    return table, reserved, global_writes
+
+
 class Semantic:
     def __init__(self, sources, *, budget=5000, depth=8):
         if budget < 1 or depth < 1:
@@ -42,6 +67,11 @@ class Semantic:
         self.limited = False
         self.limit_reasons = set()
         counts = Counter(module_name(s.path) for s in sources)
+        lexical = {s.path: lexical_facts(s) for s in sources}
+        self.volatile_targets = {
+            f"{module_name(s.path)}:{name}"
+            for s in sources for name in lexical[s.path][2]
+        }
         from .points import index_classes, qualified
         self.class_index = index_classes(sources)
         modified = set()
@@ -84,6 +114,9 @@ class Semantic:
             class_bindings = {f"{name}:{cls.rsplit('.',1)[1]}": None for cls in self.classes
                               if cls.rpartition(".")[0] == name}
             bindings = global_bindings(name, source, {**candidates, **class_bindings})
+            table, reserved, global_writes = lexical[source.path]
+            safe_bindings = ({k: v for k, v in bindings.items() if k not in global_writes}
+                             if table is not None else {})
             methods = {key: node for key, (owner_source, node, cls) in self.class_index.methods.items()
                        if owner_source is source and cls in self.classes}
             for key, node in {**candidates, **methods}.items():
@@ -102,28 +135,25 @@ class Semantic:
                         names.add(child.name)
                     elif isinstance(child, (ast.Import, ast.ImportFrom)):
                         names.update(a.asname or a.name.split(".")[0] for a in child.names)
-                # Symbol-table module bindings prevent treating shadowed builtins
-                # as the real builtin. Wildcard imports disable builtin resolution.
+                names.update(reserved.get((node.name, node.lineno), ()))
+                # Wildcard imports and assignments in other scopes can replace a builtin.
                 builtins = set()
-                if not any(isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names)
-                           for n in lexical_nodes(source.tree.body)):
-                    try:
-                        table = source.lexical_table
-                        for candidate in ("len", "range", "isinstance", "int", "str", "bool", "float", "bytes", "tuple", "list", "set", "dict"):
-                            if candidate in names:
-                                continue
-                            try:
-                                symbol = table.lookup(candidate)
-                            except KeyError:
+                if table is not None and not any(
+                        isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names)
+                        for n in lexical_nodes(source.tree.body)):
+                    for candidate in _BUILTINS:
+                        if candidate in names or candidate in global_writes:
+                            continue
+                        try:
+                            symbol = table.lookup(candidate)
+                        except KeyError:
+                            builtins.add(candidate)
+                        else:
+                            if not (symbol.is_assigned() or symbol.is_imported() or symbol.is_namespace()):
                                 builtins.add(candidate)
-                            else:
-                                if not (symbol.is_assigned() or symbol.is_imported() or symbol.is_namespace()):
-                                    builtins.add(candidate)
-                    except (SyntaxError, ValueError):
-                        pass
                 generator = any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in lexical_nodes(node.body))
                 kind = ("async_generator" if generator else "coroutine") if isinstance(node, ast.AsyncFunctionDef) else ("generator" if generator else "function")
-                self.functions[key] = Function(key, source, node, bindings, names, builtins, kind)
+                self.functions[key] = Function(key, source, node, safe_bindings, names, builtins, kind)
 
     def limit(self, reason):
         self.limited = True
@@ -318,9 +348,11 @@ class Semantic:
             if (isinstance(target, ast.Name) and target.id not in fn.local_names
                     and target.id in fn.bindings):
                 dotted = ".".join([fn.bindings[target.id], *reversed(parts)])
+                module, _, name = dotted.rpartition(".")
+                if f"{module}:{name}" in self.volatile_targets:
+                    return UNKNOWN
                 if dotted in self.classes and not node.args and not node.keywords and not awaited:
                     return known(dotted)
-                module, _, name = dotted.rpartition(".")
                 values = [self.expression(a, env, fn, depth) for a in node.args]
                 keywords = {kw.arg: self.expression(kw.value, env, fn, depth) for kw in node.keywords}
                 if len(keywords) != len(node.keywords):

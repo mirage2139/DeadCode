@@ -41,13 +41,14 @@ change the default audit, the alpha distribution or the engine release gate.
 
 ```sh
 flowtrellis architecture-preview . --format json
-flowtrellis ghosttrace --coverage-json artifacts/coverage.json
+flowtrellis ghosttrace --coverage artifacts/coverage.json  # or an LCOV .info file
 ```
 
 [Architecture preview](docs/dev13-architecture-preview.md) maps local imports,
 cycles and optionally layered architecture rules. [GhostTrace preview](docs/dev14-ghosttrace-preview.md)
 reads already collected first-party coverage; it never runs the target code,
-hooks a process or treats unobserved lines as dead code.
+hooks a process or treats unobserved lines as dead code. See [milestone verification](docs/milestone-verification.md)
+for local checks and remaining release prerequisites.
 
 ## Terminal interface
 

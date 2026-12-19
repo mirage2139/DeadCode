@@ -11,7 +11,7 @@ dev12 release gates.
     flowtrellis architecture-preview . --root myapp.cli --root myapp.worker
 
 The SDK entry point is
-`flowtrellis.architecture.architecture_report(path, layers=(), roots=(), max_fan_in=None, max_fan_out=None)`.
+`flowtrellis.architecture.architecture_report(path, layers=(), roots=(), max_fan_in=None, max_fan_out=None, policy_file=None, source_roots=())`.
 The existing JSON keys and schema version are unchanged; the diagnostic fields
 below are additive.
 
@@ -97,3 +97,40 @@ discovery errors take precedence (exit 2). On incomplete scans, absence of an
 observed path is **not** a pass. At most 64 rules and 64 KiB of policy text
 are accepted. Input is declarative TOML only; the scanner does not load the
 target's Python modules or execute callbacks.
+
+### Explicit import directories in a multi-package repository
+
+If the repository contains independent services or packages, name the
+directories that Python would put on the import path:
+
+    flowtrellis architecture-preview . --source-root services/api/python --source-root libs/sdk/src --policy boundaries.toml
+
+Use `source_roots=("services/api/python", "libs/sdk/src")` in the SDK. With
+no flags the previous root/conventional-`src` behavior is unchanged.
+With flags, only the selected directory trees are parsed, names are relative
+to the respective import directory, and evidence still points to paths relative
+to the repository. Project discovery exclusions remain repository-relative.
+Use forward slashes, even on Windows, and `.` for the whole repository as a
+literal import root without the `src` heuristic. Up to 32 roots are accepted;
+they must be disjoint, existing repository-relative directories without
+symlink or junction components. Missing or empty/excluded roots fail with
+exit 2, as do syntax errors in scope. JSON adds a sorted `source_roots` list
+(empty when using implicit discovery).
+
+Imports can cross source roots. Disjoint portions of a namespace package
+can contribute distinct modules. Duplicate module names and descendants
+whose names may be masked by a file module or an unrelated regular package
+are incomplete evidence, not resolved by inventing a search order.
+This is not a model of runtime `sys.path`, package `__path__` mutations,
+extension-module imports, editable install hooks or generated files.
+
+Optional independent sample: after installing the project (and wheel
+versions `packaging==26.4`, `PyYAML==6.0.3`), run
+`python benchmarks/architecture_external_sample.py`. No package modules
+are imported for the sample; it takes wheel-RECORD-checked Python files from both
+installed distributions, arranges them in two import roots and checks five
+hand-verified expectations. The recorded scope is 39 modules and 91 located
+import sites: two positive paths and three absence controls. In particular,
+`yaml.loader` has no direct edge to `yaml.tokens`, but a transitive path
+through `yaml.parser` is reported. The policy is a test of selected static
+paths, not a claim about either upstream project's dependency standards.

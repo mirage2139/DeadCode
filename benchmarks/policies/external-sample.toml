@@ -1,0 +1,30 @@
+version = 1
+
+[[forbid]]
+id = "packaging-requirements-use-specifiers"
+source = "packaging.requirements"
+target = "packaging.specifiers"
+
+[[forbid]]
+id = "packaging-specifiers-independent-of-requirements"
+source = "packaging.specifiers"
+target = "packaging.requirements"
+mode = "transitive"
+
+[[forbid]]
+id = "yaml-loader-no-direct-tokens"
+source = "yaml.loader"
+target = "yaml.tokens"
+
+[[forbid]]
+id = "yaml-loader-uses-tokens-indirectly"
+source = "yaml.loader"
+target = "yaml.tokens"
+mode = "transitive"
+phase = "module-scope"
+
+[[forbid]]
+id = "yaml-tokens-independent-of-loader"
+source = "yaml.tokens"
+target = "yaml.loader"
+mode = "transitive"

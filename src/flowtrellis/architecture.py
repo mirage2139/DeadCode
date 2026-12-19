@@ -4,6 +4,7 @@ from __future__ import annotations
 import ast
 from collections import defaultdict, deque
 from dataclasses import asdict, dataclass
+from itertools import islice
 from pathlib import Path, PurePosixPath
 
 from .architecture_policy import check_boundaries, read_boundaries
@@ -22,13 +23,59 @@ class Edge:
     phase: str
 
 
-def _module(path: str) -> str:
+def _module(path: str, anchor: tuple[str, ...] | None = None) -> str:
     parts = list(PurePosixPath(path).with_suffix("").parts)
-    if parts[:1] == ["src"]:
+    if anchor is not None:
+        parts = parts[len(anchor):]
+    elif parts[:1] == ["src"]:
         parts.pop(0)
     if parts[-1:] == ["__init__"]:
         parts.pop()
     return ".".join(parts) if all(part.isidentifier() for part in parts) else ""
+
+
+def _source_roots(root, values):
+    if isinstance(values, str):
+        raise ValueError("source_roots must be a sequence of repository-relative directories")
+    try:
+        values = tuple(islice(values, 33))
+    except TypeError as exc:
+        raise ValueError("source_roots must be a sequence of repository-relative directories") from exc
+    if len(values) > 32:
+        raise ValueError("at most 32 source roots are supported")
+    selected = {}
+    for value in values:
+        if (not isinstance(value, str) or not 1 <= len(value) <= 512
+                or ":" in value or "\\" in value or any(ord(c) < 32 or ord(c) == 127 for c in value)):
+            raise ValueError("source roots must be repository-relative slash-separated directories")
+        parts = () if value == "." else tuple(value.split("/"))
+        if any(part in {"", ".", ".."} for part in parts):
+            raise ValueError("source roots must be canonical repository-relative directories")
+        if parts in selected or any(parts[:len(other)] == other or other[:len(parts)] == parts for other in selected):
+            raise ValueError("source roots cannot repeat or overlap")
+        path = root
+        for part in parts:
+            path /= part
+            if (path.is_symlink() or getattr(path, "is_junction", lambda: False)() or not path.is_dir()):
+                raise ValueError("source root must pass through existing non-symlink directories")
+        selected[parts] = value
+    return selected
+
+
+def _masked_ancestor(name, anchor, indexed, anchors):
+    parts = name.split(".")
+    for end in range(1, len(parts)):
+        parent = ".".join(parts[:end])
+        candidates = indexed.get(parent, ())
+        if len(candidates) > 1:
+            return parent
+        if candidates:
+            (src,) = candidates
+            # A regular package fixes its own directory; unlike namespace
+            # packages, its descendants cannot be supplied by another root.
+            if anchors[src.path] != anchor or not src.path.endswith("/__init__.py"):
+                return parent
+    return None
 
 
 def _imports(source: Source):
@@ -184,12 +231,13 @@ def _coupling(graph, modules, max_fan_in, max_fan_out):
 
 def architecture_report(path: str | Path, *, layers=(), roots=(),
                         max_fan_in: int | None = None, max_fan_out: int | None = None,
-                        policy_file: str | Path | None = None) -> dict:
+                        policy_file: str | Path | None = None, source_roots=()) -> dict:
     """Return a versioned evidence report; never import or execute the project.
 
     Ordered layer prefixes run high to low. The longest matching prefix wins;
     edges from a lower layer to a higher layer violate the declared order.
     Opt into reachability by naming roots and coupling gates by setting maxima.
+    Explicit source roots name disjoint import directories relative to the project.
     """
     rules = read_boundaries(policy_file) if policy_file is not None else ()
     layers = _layers(layers)
@@ -200,19 +248,32 @@ def architecture_report(path: str | Path, *, layers=(), roots=(),
     root = Path(path)
     if not root.is_dir():
         raise ValueError("architecture target must be an existing directory")
-    sources, errors = discover(root, Config.from_root(root))
+    declared = _source_roots(root, source_roots)
+    sources, errors = discover(root, Config.from_root(root), scan_dirs=frozenset(declared) if declared else None)
     indexed = defaultdict(list)
+    anchors = {}
     skipped = []
     for src in sources:
-        name = _module(src.path)
+        parts = PurePosixPath(src.path).parts
+        anchor = next((parts[:i] for i in range(len(parts)) if parts[:i] in declared), None)
+        name = _module(src.path, anchor)
         if name:
             indexed[name].append(src)
+            anchors[src.path] = anchor
         else:
             skipped.append(src.path)
+    for anchor in declared.keys() - set(anchors.values()):
+        errors.append(ScanError(declared[anchor], "source root has no indexed Python modules"))
     unique = {n: items[0] for n, items in indexed.items() if len(items) == 1}
     for name in sorted(indexed.keys() - unique.keys()):
         for src in indexed[name]:
             errors.append(ScanError(src.path, f"ambiguous local module: {name}"))
+    if declared:
+        for name, src in list(unique.items()):
+            masked = _masked_ancestor(name, anchors[src.path], indexed, anchors)
+            if masked:
+                errors.append(ScanError(src.path, f"module may be masked by non-namespace ancestor: {masked}"))
+                del unique[name]
     names = set(unique)
     edges = set()
     for name, src in unique.items():
@@ -267,7 +328,7 @@ def architecture_report(path: str | Path, *, layers=(), roots=(),
         "edges": [asdict(edge) for edge in ordered_edges], "cycles": cycles,
         "cycle_witnesses": witnesses, "reachability": reachability,
         "coupling": _coupling(graph, unique, max_fan_in, max_fan_out),
-        "boundary_rules": boundary_rules,
+        "source_roots": sorted(declared.values()), "boundary_rules": boundary_rules,
         "layers_high_to_low": list(layers), "violations": violations,
         "unmapped_paths": sorted(skipped),
         "errors": [asdict(e) for e in sorted(errors, key=lambda e: (e.path, e.message))],

@@ -22,12 +22,14 @@ def main(args):
                         help="fail CI if a module imports more than N distinct local modules")
     parser.add_argument("--policy", metavar="FILE",
                         help="evaluate an explicit versioned TOML file of forbidden import boundaries")
+    parser.add_argument("--source-root", action="append", default=[], metavar="DIR",
+                        help="repository-relative directory on the modeled import path (repeatable)")
     opts = parser.parse_args(args)
     layers = () if opts.layers is None else tuple(x.strip() for x in opts.layers.split(","))
     try:
         report = architecture_report(opts.path, layers=layers, roots=opts.root,
                                      max_fan_in=opts.max_fan_in, max_fan_out=opts.max_fan_out,
-                                     policy_file=opts.policy)
+                                     policy_file=opts.policy, source_roots=opts.source_root)
     except (ValueError, OSError) as exc:
         # Never echo scanned source text.
         if opts.format == "json":
@@ -41,6 +43,8 @@ def main(args):
     else:
         print(f"Architecture preview: {len(report['modules'])} modules, {len(report['edges'])} import sites, "
               f"{len(report['cycles'])} cyclic components, {len(report['violations'])} layer violations")
+        if report["source_roots"]:
+            print("  Source roots: " + ", ".join(json.dumps(path) for path in report["source_roots"]))
         for cycle, witness in zip(report["cycles"], report["cycle_witnesses"], strict=True):
             phase = "module-scope" if cycle["contains_module_scope_cycle"] else "requires local import"
             print(f"  Cycle ({phase}): " + ", ".join(cycle["modules"]))

@@ -1,0 +1,72 @@
+# Verify dev12–dev14 claims locally
+
+Run from a trusted checkout, using Python 3.11+ with FlowTrellis's package
+dependencies installed. The checker uses the source under that checkout, not a
+previously installed FlowTrellis version. It runs only repository-owned
+verification commands and does not execute or import the analyzed target,
+download source, call hosted CI, change Git, bump the package version or release
+anything.
+
+```sh
+python benchmarks/milestone_gate.py
+python benchmarks/milestone_gate.py --milestone dev12 --astroid
+python benchmarks/milestone_gate.py --milestone dev13 --require release
+```
+
+The independent Astroid comparisons require installing `astroid==4.4.1` in
+that interpreter beforehand. Add `--cpython-source /path/to/Lib/colorsys.py` to
+the second command to measure the v3.12.0 CPython fixture; its exact bytes must
+match the committed digest. The checkout needs no Click/boltons installation.
+The checker never downloads optional reference material.
+
+## What the scoped verdict means
+
+- **dev12:** checks the numerical floors for suite inventory and labeled
+  synthetic cases, rechecks native semantic/object labels, and runs behavioral
+  controls for abstention, false claims and source-located dead-code findings.
+  Inventory counts discovered tests and generated cases, not tests run by
+  this command or independent repositories. With `--astroid`, it additionally
+  runs the pinned inference and matrix scripts and rechecks the digest-pinned
+  Click/boltons comparison. An exact reproduction may include reference
+  disagreements or unknowns. It does not claim complete parity.
+- **dev13:** exercises cycle/location, coupling, explicit-root and boundary
+  policy regressions, and runs the committed boundary policy against
+  FlowTrellis's own source tree. Root-based reachability is only a candidate
+  signal; a clean policy result is not proof of no dynamic paths.
+- **dev14:** exercises coverage artifact validation, snapshots, existing
+  findings joins and workload comparison. These tests are primarily synthetic
+  input oracles, not a second tracer or new interoperability run. Unsupported
+  platform cases can skip, and the report gives counts. No target runs or
+  coverage collection are started by this checker.
+
+JSON identifies the checkout and whether Git reported a clean working tree;
+when Git evidence is unavailable, the value is explicitly unknown. Every
+check is named and includes a command to rerun for its detailed output.
+Unrequested comparisons are separate from passed checks. Exit `0` means the
+requested scoped preview commands passed; `1` means a check failed or a
+requested release verdict is blocked; `2` means an invocation/preflight error
+or a requested check could not run. A selected preview is allowed to pass
+when other checks were not requested; a command with every test skipped does
+not pass.
+
+## Release prerequisites remain separate
+
+Release mode is deliberately fail-closed while the current roadmap
+prerequisites remain unverified. It has no self-approval flag or waiver. The
+report does not consider a committed baseline (even a fresh baseline), a
+test-count floor, or a previous successful CI run to be release evidence.
+
+For **dev12**, independently verify broad external and framework oracles,
+recursive points-to/CFG/taint integration and conservative unresolved contexts,
+matched memory/time and regression results on real repositories including
+the pinned fin workload, the scoped Bandit gate, and all required hosted jobs on
+the actual release candidate. The existing pinned Pyright workflow remains
+required; Mypy, Pylint, Semgrep and CodeQL availability/limitations must be
+recorded in the comparable real-project evidence. These steps aren't replaced
+by the local checker. Use the existing commands/workflows for those checks.
+
+For **dev13**, also broaden real-world conventions and dependency-policy
+coverage. For **dev14**, additionally verify broader alignment provenance and
+other tracing backends. Both inherit the preceding milestone prerequisites.
+All require exact-candidate hosted CI. Follow the roadmap and independent
+review before revising the gate or publishing a version.

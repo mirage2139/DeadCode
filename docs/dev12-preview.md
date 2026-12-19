@@ -210,3 +210,37 @@ same as passing `--require-all-native`, which still fails by design.
 
 This does not close the dev12 release gate. In particular, broader framework
 coverage and shared recursion across heap and taint analysis remain open.
+
+## Lexical rebinding controls
+
+The scalar preview now uses Python's compiler symbol table to exclude
+implicitly bound names from builtin/callable resolution. These bindings
+include pattern captures, exception targets and assignment expressions that
+bind in the enclosing function. A declared global that another lexical scope
+can assign or import is treated as volatile. The preview does not resolve a
+normal call through that name to the original definition, even when called
+through an alias imported by another analyzed file. The original function
+body may still be reported separately. A read-only global declaration and a
+nested function changing its own nonlocal variable do not invalidate an
+unrelated module binding.
+
+These checks reduce false concrete types; they do not prove that globals
+cannot be changed dynamically (for example via external monkey-patching).
+
+Local resource smoke (Python 3.12.16; three interleaved runs, 187 Python files
+in the same local fin snapshot): the lexical-scope checks retained all 1,842
+indexed functions and the same 1,090 concrete summaries, with zero discovery
+errors. Median wall time changed from 7.32 to 8.16 seconds and median peak RSS
+from roughly 237 to 240 MiB. Both versions still hit exploration limits; these
+numbers are not a complete precision or production benchmark.
+
+## Bounded exception exits in the object CFG
+
+The object preview can follow an explicit raise of a known unshadowed builtin
+exception or a proven builtin failure such as division by zero or a missing
+precise heap slot. It selects the first matching modeled handler, carries
+state from before the failing operation, and follows `else` only after a normal
+completion. The closed proof subset deliberately abstains on opaque protected
+calls, unmodeled handler classes, exception bindings or re-raises, and
+`finally` blocks. It does not execute target handlers or resolve general
+framework exception semantics.

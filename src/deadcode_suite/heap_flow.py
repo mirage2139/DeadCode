@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from .abstract_values import UNKNOWN, constant, truth
 from .flow import Builder
+from .heap_exceptions import OpaqueExceptionPath, Protected, Raised, explicit_raise, matches
 
 
 @dataclass
@@ -44,6 +45,11 @@ class Program:
                     elif isinstance(stmt, ast.If):
                         find_breaks(stmt.body, owner)
                         find_breaks(stmt.orelse, owner)
+                    elif isinstance(stmt, ast.Try) and not stmt.finalbody:
+                        find_breaks(stmt.body, owner)
+                        find_breaks(stmt.orelse, owner)
+                        for handler in stmt.handlers:
+                            find_breaks(handler.body, owner)
 
             find_breaks(fn.node.body)
         return cls(graph.blocks, edges, iterable_headers, break_headers)
@@ -117,20 +123,64 @@ def opaque_local_definition(analysis, node):
 
 def run(analysis, program, env, heap, fn, depth):
     """Maintain distinct env/heap states until a call's return join."""
-    pending = [(0, env, heap, {})]
+    pending = [(0, env, heap, {}, None)]
     outcomes = []
     observe = analysis.observe if analysis.flow_edges is not None else None
     while pending:
-        block_id, env, heap, loops = pending.pop()
+        block_id, env, heap, loops, error = pending.pop()
         block = program.blocks[block_id]
         if block_id == 1:  # implicit normal return
-            outcomes.append((constant(None), heap))
+            if error is None:
+                outcomes.append((constant(None), heap))
             continue
         node = block.ast_node
         edges = program.edges[block_id]
         if block_id != 0:
             analysis.tick()
+        exceptional = next((dest for label, dest in edges if label == "exception"), None)
+        if exceptional is not None:
+            edges = [(label, dest) for label, dest in edges if label != "exception"]
+        try:
+            if block.kind == "exception-dispatch":
+                # Handlers are in source order. The shared graph also includes
+                # an unhandled edge, which is not an alternative to a match.
+                if error is None:
+                    raise OpaqueExceptionPath
+                for label, dest in edges:
+                    if label == "handler" and matches(error, program.blocks[dest].ast_node.type, fn, analysis):
+                        if observe:
+                            observe(fn.key, block, program.blocks[dest], label)
+                        pending.append((dest, env, heap, loops, None))
+                        break
+                else:
+                    dest = next(dest for label, dest in edges if label == "unhandled")
+                    if observe:
+                        observe(fn.key, block, program.blocks[dest], "unhandled")
+                    pending.append((dest, env, heap, loops, error))
+                continue
+            if isinstance(node, ast.Raise):
+                error = explicit_raise(node, fn, analysis)
+                dest = next(dest for label, dest in edges if label == "raise")
+                if observe:
+                    observe(fn.key, block, program.blocks[dest], "raise")
+                pending.append((dest, env, heap, loops, error))
+                continue
+            if exceptional is not None:
+                Protected(analysis, env, heap).stmt(node)
+        except Raised as raised:
+            # The classifier is read-only and can raise only before a write.
+            if observe:
+                observe(fn.key, block, program.blocks[exceptional], "exception")
+            pending.append((exceptional, env, heap, loops, raised.args[0]))
+            continue
+        except OpaqueExceptionPath:
+            outcomes.append((analysis.unknown_effect(heap), heap))
+            continue
         if block_id == 0:
+            pass
+        elif isinstance(node, ast.Try) and not node.finalbody:
+            pass
+        elif isinstance(node, ast.ExceptHandler) and node.name is None:
             pass
         elif isinstance(node, ast.Return):
             result = constant(None) if node.value is None else analysis.expr(node.value, env, heap, fn, depth)
@@ -169,7 +219,7 @@ def run(analysis, program, env, heap, fn, depth):
                         next_loops[block_id] = seen + 1
                     else:
                         next_loops.pop(block_id, None)
-                pending.append((dest, narrowed, heap.clone() if has_sibling else heap, next_loops))
+                pending.append((dest, narrowed, heap.clone() if has_sibling else heap, next_loops, None))
             continue
         elif isinstance(node, ast.For):
             if block.kind == "loop-bind":
@@ -188,7 +238,7 @@ def run(analysis, program, env, heap, fn, depth):
                             dest = next(dest for edge, dest in edges if edge == "exhausted")
                             if observe:
                                 observe(fn.key, block, program.blocks[dest], "may-exhaust")
-                            pending.append((dest, env, heap, loops))
+                            pending.append((dest, env, heap, loops, None))
                         else:
                             outcomes.append((analysis.unknown_effect(heap), heap))
                         continue
@@ -202,7 +252,7 @@ def run(analysis, program, env, heap, fn, depth):
                 dest = next(dest for edge, dest in edges if edge == label)
                 if observe:
                     observe(fn.key, block, program.blocks[dest], label)
-                pending.append((dest, env, heap, loops))
+                pending.append((dest, env, heap, loops, None))
                 continue
         elif isinstance(node, ast.Break):
             header = program.break_headers.get(id(node))
@@ -231,5 +281,5 @@ def run(analysis, program, env, heap, fn, depth):
         label, dest = edges[0]
         if observe:
             observe(fn.key, block, program.blocks[dest], label)
-        pending.append((dest, env, heap, loops))
+        pending.append((dest, env, heap, loops, None))
     return outcomes

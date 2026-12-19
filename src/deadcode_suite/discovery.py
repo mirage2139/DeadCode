@@ -32,7 +32,13 @@ class Source:
 
 
 
-def discover(root: Path, config: Config, cache=None) -> tuple[list[Source], list[ScanError]]:
+def discover(root: Path, config: Config, cache=None, *,
+             scan_dirs: frozenset[tuple[str, ...]] | None = None) -> tuple[list[Source], list[ScanError]]:
+    """Parse the whole tree, or only validated repository-relative directory subtrees."""
+    if scan_dirs is not None and cache is not None:
+        raise ValueError("partial discovery cannot prune a whole-project cache")
+    ancestors = ({parts[:end] for parts in scan_dirs for end in range(1, len(parts) + 1)}
+                 if scan_dirs is not None else set())
     sources, errors = [], []
     if cache is not None:
         cache.begin()
@@ -46,10 +52,15 @@ def discover(root: Path, config: Config, cache=None) -> tuple[list[Source], list
 
     for directory, dirs, files in os.walk(root, followlinks=False, onerror=walk_error):
         current = Path(directory)
-        dirs[:] = sorted(d for d in dirs if d not in DEFAULT_EXCLUDES
+        parts = current.relative_to(root).parts
+        in_scope = scan_dirs is None or any(parts[:i] in scan_dirs for i in range(len(parts) + 1))
+        dirs[:] = sorted(d for d in dirs if (in_scope or (*parts, d) in ancestors)
+                         and d not in DEFAULT_EXCLUDES
                          and not (current / d).is_symlink()
                          and not getattr(current / d, "is_junction", lambda: False)()
                          and not (current / d / "pyvenv.cfg").is_file() and not excluded(current / d))
+        if not in_scope:
+            continue
         for filename in sorted(files):
             path = current / filename
             if path.suffix != ".py" or path.is_symlink() or excluded(path):

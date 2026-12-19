@@ -13,6 +13,8 @@ flowtrellis ghosttrace --coverage-json artifacts/coverage.json
 ```
 
 This returns file-level counts of observed, reported missing and excluded lines.
+The `--coverage` option also accepts a local first-party LCOV line export; see
+[LCOV support](#import-a-first-party-lcov-export) below.
 To annotate locations in an **existing** FlowTrellis schema 1 findings report:
 
 ```sh
@@ -29,8 +31,8 @@ artifacts for repeatability, not source verification.
 
 | Evidence for the finding's line | Meaning |
 | --- | --- |
-| `observed` | coverage.py reported this line executed in this workload. |
-| `not_observed_in_run` | coverage.py explicitly marked the line missing in this workload. |
+| `observed` | The artifact reported this line executed in this workload. |
+| `not_observed_in_run` | The artifact explicitly marked the line missing in this workload. |
 | `unknown` | File/line absent from the report, or measurement was excluded. |
 
 Executing a definition, decorator or multi-operation line does not prove a function
@@ -40,8 +42,8 @@ duplicate locations, and carries the static report's completeness flag. It never
 changes severity, dismisses findings or prints their messages. The original
 report remains the authority for the finding and its details.
 
-**Scope and limits.** Supports the line arrays in coverage.py JSON formats 2 and
-3; other formats fail closed. Paths must be repository-relative, case-sensitive
+**Scope and limits.** Supports line arrays in coverage.py JSON formats 2 and 3
+and the bounded LCOV subset described below; other formats fail closed. Paths must be repository-relative, case-sensitive
 and use canonical components; Windows separators are normalized and collisions
 rejected. Only `.py` coverage entries are supported. Executed/excluded overlap
 is treated as excluded; repeated line numbers contribute once. No branch,
@@ -124,8 +126,8 @@ paired static join.
 
 ## Inspect line coverage across several workloads
 
-To find gaps in a test plan, pass two to eight **existing** coverage.py exports,
-each with its own bound snapshot. For example, compare CLI smoke tests,
+To find gaps in a test plan, pass two to eight **existing** JSON or LCOV
+coverage exports, each with its own bound snapshot. For example, compare CLI smoke tests,
 integration tests and a scheduled job:
 
 ```sh
@@ -162,3 +164,33 @@ distinct paths through the same local test program produced six lines observed
 in all workloads, five observed in some, and one explicitly missing in all.
 The matrix reported the expected workload numbers for each conditional return.
 This validates the import path for coverage.py, not a second tracing backend.
+
+## Import a first-party LCOV export
+
+GhostTrace accepts line data from existing UTF-8
+[LCOV tracefiles](https://github.com/linux-test-project/lcov/blob/master/docs/man/geninfo.rst#tracefile-format),
+including those created by [coverage.py's LCOV exporter](https://coverage.readthedocs.io/en/latest/commands/cmd_lcov.html):
+
+```sh
+flowtrellis ghosttrace --coverage artifacts/coverage.lcov
+```
+
+Source file (`SF`) names must already be relative to the repository root,
+not absolute paths or guessed basenames. Only `.py` sections are accepted.
+Each normalized path may occur in just one complete `end_of_record` section.
+Export separately if a tracefile combines independent test runs with duplicate
+file sections. Each measured line (`DA`) may occur only once in its section.
+A positive hit count means observed; an explicit zero means reported missing.
+An absent line is unknown: LCOV does not report exclusions as a separate
+line set, so its per-file `excluded` count is null rather than zero. LCOV
+file totals, if supplied, must agree with the explicit line records.
+
+The result records `coverage.format: "lcov"`; JSON runs retain their existing
+numeric format identifier. The same snapshot, alignment, comparison and
+workload options work with mixed JSON and LCOV inputs. Use `--coverage` for a
+current LCOV input; the existing `--coverage-json` flag remains JSON-only.
+Snapshot capture uses the original artifact bytes. LCOV test labels, line
+checksums, version fields, and branch/function counters neither appear in output
+nor establish measured lines or source identity. Files that are only
+mentioned in the tracefile are not opened. These are passive artifact imports,
+not collection or validation of a runtime event.

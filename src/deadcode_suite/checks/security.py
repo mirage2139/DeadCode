@@ -78,3 +78,6 @@ def analyze(source: Source):
                         "Handle the expected failure explicitly or re-raise; log safely when appropriate.", "low")
     from .secrets import findings
     yield from findings(source)
+
+    from .security_extra import analyze as extra_analyze
+    yield from extra_analyze(source, resolve)

@@ -260,3 +260,23 @@ uses three unmodified 3.12.0 modules. Each analyzer gets two of four positive
 cases (outer generator shape), abstains on the other two, and makes no
 concrete claims on the two open-input controls. The benchmark is not evidence
 that recursive heap effects or their convergence are solved.
+
+## Proven idempotent slot writes in tail cycles
+
+The tail-cycle proof also accepts stores of `None`, `True`, or `False` into
+precise, already-existing builtin list/dict slots. The normal interpreter
+can perform a first write. The cycle is only cut when every potentially
+repeated store is already a no-op on both the entry and repeated heap for
+its checked frame. Ambiguous or duplicated parameter aliases, switching
+values, unknown keys and opaque effects stay outside that proof. Metamorphic
+controls check returned allocation identity and branch-selected mutation.
+
+This is not a general mutable heap fixed point. The proof deliberately
+excludes arbitrary values, growing containers and callback effects.
+
+On the 12 Git-blob-verified fin files listed in the committed sample manifest,
+five interleaved local Python 3.12.16 runs preserved 22 indexed functions and
+four concrete summaries, without parsing errors or exploration limits. Both
+wall time (roughly 0.21 s vs 0.17 s) and RSS (23.2 vs 23.4 MiB) stayed inside
+the matched smoke threshold. This small, noisy resource sample does not
+establish a speedup or a precision result on the whole application.

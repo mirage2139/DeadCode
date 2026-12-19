@@ -11,7 +11,7 @@ from .resolution import module_name, global_bindings, lexical_nodes
 from .points import index_classes, qualified
 from .heap_flow import Program, run as run_cfg
 from .heap_exceptions import EXCEPTION_BUILTINS
-from .heap_recursion import direct_tail_sites
+from .heap_recursion import direct_tail_plan
 
 MAX_FIELDS = 32
 MAX_CACHED_CFGS = 64
@@ -156,6 +156,15 @@ class Function:
     generator: bool
 
 
+@dataclass(frozen=True)
+class TailFrame:
+    fn: Function
+    env: dict
+    site: ast.Call | None
+    # run_cfg operates on a clone, leaving the input heap stable until return.
+    entry_heap: Heap
+
+
 class Limit(Exception):
     pass
 
@@ -173,7 +182,7 @@ class ObjectAnalysis:
         self.programs = OrderedDict()
         self.frames = []
         self.active_frames = {}
-        self.tail_sites = {}
+        self.tail_plans = {}
         self.volatile_targets = set()
         self.flow_edges = set() if include_flow else None
         self.class_index = index_classes(sources)
@@ -580,26 +589,60 @@ class ObjectAnalysis:
                     return self.call(target,[receiver,*args],kwargs,heap,depth+1,fn,node)
         return self.unknown_effect(heap)
 
-    def proven_tail_site(self, fn, node):
-        if fn is None or node is None:
-            return False
-        if fn.key not in self.tail_sites:
-            self.tail_sites[fn.key] = direct_tail_sites(self, fn)
-        return id(node) in self.tail_sites[fn.key]
+    def tail_plan(self, fn):
+        if fn.key not in self.tail_plans:
+            self.tail_plans[fn.key] = direct_tail_plan(self, fn)
+        return self.tail_plans[fn.key]
 
-    def tail_cycle(self, key, env, node):
+    def proven_tail_site(self, fn, node):
+        return fn is not None and node is not None and id(node) in self.tail_plan(fn).calls
+
+    def stable_tail_stores(self, frame, stores, exit_heap):
+        if not stores:
+            return True
+        refs = Counter()
+        for value in frame.env.values():
+            self.tick()
+            for ident in identities(value):
+                self.tick()
+                refs[ident] += 1
+        for store in stores:
+            self.tick()
+            receiver = frame.env[store.receiver]
+            if not isinstance(receiver, Ref) or refs[receiver.identity] != 1:
+                return False
+            # Verify the same exact, existing slot at entry and at the repeated
+            # context. Only True/False/None guarantee equal runtime identity.
+            for heap in (frame.entry_heap, exit_heap):
+                record = heap.objects.get(receiver.identity)
+                if record is None or not record.precise:
+                    return False
+                key = store.key
+                if record.kind == "dict":
+                    value = record.fields.get(key, UNKNOWN)
+                elif (record.kind == "list" and record.items is not None
+                      and type(key) in (int, bool) and -len(record.items) <= key < len(record.items)):
+                    value = record.items[key]
+                else:
+                    return False
+                if value != store.value:
+                    return False
+        return True
+
+    def tail_cycle(self, key, env, heap, node):
         # A repeated abstract context contributes no new normal exit if every
-        # edge in the cycle is an effect-free direct tail call. The other paths
-        # of those same contexts stay on the ordinary CFG worklists.
+        # edge is a direct tail call, with all stores proved idempotent. Normal
+        # exits of these contexts stay on the ordinary CFG worklists.
         for start in reversed(self.active_frames.get(key, ())):
             self.tick()
-            if self.frames[start][1] != env:
+            if self.frames[start].env != env:
                 continue
             for index in range(start, len(self.frames)):
                 self.tick()
-                fn = self.frames[index][0]
-                site = self.frames[index+1][2] if index+1 < len(self.frames) else node
-                if not self.proven_tail_site(fn, site):
+                frame = self.frames[index]
+                site = self.frames[index + 1].site if index + 1 < len(self.frames) else node
+                plan = self.tail_plan(frame.fn)
+                if id(site) not in plan.calls or not self.stable_tail_stores(frame, plan.stores, heap):
                     return False
             return True
         return False
@@ -632,10 +675,10 @@ class ObjectAnalysis:
             # Calling a plain generator creates the iterator. Its body runs
             # only on consumption, never at this point.
             return known("generator")
-        if self.tail_cycle(key, env, node):
+        if self.tail_cycle(key, env, heap, node):
             return BOTTOM
         self.active_frames.setdefault(key, []).append(len(self.frames))
-        self.frames.append((fn, env.copy(), node))
+        self.frames.append(TailFrame(fn, env.copy(), node, heap))
         try:
             program = self.programs.get(key)
             if program is None:

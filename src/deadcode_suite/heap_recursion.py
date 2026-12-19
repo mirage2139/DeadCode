@@ -1,18 +1,35 @@
 """Recognize tail-only recursive corridors that cannot change the heap."""
 import ast
+from dataclasses import dataclass
+
+from .abstract_values import Value, constant
 
 
-def direct_tail_sites(analysis, fn):
-    """Return possible pure tail call sites, or an empty set on unproved syntax.
+@dataclass(frozen=True)
+class SingletonStore:
+    receiver: str
+    key: int | bool | str | bytes | None
+    value: Value
 
-    No allocations, writes, user truthiness, overloaded operators, cleanup,
-    unknown argument evaluation, or work on the result of a recursive call.
-    Every edge of the repeated context must independently pass this check.
-    Ordinary calls along non-cyclic exits still use the heap interpreter.
+
+@dataclass(frozen=True)
+class TailPlan:
+    calls: frozenset[int] = frozenset()
+    stores: tuple[SingletonStore, ...] = ()
+
+
+def direct_tail_plan(analysis, fn):
+    """Find tail sites plus narrowly restricted candidate slot stores.
+
+    No allocations, user truthiness, overloaded operators, cleanup, unknown
+    argument evaluation, or work on the result of a recursive call. The
+    runtime abstract frame must additionally establish that every candidate
+    store is an identity-preserving no-op before a tail cycle can be cut.
     """
     args = fn.node.args
     parameters = {n.arg for n in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
     sites = set()
+    stores = []
 
     def atom(expr):
         analysis.tick()
@@ -29,7 +46,7 @@ def direct_tail_sites(analysis, fn):
                 if not (isinstance(test, ast.Compare) and len(test.ops) == 1
                         and isinstance(test.ops[0], (ast.Is, ast.IsNot))
                         and atom(test.left) and atom(test.comparators[0])):
-                    return frozenset()
+                    return TailPlan()
             todo.extend(stmt.body)
             todo.extend(stmt.orelse)
         elif isinstance(stmt, ast.Return):
@@ -40,9 +57,20 @@ def direct_tail_sites(analysis, fn):
                     and expr.func.id not in fn.local_names
                     and all(atom(arg) for arg in expr.args)
                     and all(kw.arg is not None and atom(kw.value) for kw in expr.keywords)):
-                return frozenset()
+                return TailPlan()
             sites.add(id(expr))
+        elif isinstance(stmt, ast.Assign) and len(stmt.targets) == 1:
+            target = stmt.targets[0]
+            value = stmt.value
+            if not (isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name)
+                    and target.value.id in parameters and isinstance(target.slice, ast.Constant)
+                    and isinstance(value, ast.Constant) and (value.value is None or type(value.value) is bool)):
+                return TailPlan()
+            key = constant(target.slice.value)
+            if key.literal is None or key.literal[0] not in {"int", "bool", "str", "bytes", "NoneType"}:
+                return TailPlan()
+            stores.append(SingletonStore(target.value.id, key.literal[1], constant(value.value)))
         elif not (isinstance(stmt, ast.Pass) or isinstance(stmt, ast.Expr)
                   and isinstance(stmt.value, ast.Constant)):
-            return frozenset()
-    return frozenset(sites)
+            return TailPlan()
+    return TailPlan(frozenset(sites), tuple(stores))

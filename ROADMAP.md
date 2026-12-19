@@ -145,6 +145,9 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
 - [x] Preserve normal returns across certified pure tail-call cycles, retaining
   incomplete status for cycles without normal evidence. Add frozen CPython
   recursion controls; this is not a mutable-heap fixed point.
+- [x] Prove bounded recursive singleton-slot idempotence for precise existing
+  list/dict slots; retain limits for uncertain aliases, changed slots and
+  unsupported effects. Compare matched local resource profiles.
 
 ## dev13 — Architecture intelligence (preview)
 

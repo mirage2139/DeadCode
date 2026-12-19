@@ -41,6 +41,8 @@ NATIVE = {
         tests("scalar-scope-bindings", "test_semantic_scope_bindings.py"),
         tests("object-exception-exits", "test_object_exceptions.py"),
         tests("object-tail-cycles", "test_object_recursion.py"),
+        tests("recursive-singleton-slots", "test_object_slot_recursion.py"),
+        tests("recursive-heap-controls", "test_recursive_heap_adversarial.py"),
         strict("recursive_external", "summary"),
         tests("external-shape-controls", "test_third_party_shapes.py", "benchmarks"),
     ),

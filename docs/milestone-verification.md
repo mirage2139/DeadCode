@@ -77,3 +77,21 @@ coverage. For **dev14**, additionally verify broader alignment provenance and
 other tracing backends. Both inherit the preceding milestone prerequisites.
 All require exact-candidate test evidence on the documented supported scope.
 Follow the roadmap and independent review before publishing a version.
+
+## Matched resource smoke, without hosted jobs
+
+On Linux or macOS, use two trusted local FlowTrellis worktrees and the same
+immutable source fixture:
+
+```sh
+python benchmarks/semantic_resource_compare.py ../baseline . ../fixture \
+  --tool objects --repeats 5 --require-complete
+```
+
+The runner alternates fresh baseline and candidate processes, checks that the
+fixture fingerprint did not change, and reports wall-time and peak RSS ratios.
+It runs the analyzer, never the target. An incomplete analysis cannot pass
+the complete gate, and a matching count of concrete summaries is not proof
+that the inferred types are correct. Verify precision separately against a
+labeled oracle. The platform-specific RSS runner is optional; the ordinary
+local test profile does not require it on Windows.

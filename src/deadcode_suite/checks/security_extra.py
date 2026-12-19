@@ -104,3 +104,6 @@ def analyze(source, resolve):
         if rule:
             identifier, severity, message, recommendation = rule
             yield Finding(identifier, "security", severity, source.path, node.lineno, message, recommendation, "medium")
+
+    from .security_config import analyze as config_analyze
+    yield from config_analyze(source, resolve)

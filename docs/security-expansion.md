@@ -46,3 +46,7 @@ These are syntactic review signals; unknown arguments and dynamic aliases are no
 - DC248: explicit TarFile.extractall without filter (limited to qualified API; instance calls not modeled).
 
 These are review signals, not proof of vulnerability. Python and library version differences matter. No claim of Bandit parity.
+
+## Import and configuration checks
+
+DC249 Telnet import; DC250 unsafe serialization imports; DC251 XML-RPC server import; DC252 assertions (review only); DC253 interactive debugger; DC255 disabled timeout; DC257 debug logging; DC258 insecure cookie transport flag; DC259 CSRF exemption. Import findings are intentionally low severity and do not establish unsafe use. DC254 and DC256 are reserved, not implemented. Tests and production code are currently scanned alike.

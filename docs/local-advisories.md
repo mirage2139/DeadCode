@@ -10,4 +10,4 @@ The example is synthetic, not a real vulnerability. DC703 matches PEP 440 versio
 
 Import trusted local OSV JSON files with `python -m deadcode_suite.osv_import input.json --output deadcode-advisories.json`. The importer refuses to overwrite an existing output. It does not download data.
 
-Refresh the shared user cache explicitly with `python -m deadcode_suite.advisory_cache --refresh`. The official PyPI OSV ZIP is downloaded over HTTPS, bounded, parsed without extraction, and replaced atomically. Project-local snapshots take precedence. Scans never download data. Automatic refresh and freshness reporting are pending.
+Refresh the shared user cache explicitly with `python -m deadcode_suite.advisory_cache --refresh`. The official PyPI OSV ZIP is downloaded over HTTPS, bounded, parsed without extraction, and replaced atomically. Project-local snapshots take precedence. Interactive text CLI security scans of locked projects refresh missing or older-than-24-hour snapshots. Use --offline or DEADCODE_OFFLINE=1 to disable. SDK, CI, JSON/SARIF, profile and benchmark do not auto-refresh. Failed refresh preserves the previous snapshot.

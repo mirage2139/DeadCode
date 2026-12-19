@@ -69,6 +69,7 @@ def parse_args(argv=None):
                         help="inspect a project virtual environment or scanner interpreter")
     parser.add_argument("--output", metavar="FILE", help="create UTF-8 JSON/SARIF file (no overwrite)")
     parser.add_argument("--cache-dir", metavar="DIR", help="trusted private cache directory outside scan root")
+    parser.add_argument("--offline", action="store_true", help="never refresh the OSV advisory cache over the network")
     args = parser.parse_args(argv)
     if not 1 <= args.workers <= 8 or (args.workers != 1 and args.command != "benchmark"):
         parser.error("--workers 1..8 is supported for benchmark only")
@@ -227,6 +228,9 @@ def main(argv=None) -> int:
             return run_diagnostics(args)
         analyzer = Analyzer(args.path, checks=args.checks if args.command in ("scan", "audit") else ["code"] if args.command in ("graph", "flow") else ["security"] if args.command == "taint" else [args.command],
                             closed_world=args.closed_world or bool(args.entry_point), entry_points=args.entry_point, environment=args.environment, cache_dir=args.cache_dir)
+        if not args.offline and args.command in ("audit", "scan", "security") and (args.checks is None or "security" in args.checks) and args.format == "text" and is_terminal(sys.stdout) and not os.environ.get("CI") and not os.environ.get("DEADCODE_OFFLINE"):
+            from .advisory_cache import refresh_if_needed
+            refresh_if_needed(analyzer.root, lambda message: print(message, file=sys.stderr))
         if args.diff:
             from .reporting import changed_paths
             paths = changed_paths(analyzer.root, args.diff)

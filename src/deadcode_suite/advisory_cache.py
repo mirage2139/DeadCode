@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
+import time
 from urllib.request import urlopen
 from zipfile import ZipFile
 from .osv_import import convert
@@ -52,6 +53,21 @@ def refresh():
         if temporary is not None:
             temporary.unlink(missing_ok=True)
     return path
+
+
+def refresh_if_needed(root, notify, max_age=86400):
+    if (root / "deadcode-advisories.json").exists():
+        return
+    if not any((root / name).is_file() for name in ("uv.lock", "poetry.lock")):
+        return
+    try:
+        path = cache_path()
+        if path.is_file() and time.time() - path.stat().st_mtime < max_age:
+            return
+        notify("Refreshing local OSV advisory cache (no project data uploaded)...")
+        refresh()
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError) as exc:
+        notify("OSV refresh failed; using previous snapshot if available (" + type(exc).__name__ + ").")
 
 
 def main():

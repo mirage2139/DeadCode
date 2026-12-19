@@ -65,6 +65,51 @@ def analyze(source, resolve):
                 if name in names:
                     yield issue(rule, node, severity, message, "Review input trust and use an appropriate secure API or configuration.")
             kw = {k.arg: k.value for k in node.keywords}
+            # Adapted from Bandit 1.9.4 plugins (Apache-2.0).
+            # SNMP: Copyright (c) 2018 SolarWinds, Inc.
+            # Django SQL: Copyright (C) 2018 Victor Torre.
+            # Weak keys: Copyright (c) 2015 VMware, Inc.
+            # Jinja2: Copyright 2014 Hewlett-Packard Development Company, L.P.
+            def arg(key, position):
+                return kw.get(key, node.args[position] if len(node.args) > position else None)
+            def string_literal(value):
+                return isinstance(value, ast.Constant) and isinstance(value.value, str)
+            if name == "pysnmp.hlapi.CommunityData":
+                version = arg("mpModel", 2)
+                if isinstance(version, ast.Constant) and type(version.value) is int and version.value in (0, 1):
+                    yield issue("DC730", node, "medium", "Legacy SNMP version selected.", "Use authenticated and encrypted SNMPv3.")  # B508
+            if name == "pysnmp.hlapi.UsmUserData" and not any(isinstance(a, ast.Starred) for a in node.args) and None not in kw:
+                privacy = arg("privKey", 2)
+                if privacy is None or isinstance(privacy, ast.Constant) and privacy.value in (None, ""):
+                    yield issue("DC731", node, "medium", "SNMPv3 privacy key absent.", "Configure authenticated encryption.")  # B509
+            if name == "django.db.models.expressions.RawSQL":
+                sql = arg("sql", 0)
+                if sql is not None and not string_literal(sql):
+                    yield issue("DC732", node, "medium", "Dynamic RawSQL expression requires review.", "Use parameterized SQL.")  # B611
+            if isinstance(node.func, ast.Attribute) and node.func.attr == "extra":
+                where, tables, select = arg("where", 1), arg("tables", 3), arg("select", 0)
+                unsafe = any(v is not None and not (isinstance(v, ast.List) and all(string_literal(e) for e in v.elts)) for v in (where, tables))
+                unsafe = unsafe or (select is not None and not (isinstance(select, ast.Dict) and all(string_literal(e) for e in select.keys + select.values)))
+                if unsafe:
+                    yield issue("DC733", node, "medium", "Dynamic extra() SQL fragments require review.", "Use parameterized query expressions.")  # B610
+            key_apis = {
+                "cryptography.hazmat.primitives.asymmetric.rsa.generate_private_key": ("key_size", 1),
+                "cryptography.hazmat.primitives.asymmetric.dsa.generate_private_key": ("key_size", 0),
+                "Crypto.PublicKey.RSA.generate": ("bits", 0),
+                "Crypto.PublicKey.DSA.generate": ("bits", 0),
+                "Cryptodome.PublicKey.RSA.generate": ("bits", 0),
+                "Cryptodome.PublicKey.DSA.generate": ("bits", 0),
+            }
+            if name in key_apis:
+                size = arg(*key_apis[name])
+                if isinstance(size, ast.Constant) and type(size.value) is int and size.value < 2048:
+                    yield issue("DC734", node, "high" if size.value < 1024 else "medium", "Weak RSA or DSA key size.", "Use appropriate modern key sizes.")  # B505 subset
+            if name == "ssl.wrap_socket" and "ssl_version" not in kw and len(node.args) <= 5 and None not in kw and not any(isinstance(a, ast.Starred) for a in node.args):
+                yield issue("DC735", node, "low", "Legacy TLS wrapper relies on default protocol.", "Use a verified SSLContext with modern TLS settings.")  # B504
+            if name in ("jinja2.Environment", "jinja2.environment.Environment"):
+                escaping = arg("autoescape", 16)
+                if (escaping is None and None not in kw and not any(isinstance(a, ast.Starred) for a in node.args)) or (isinstance(escaping, ast.Constant) and escaping.value is False):
+                    yield issue("DC736", node, "high", "Jinja2 autoescaping absent or disabled.", "Enable context-appropriate autoescaping.")  # B701 subset
             # Adapted from PyCQA/Bandit 1.9.4, B702 (Apache-2.0).
             # Modified to use DeadCode's qualified-name resolver and Finding model.
             if isinstance(name, str) and name.startswith("mako.") and name.endswith(".Template"):

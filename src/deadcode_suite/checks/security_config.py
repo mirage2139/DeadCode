@@ -57,6 +57,14 @@ def analyze(source, resolve):
                     yield issue(rule, node, severity, message, "Review usage and prefer safer alternatives where appropriate.")
         if isinstance(node, ast.ExceptHandler) and node.body and all(isinstance(stmt, ast.Continue) for stmt in node.body):
             yield issue("DC707", node, "low", "Exception handler silently continues the loop.", "Handle expected failures explicitly or record them safely.")
+        # Bandit B110 (Apache-2.0), Hewlett-Packard Development Company, L.P. 2014.
+        if isinstance(node, ast.ExceptHandler) and len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
+            if node.type is None or resolve(node.type) in ("Exception", "builtins.Exception"):
+                yield issue("DC742", node, "low", "Broad exception silently ignored.", "Handle or log expected exceptions.")
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            defaults = list(node.args.defaults) + [v for v in node.args.kw_defaults if v is not None]
+            if any(resolve(v) in ("ssl.PROTOCOL_SSLv2", "ssl.PROTOCOL_SSLv3", "ssl.PROTOCOL_TLSv1", "ssl.PROTOCOL_TLSv1_1", "OpenSSL.SSL.SSLv2_METHOD", "OpenSSL.SSL.SSLv3_METHOD", "OpenSSL.SSL.TLSv1_METHOD", "OpenSSL.SSL.TLSv1_1_METHOD") for v in defaults):
+                yield issue("DC743", node, "medium", "Obsolete TLS protocol used as function default.", "Default to modern TLS.")  # B503
         if isinstance(node, ast.Assert) and not any(node in ast.walk(fn) for fn in test_functions):
             yield issue("DC252", node, "low", "Assertion can be removed by optimized Python execution.", "Do not use assert for security enforcement.")
         if isinstance(node, ast.Call):
@@ -110,6 +118,30 @@ def analyze(source, resolve):
                 escaping = arg("autoescape", 16)
                 if (escaping is None and None not in kw and not any(isinstance(a, ast.Starred) for a in node.args)) or (isinstance(escaping, ast.Constant) and escaping.value is False):
                     yield issue("DC736", node, "high", "Jinja2 autoescaping absent or disabled.", "Enable context-appropriate autoescaping.")  # B701 subset
+            # Bandit 1.9.4 adaptations (Apache-2.0); YAML: Rackspace, Inc. 2016.
+            if name in ("yaml.load", "yaml.load_all"):
+                loader = arg("Loader", 1)
+                if loader is None or resolve(loader) not in ("yaml.SafeLoader", "yaml.CSafeLoader"):
+                    yield issue("DC737", node, "medium", "YAML loader is not explicitly safe.", "Use safe_load or SafeLoader.")  # B506
+            if name == "tarfile.TarFile.extractall":
+                archive_filter = kw.get("filter")
+                if not (isinstance(archive_filter, ast.Constant) and archive_filter.value in ("data", "fully_trusted")) and not (archive_filter is not None and resolve(archive_filter) == "tarfile.data_filter"):
+                    members = arg("members", 1)
+                    severity = "high" if members is None else "low" if isinstance(members, ast.Call) else "medium"
+                    yield issue("DC738", node, severity, "Archive extraction requires member validation.", "Use the data filter and validate archive members.")  # B202
+            bad_protocols = {"ssl.PROTOCOL_SSLv2", "ssl.PROTOCOL_SSLv3", "ssl.PROTOCOL_TLSv1", "ssl.PROTOCOL_TLSv1_1", "OpenSSL.SSL.SSLv2_METHOD", "OpenSSL.SSL.SSLv3_METHOD", "OpenSSL.SSL.TLSv1_METHOD", "OpenSSL.SSL.TLSv1_1_METHOD"}
+            if name in ("ssl.wrap_socket", "OpenSSL.SSL.Context"):
+                protocol = arg("ssl_version", 5) if name == "ssl.wrap_socket" else arg("method", 0)
+                if protocol is not None and resolve(protocol) in bad_protocols:
+                    yield issue("DC739", node, "high", "Obsolete SSL/TLS protocol selected.", "Require modern TLS.")  # B502 subset
+            if name == "cryptography.hazmat.primitives.asymmetric.ec.generate_private_key":
+                curve = arg("curve", 0)
+                if isinstance(curve, ast.Call) and resolve(curve.func) in {"cryptography.hazmat.primitives.asymmetric.ec.SECP192R1", "cryptography.hazmat.primitives.asymmetric.ec.SECT163K1", "cryptography.hazmat.primitives.asymmetric.ec.SECT163R2"}:
+                    yield issue("DC740", node, "medium", "Weak elliptic curve selected.", "Use an appropriate modern elliptic curve.")  # B505 EC subset
+            if name in {"django.utils.safestring.SafeText", "django.utils.safestring.SafeUnicode", "django.utils.safestring.SafeString", "django.utils.safestring.SafeBytes"}:
+                value = arg("s", 0)
+                if value is not None and not string_literal(value):
+                    yield issue("DC741", node, "medium", "Dynamic value marked HTML-safe.", "Escape untrusted content.")  # B703 subset
             # Adapted from PyCQA/Bandit 1.9.4, B702 (Apache-2.0).
             # Modified to use DeadCode's qualified-name resolver and Finding model.
             if isinstance(name, str) and name.startswith("mako.") and name.endswith(".Template"):

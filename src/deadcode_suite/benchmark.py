@@ -59,6 +59,34 @@ def precision_cases():
         ("ternary", "value=input() if False else 'constant'\n", False),
         ("callback-return", "def identity(x): return x\ndef apply(fn,x): return fn(x)\nvalue=apply(identity,input())\n", True),
     )
+    # dev10: distinct transfer/control contracts, positive and negative.
+    # Each is composed with all eight independently labeled sink contracts.
+    flows += (
+        ("closure-capture", "def outer(x):\n    def inner(): return x\n    return inner()\nvalue=outer(input())\n", True),
+        ("closure-clean", "def outer(x):\n    def inner(): return x\n    return inner()\nvalue=outer('constant')\n", False),
+        ("closure-overwrite", "def outer(x):\n    x='constant'\n    def inner(): return x\n    return inner()\nvalue=outer(input())\n", False),
+        ("nonlocal-write", "def outer():\n    x='constant'\n    def inner():\n        nonlocal x\n        x=input()\n    inner()\n    return x\nvalue=outer()\n", True),
+        ("nonlocal-clean", "def outer():\n    x='constant'\n    def inner():\n        nonlocal x\n        x='other'\n    inner()\n    return x\nvalue=outer()\n", False),
+        ("context-enter", "class C:\n    def __enter__(self): return input()\n    def __exit__(self,*args): return False\nwith C() as value: pass\n", True),
+        ("context-enter-clean", "class C:\n    def __enter__(self): return 'constant'\n    def __exit__(self,*args): return False\nwith C() as value: pass\n", False),
+        ("context-exit-field", "class C:\n    def __enter__(self): return self\n    def __exit__(self,*args): self.x=input()\nc=C()\nwith c: pass\nvalue=c.x\n", True),
+        ("context-exit-other-field", "class C:\n    def __enter__(self): return self\n    def __exit__(self,*args): self.x=input()\nc=C()\nc.y='constant'\nwith c: pass\nvalue=c.y\n", False),
+        ("factory-field", "class R: pass\ndef make(x):\n    r=R()\n    r.x=x\n    return r\nvalue=make(input()).x\n", True),
+        ("factory-field-clean", "class R: pass\ndef make(x):\n    r=R()\n    r.x=x\n    return r\nvalue=make('constant').x\n", False),
+        ("parameter-field", "class R: pass\ndef assign(r,x): r.x=x\nr=R()\nassign(r,input())\nvalue=r.x\n", True),
+        ("parameter-field-isolated", "class R: pass\ndef assign(r,x): r.x=x\nr=R()\ns=R()\nassign(r,input())\ns.x='constant'\nvalue=s.x\n", False),
+        ("inherited-return", "class A:\n    def get(self,x): return x\nclass B(A): pass\nvalue=B().get(input())\n", True),
+        ("override-clean", "class A:\n    def get(self,x): return x\nclass B(A):\n    def get(self,x): return 'constant'\nvalue=B().get(input())\n", False),
+        ("list-append", "a=[]\nb=a\nb.append(input())\nvalue=a[0]\n", True),
+        ("dict-get", "a={'x':input()}\nvalue=a.get('x')\n", True),
+        ("dict-get-clean", "a={'x':input(),'y':'constant'}\nvalue=a.get('y')\n", False),
+        ("nested-subscript", "a={'x':[input(),'constant']}\nvalue=a['x'][0]\n", True),
+        ("nested-subscript-clean", "a={'x':[input(),'constant']}\nvalue=a['x'][1]\n", False),
+        ("exception-handler", "try:\n    raise ValueError()\nexcept ValueError:\n    value=input()\n", True),
+        ("finally-overwrite", "try:\n    value=input()\nfinally:\n    value='constant'\n", False),
+        ("loop-transfer", "value='constant'\nfor item in [input()]:\n    value=item\n", True),
+        ("boolean-not", "flag=True\nvalue='constant'\nif not flag: value=input()\n", False),
+    )
     for sink, preamble, call, rule in sinks:
         for flow, body, positive in flows:
             code = preamble + body + call + "\n"
@@ -85,21 +113,38 @@ CASES += tuple(precision_cases()) + (
 )
 
 
-def run_benchmark():
-    result = {"cases": [], "tp": 0, "fp": 0, "fn": 0, "errors": 0}
+def _run_case(case):
+    name, source, expected = case
     with TemporaryDirectory() as directory:
         path = Path(directory) / "fixture.py"
-        for name, source, expected in CASES:
-            path.write_text(source, encoding="utf-8")
-            start = perf_counter()
-            report = Analyzer(directory).taint()
-            elapsed = (perf_counter() - start) * 1000
-            actual = {(f.rule, f.line) for f in report.findings}
-            tp, fp, fn = len(actual & expected), len(actual - expected), len(expected - actual)
-            result["tp"] += tp
-            result["fp"] += fp
-            result["fn"] += fn
-            result["errors"] += len(report.errors)
-            result["cases"].append({"name": name, "pass": actual == expected and report.complete,
-                                    "milliseconds": elapsed, "expected": sorted(expected), "actual": sorted(actual)})
+        path.write_text(source, encoding="utf-8")
+        start = perf_counter()
+        report = Analyzer(directory).taint()
+        elapsed = (perf_counter() - start) * 1000
+    actual = {(f.rule, f.line) for f in report.findings}
+    return {"name": name, "pass": actual == expected and report.complete,
+            "milliseconds": elapsed, "expected": sorted(expected), "actual": sorted(actual),
+            "tp": len(actual & expected), "fp": len(actual - expected),
+            "fn": len(expected - actual), "errors": len(report.errors)}
+
+
+def run_benchmark(workers=1):
+    if not 1 <= workers <= 8:
+        raise ValueError("workers must be between 1 and 8")
+    if workers == 1:
+        cases = list(map(_run_case, CASES))
+    else:
+        # Independent fixtures have no shared mutable state. Spawn is portable
+        # and avoids forking a process with existing analysis threads.
+        from concurrent.futures import ProcessPoolExecutor
+        from multiprocessing import get_context
+        with ProcessPoolExecutor(max_workers=workers, mp_context=get_context("spawn")) as pool:
+            cases = list(pool.map(_run_case, CASES, chunksize=8))
+    result = {key: sum(c[key] for c in cases) for key in ("tp", "fp", "fn", "errors")}
+    result["cases"] = cases
+    result["workers"] = workers
+    result["precision"] = result["tp"] / (result["tp"] + result["fp"]) if result["tp"] + result["fp"] else None
+    result["recall"] = result["tp"] / (result["tp"] + result["fn"]) if result["tp"] + result["fn"] else None
+    result["negative_cases"] = sum(not c["expected"] for c in cases)
+    result["negative_passed"] = sum(not c["expected"] and c["pass"] for c in cases)
     return result

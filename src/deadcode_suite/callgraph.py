@@ -1,7 +1,7 @@
 """Best-effort graph of project-local module-level functions, without importing code."""
 import ast
 import builtins
-from collections import Counter, defaultdict
+from collections import Counter, defaultdict, deque
 from dataclasses import asdict, dataclass
 
 from .discovery import Source
@@ -89,6 +89,28 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
     class_declarations = {id(node): cls for cls, (_, node) in class_index.classes.items()}
     tasks = []
     cfg_cache = {}
+    item_cache = {}
+    source_cfgs = {}
+    readers = defaultdict(set)
+    observed = {}
+    changed = set()
+    active = None
+
+    def read(index, key):
+        readers[index, key].add(active)
+        return facts[index].get(key, ())
+
+    def grow(index, key, values):
+        if not values:
+            return
+        target = facts[index][key]
+        before = len(target)
+        target.update(values)
+        if len(target) != before:
+            changed.add((index, key))
+
+    facts = {"incoming": incoming, "returned": returned, "fields": fields}
+
     roots = set(entry_points)
     edges = set()
     unresolved = 0
@@ -97,19 +119,27 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
     def inspect(body, caller, bindings, scope, method_owner=None):
         nonlocal unresolved
         from .flow import Builder, definitions, expressions, forward, join_sets
-        from .points import site_type, site
+        from .points import site_type, site, annotation_classes
         from .flow import parameters
-        items = list(lexical_nodes(body))
+        if caller not in item_cache:
+            item_cache[caller] = list(lexical_nodes(body))
+        items = item_cache[caller]
         # A dedicated may-points-to pass annotates call sites with receiver types.
         # Direct/reference edges from the previous lexical pass remain intact.
         owner = method_owner[0] if method_owner else None
         class_id = method_owner[1] if method_owner else None
         if owner is None:
-            owner = ast.Module(body=body, type_ignores=[])
+            owner = source.tree
         path = functions[caller].path if caller in functions else caller
         try:
             if caller not in cfg_cache:
-                cfg_cache[caller] = Builder(path, caller, owner).build()
+                if source.path not in source_cfgs:
+                    try:
+                        source_cfgs[source.path] = {id(g.owner): g for g in source.cfgs}
+                    except (ValueError, RecursionError):
+                        source_cfgs[source.path] = {}
+                existing = source_cfgs[source.path].get(id(owner))
+                cfg_cache[caller] = existing if existing is not None else Builder(path, caller, owner).build()
             graph = cfg_cache[caller]
         except (ValueError, RecursionError):
             errors.append(ScanError(path, "call graph CFG budget exceeded"))
@@ -158,13 +188,13 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
                 return refs(node.value, state)
             if isinstance(node, ast.Attribute):
                 return frozenset(r for base in refs(node.value, state)
-                                 for r in fields.get((site_type(base), node.attr), ()))
+                                 for r in read("fields", (site_type(base), node.attr)))
             if isinstance(node, ast.IfExp):
                 return refs(node.body, state) | refs(node.orelse, state)
             if isinstance(node, ast.Call):
                 targets, _, _, classes = targets_of(node, state)
                 return frozenset({site(graph.path, node, cls) for cls in classes} |
-                                 {r for t in targets for r in returned.get(t, ())})
+                                 {r for t in targets for r in read("returned", t)})
             return frozenset()
 
         def propagate(call, state, targets, methods, constructors, classes):
@@ -179,10 +209,10 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
                 elif target in constructors:
                     actual.insert(0, frozenset(site(graph.path, call, cls) for cls in classes))
                 for param, values in zip(params, actual):
-                    incoming[target, param].update(values)
+                    grow("incoming", (target, param), values)
                 for keyword in call.keywords:
                     if keyword.arg:
-                        incoming[target, keyword.arg].update(refs(keyword.value, state))
+                        grow("incoming", (target, keyword.arg), refs(keyword.value, state))
 
         def context_key(stmt):
             return "@context:" + str(id(stmt.items[0]))
@@ -202,9 +232,9 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
             for target in targets:
                 params = parameters(owners[target])
                 if params:
-                    incoming[target, params[0]].update(refs(value, state))
+                    grow("incoming", (target, params[0]), refs(value, state))
                 record_context(caller, target)
-            return frozenset(r for target in targets for r in returned.get(target, ()))
+            return frozenset(r for target in targets for r in read("returned", target))
 
         def transfer(block, state):
             result = dict(state)
@@ -226,12 +256,12 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
                     if target:
                         record_context(caller, target)
             if isinstance(stmt, ast.Return):
-                returned[caller].update(refs(stmt.value, state))
+                grow("returned", caller, refs(stmt.value, state))
             if isinstance(stmt, (ast.Assign, ast.AnnAssign)) and stmt.value is not None:
                 for target in stmt.targets if isinstance(stmt, ast.Assign) else [stmt.target]:
                     if isinstance(target, ast.Attribute):
                         for ref in refs(target.value, state):
-                            fields[site_type(ref), target.attr].update(refs(stmt.value, state))
+                            grow("fields", (site_type(ref), target.attr), refs(stmt.value, state))
             for name in definitions(block):
                 result.pop("@import:" + name, None)
                 result.pop("@function:" + name, None)
@@ -267,24 +297,33 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
                         result.pop("@import:" + name, None)
                         result.pop("@function:" + name, None)
             return result
-        initial = {name: frozenset(incoming.get((caller, name), ())) for name in parameters(owner)}
+        initial = {name: frozenset(read("incoming", (caller, name))) for name in parameters(owner)}
         if isinstance(owner, (ast.FunctionDef, ast.AsyncFunctionDef)):
             for arg in (*owner.args.posonlyargs, *owner.args.args, *owner.args.kwonlyargs):
-                annotation = arg.annotation
-                if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
-                    try:
-                        annotation = ast.parse(annotation.value, mode="eval").body
-                    except SyntaxError:
-                        continue
-                cls = dotted(annotation, bindings, None, table)
-                if cls in class_index.classes:
-                    # An annotation is a hint, not a runtime guarantee.
-                    initial[arg.arg] |= frozenset(c + "|annotation" for c, mro in class_index.mro.items() if cls in mro)
+                initial[arg.arg] |= frozenset(c + "|annotation" for c in annotation_classes(arg.annotation, bindings, class_index))
         if class_id:
             receiver = (owner.args.posonlyargs + owner.args.args)[0].arg
             initial[receiver] |= frozenset({class_id + "|receiver"})
+        def narrow(block, edge, state):
+            stmt = block.ast_node
+            if edge not in {"true", "false"} or not isinstance(stmt, (ast.If, ast.While)):
+                return state
+            test = stmt.test
+            if not (isinstance(test, ast.Call) and len(test.args) == 2 and not test.keywords
+                    and isinstance(test.args[0], ast.Name)
+                    and dotted(test.func, bindings, scope, table) in {"isinstance", "builtins.isinstance"}):
+                return state
+            wanted = class_name(test.args[1], state)
+            name = test.args[0].id
+            if not wanted or not state.get(name):
+                return state
+            known = state[name]
+            narrowed = frozenset(ref for ref in known if
+                                 bool(wanted.intersection(class_index.mro.get(site_type(ref), ()))) == (edge == "true"))
+            return dict(state, **{name: narrowed})
+
         try:
-            forward(graph, initial, transfer, join_sets)
+            forward(graph, initial, transfer, join_sets, edge_transfer=narrow)
         except (ValueError, RecursionError):
             errors.append(ScanError(graph.path, "call graph points-to budget exceeded"))
         direct_callees = {id(item.func) for item in items if isinstance(item, ast.Call)}
@@ -380,18 +419,39 @@ def build_graph(sources: list[Source], entry_points=()) -> CallGraph:
     unknown = roots - functions.keys()
     if unknown:
         raise ValueError(f"unknown graph entry points: {', '.join(sorted(unknown))}")
-    for _ in range(16):
-        before = sum(len(v) for index in (incoming, returned, fields) for v in index.values())
-        edges.clear()
+    # Revisit only consumers of changed facts, including readers of empty
+    # summaries. Each task contributes a replaceable edge/classification result.
+    # Facts themselves grow monotonically for this scan.
+    task_index = {task[3]: task for task in tasks}
+    pending = deque(task_index)
+    queued = set(task_index)
+    base_roots = set(roots)
+    budget = 32 * max(1, len(tasks))
+    while pending and budget:
+        active = pending.popleft()
+        queued.remove(active)
+        budget -= 1
+        source, table, body, caller, bindings, scope, method_owner = task_index[active]
+        edges = set()
+        roots = set()
         unresolved = 0
-        classifications.clear()
-        for source, table, body, caller, bindings, scope, method_owner in tasks:
-            inspect(body, caller, bindings, scope, method_owner)
-        after = sum(len(v) for index in (incoming, returned, fields) for v in index.values())
-        if before == after:
-            break
-    else:
+        classifications = Counter()
+        changed.clear()
+        inspect(body, caller, bindings, scope, method_owner)
+        observed[active] = (edges, roots, unresolved, classifications)
+        dirty = set().union(*(readers[k] for k in changed)) if changed else set()
+        for key in sorted(dirty - queued):
+            if key in task_index:
+                queued.add(key)
+                pending.append(key)
+    if pending:
         errors.append(ScanError(".", "call graph interprocedural type budget exceeded"))
+    edges, roots, unresolved, classifications = set(), base_roots, 0, Counter()
+    for task_edges, task_roots, count, counts in observed.values():
+        edges.update(task_edges)
+        roots.update(task_roots)
+        unresolved += count
+        classifications.update(counts)
 
     adjacency = {name: set() for name in functions}
     for edge in edges:

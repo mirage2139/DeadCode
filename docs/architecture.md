@@ -156,3 +156,16 @@ stable IDs, golden test fixtures and report schema compatibility. External
 analyzer adapters must keep their execution opt-in, review licenses and
 normalize findings instead of claiming identical semantics. Cache and parallel
 parsing should be measured before adding native extensions.
+
+
+## dev10 additions
+
+The graph uses fact-reader dependencies and a bounded dirty task queue;
+unchanged snapshots reuse the immutable graph in incremental SDK mode.
+Parsed source CFGs survive edits to other files. The process-local taint
+memo stores complete symbolic summaries per conservative import component.
+Namespace changes invalidate the partition fingerprints, and observed external
+component dependencies disable reuse. The disk cache still stores whole
+taint results only. Direct lexical scalar captures, weak nonlocal writes and
+known context manager exit effects are modeled, not a full closure or
+exception semantics. See [dev10](dev10.md) for precise limitations.

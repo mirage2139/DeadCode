@@ -25,7 +25,9 @@
 - [x] SARIF 2.1.0 export and schema validation.
 - [x] Static C3 MRO and selected interprocedural reference/field summaries.
 - [x] Opt-in trusted persistent taint-result cache with whole-input invalidation.
-- [ ] Fine-grained persistent dependency-aware summary recomputation and changed-line attribution.
+- [x] Dependency-driven graph worklist, process-local component summary invalidation, unchanged graph reuse.
+- [x] Direct scalar closure captures/nonlocal writes and known context-manager exit effects.
+- [ ] Fine-grained persistent dependency-aware summary recomputation, partial graph result invalidation and changed-line attribution.
 - [ ] Broader repository metrics and code scanning integrations.
 
 ## 0.3 — Security and EnvGuard

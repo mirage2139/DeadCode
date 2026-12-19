@@ -133,3 +133,10 @@ dev9, use `deadcode-suite audit test_broken_project --checks all --environment a
 and `deadcode-suite profile test_broken_project --checks all --environment active`.
 The legacy profile default is still three checks, explicitly shown in output.
 
+
+## dev10 regression results
+
+Ground truth is unchanged: TP37, FP0, FN0; 12/12 negative controls and 7/7
+expected direct graph edges. The runner now profiles the exact same check set
+and active environment as its audit (locally 68/68 raw findings, delta 0).
+The old profile CLI default of three checks remains compatible.

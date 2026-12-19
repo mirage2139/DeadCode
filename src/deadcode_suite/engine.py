@@ -1,7 +1,7 @@
 """Public SDK: orchestrate independent checks over one parsed source index."""
 from pathlib import Path
 from copy import deepcopy
-from .cache import ScanCache
+from .cache import ScanCache, SummaryMemo, snapshot
 from collections.abc import Callable
 
 from .checks import architecture, code, project, security, symbols
@@ -29,14 +29,28 @@ class Analyzer:
         self.entry_points = tuple(dict.fromkeys((*self.config.entry_points, *entry_points)))
         self.environment = environment
         self.cache = ScanCache() if incremental else None
+        self.summary_memo = SummaryMemo() if incremental else None
+        self._graph_cache = None
+        self.graph_cache_hit = False
         from .diskcache import TaintCache
         self.disk_cache = TaintCache(cache_dir, self.root) if cache_dir is not None else None
         self.last_metrics = {}
 
     def graph(self):
         sources, errors = discover(self.root, self.config, self.cache)
-        graph = build_graph(sources, self.entry_points)
+        graph = self._graph(sources, errors)
         return graph, tuple(errors) + graph.errors
+
+    def _graph(self, sources, errors):
+        self.graph_cache_hit = False
+        key = (snapshot(sources), self.entry_points) if self.cache is not None and not errors else None
+        if key is not None and self._graph_cache is not None and self._graph_cache[0] == key:
+            self.graph_cache_hit = True
+            return self._graph_cache[1]
+        graph = build_graph(sources, self.entry_points)
+        if key is not None and not graph.errors:
+            self._graph_cache = (key, graph)
+        return graph
 
     def flow(self):
         sources, errors = discover(self.root, self.config, self.cache)
@@ -62,12 +76,12 @@ class Analyzer:
         if cache is None or errors:
             if cache is not None:
                 cache.hit = False
-            return taint.analyze(sources, graphs)
+            return taint.analyze(sources, graphs, memo=self.summary_memo if not errors else None)
         key = cache.key(sources)
         saved = cache.load(key, {s.path for s in sources})
         if saved is not None:
             return saved, []
-        findings, issues = taint.analyze(sources, graphs)
+        findings, issues = taint.analyze(sources, graphs, memo=self.summary_memo)
         if not issues:
             cache.save(key, findings)
         return findings, issues
@@ -116,7 +130,7 @@ class Analyzer:
             errors.extend(symbol_errors)
             if self.closed_world:
                 stage("Tracing modeled call-graph reachability")
-                graph = build_graph(sources, self.entry_points)
+                graph = self._graph(sources, errors)
                 covered = {(f.path, f.line) for f in graph.functions}
                 findings = [f for f in findings if f.rule != "DC104" or (f.path, f.line) not in covered]
                 findings.extend(unreachable_findings(graph))
@@ -128,6 +142,7 @@ class Analyzer:
                     findings.extend(security.analyze(source))
             stage("Tracing possible untrusted data flows")
             taint_findings, taint_errors = self._taint(sources, graphs, errors)
+            self.last_metrics["summary_cache"] = self.summary_memo.stats() if self.summary_memo is not None else None
             findings.extend(taint_findings)
             errors.extend(taint_errors)
         if "architecture" in self.checks:

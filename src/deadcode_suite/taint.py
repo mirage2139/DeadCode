@@ -42,7 +42,12 @@ def merge_states(a, b):
     result = dict(a)
     for k, v in b.items():
         if k in a:
-            result[k] = merge_values(a[k], v)
+            previous = a[k]
+            if previous == v:
+                continue
+            result[k] = merge_values(previous, v)
+        elif not k.startswith(("@truth:", "@import:", "@callable:")) and len(v) <= MAX_ORIGINS:
+            result[k] = v
         else:
             result[k] = merge_values({"?": ()} if k.startswith(("@truth:", "@import:", "@callable:")) else {}, v)
     for k in a.keys() - b.keys():
@@ -88,6 +93,7 @@ class Summary:
     fields: dict = field(default_factory=dict)
     returned_refs: frozenset = frozenset()
     heap: dict = field(default_factory=dict)
+    captures: dict = field(default_factory=dict)
 
 
 class Evaluation:
@@ -105,6 +111,11 @@ class Evaluation:
         self.returned_refs = set()
         self.returned_heap = {}
         self.classes, self.method_class = classes, method_class
+        self.capture_names = {sym.get_name() for sym in scope.get_symbols() if sym.is_free()} if scope is not None else set()
+        self.nonlocals = {sym.get_name() for sym in scope.get_symbols() if sym.is_nonlocal()} if scope is not None else set()
+        self.context_calls = {}
+        self.function_id = self.local_functions.get(id(graph.owner), "")
+
 
     def qualified(self, node, state):
         parts = []
@@ -229,6 +240,8 @@ class Evaluation:
 
     def heap_snapshot(self, state, refs):
         result = {}
+        if not refs:
+            return result
         for ref in refs:
             prefix = "@heap:" + ref
             for key, value in state.items():
@@ -287,13 +300,17 @@ class Evaluation:
                 self.write_slot("@heap:" + ref + loc, value, self.refs(child, state), state)
                 values.append(value)
             return merge_values(*values)
-        if isinstance(node, ast.Subscript) and self.refs(node.value, state):
-            self.expr(node.slice, state)
-            return merge_values(*self.read_slot(node, state))
+        if isinstance(node, ast.Subscript):
+            base = self.expr(node.value, state)
+            index = self.expr(node.slice, state)
+            if self.refs(node.value, state):
+                return merge_values(*self.read_slot(node, state))
+            return unconstrain(merge_values(base, index))
         if isinstance(node, ast.Attribute):
             kind = source_kind(self.qualified(node, state))
             if kind:
                 return self.source(node, kind)
+            base = self.expr(node.value, state)
             if self.refs(node.value, state):
                 return merge_values(*self.read_slot(node, state))
             key = field_name(node)
@@ -301,6 +318,7 @@ class Evaluation:
                 return state[key]
             if key and self.method_class and key.split(".")[0] == parameters(self.graph.owner)[0]:
                 return {"param:" + key: (self.step(node, "receiver field: " + key),)}
+            return unconstrain(base)
         if isinstance(node, ast.IfExp):
             self.expr(node.test, state)
             known = self.truth(node.test, state)
@@ -446,6 +464,14 @@ class Evaluation:
                                 field = receiver_node.id + "." + base.split(".", 1)[1]
                                 actual[base] = {"param:" + field: (self.step(node, "receiver field: " + field),)}
             summary = self.summaries[target]
+            parent = target.rpartition(".")[0] if "." in target.split(":", 1)[-1] else ""
+            lexical_call = bool(parent and (self.function_id == parent or self.function_id.startswith(parent + ".")))
+            if lexical_call and target in self.scope_index:
+                child_scope = self.scope_index[target][2]
+                if child_scope is not None:
+                    for symbol in child_scope.get_symbols():
+                        if symbol.is_free():
+                            actual["@capture:" + symbol.get_name()] = state.get(symbol.get_name(), {})
             callbacks = {param: self.callable_refs(arg, state) for param, arg in
                          zip(positional[1:] if method else positional, node.args)}
             callbacks.update({k.arg: self.callable_refs(k.value, state) for k in node.keywords})
@@ -464,6 +490,9 @@ class Evaluation:
                     self.callback_summaries[callback_key] = nested.run()
                     self.dependencies.update(nested.dependencies)
                 summary = self.callback_summaries[callback_key]
+            if lexical_call:
+                for name, value in summary.captures.items():
+                    state[name] = merge_values(state.get(name, {}), self.substitute(value, actual, node))
             for key, value in summary.sinks.items():
                 self.record(key, self.substitute(value, actual, node, positional[0] if method and positional else None))
             if method:
@@ -533,29 +562,39 @@ class Evaluation:
                                     for step in chain:
                                         evidence = append(evidence, step)
                         self.write_slot(key, append(evidence, self.step(stmt, "assignment: " + label)), refs, result)
-        elif block.kind == "with-enter":
+        elif block.kind in {"with-enter", "with-exit"}:
             item = stmt.items[0]
-            value = self.expr(item.context_expr, result)
             context = item.context_expr
-            # closing/aclosing explicitly return the wrapped object.
-            wrapper = isinstance(context, ast.Call) and self.qualified(context.func, result) in {
-                "contextlib.closing", "contextlib.aclosing"} and len(context.args) == 1
-            if wrapper:
-                refs = self.refs(context.args[0], result)
-            else:
-                method = "__aenter__" if isinstance(stmt, ast.AsyncWith) else "__enter__"
-                known = any(self.classes.method(site_type(ref), method) for ref in self.refs(context, result))
-                if known:
-                    call = ast.copy_location(ast.Call(func=ast.Attribute(value=context, attr=method, ctx=ast.Load()), args=[], keywords=[]), context)
-                    value = self.expr(call, result)
-                    refs = self.refs(call, result)
-                else:
-                    refs = set()  # unknown enter result is not necessarily the manager
-            for name in definitions(block):
-                result[name] = append(value, self.step(stmt, "context binding: " + name))
-                result["@ref:" + name] = {r: () for r in refs}
-                result["@truth:" + name] = {"?": ()}
-                self.clear_bindings(result, name)
+            hidden = "@manager:" + str(id(item))
+            async_manager = isinstance(stmt, ast.AsyncWith)
+            entering = block.kind == "with-enter"
+            method = ("__aenter__" if async_manager else "__enter__") if entering else ("__aexit__" if async_manager else "__exit__")
+            if entering:
+                value = self.expr(context, result)
+                result[hidden] = value
+                result["@ref:" + hidden] = {r: () for r in self.refs(context, result)}
+            manager_refs = set(result.get("@ref:" + hidden, {}))
+            known = any(self.classes.method(site_type(ref), method) for ref in manager_refs)
+            if known:
+                call_key = (id(item), method)
+                if call_key not in self.context_calls:
+                    receiver = ast.copy_location(ast.Name(id=hidden, ctx=ast.Load()), context)
+                    func = ast.copy_location(ast.Attribute(value=receiver, attr=method, ctx=ast.Load()), context)
+                    args = [] if entering else [ast.copy_location(ast.Constant(None), context) for _ in range(3)]
+                    self.context_calls[call_key] = ast.copy_location(ast.Call(func=func, args=args, keywords=[]), context)
+                call = self.context_calls[call_key]
+                value = self.expr(call, result)
+                refs = self.refs(call, result)
+            elif entering:
+                wrapper = isinstance(context, ast.Call) and self.qualified(context.func, result) in {
+                    "contextlib.closing", "contextlib.aclosing"} and len(context.args) == 1
+                refs = self.refs(context.args[0], result) if wrapper else set()
+            if entering:
+                for name in definitions(block):
+                    result[name] = append(value, self.step(stmt, "context binding: " + name))
+                    result["@ref:" + name] = {r: () for r in refs}
+                    result["@truth:" + name] = {"?": ()}
+                    self.clear_bindings(result, name)
         elif block.kind == "loop-bind":
             value = self.expr(stmt.iter, result)
             for name in definitions(block):
@@ -605,6 +644,9 @@ class Evaluation:
         initial = {name: {"param:" + name: (TraceStep(self.graph.path, self.graph.blocks[0].line,
                                                      "parameter: " + name),)}
                    for name in parameters(self.graph.owner)}
+        for name in self.capture_names:
+            initial[name] = {"param:@capture:" + name: (TraceStep(self.graph.path, self.graph.blocks[0].line,
+                                                                "closure capture: " + name),)}
         for name in parameters(self.graph.owner):
             initial["@ref:" + name] = {"@parameter|" + name: ()}
         for name, types in self.type_context.items():
@@ -637,16 +679,17 @@ class Evaluation:
         for key, (value, refs) in self.heap_snapshot(states.get(1, {}), parameter_refs | ({receiver_ref} if receiver_ref else set())).items():
             old, old_refs = heap.get(key, ({}, frozenset()))
             heap[key] = (merge_values(old, value), old_refs | refs)
-        return Summary(self.returned, self.sinks, fields, frozenset(self.returned_refs), heap)
+        return Summary(self.returned, self.sinks, fields, frozenset(self.returned_refs), heap,
+                       {name: states.get(1, {}).get(name, {}) for name in self.nonlocals})
 
 
-def solve_summaries(functions, environments, summaries, evaluate, errors):
+def solve_summaries(functions, environments, summaries, evaluate, errors, cached=(), dependencies=None):
     # Synchronous dirty worklist: unchanged summaries and their unrelated callers
     # are reused. Every consulted summary (even empty) records a dependency.
     from collections import defaultdict
     callers = defaultdict(set)
-    dependencies = {}
-    dirty = set(functions)
+    dependencies = {} if dependencies is None else dependencies
+    dirty = set(functions) - set(cached)
     for _ in range(MAX_ROUNDS):
         updates = {}
         for key in sorted(dirty):
@@ -691,7 +734,7 @@ def findings_from_sinks(sinks):
     return findings
 
 
-def analyze(sources, cfgs=None):
+def analyze(sources, cfgs=None, memo=None):
     if cfgs is None:
         cfgs = [g for s in sources for g in build_cfgs(s)]
     grouped = Counter(module_name(s.path) for s in sources)
@@ -769,7 +812,14 @@ def analyze(sources, cfgs=None):
         result = evaluation.run()
         return result, evaluation.dependencies
 
-    summaries = solve_summaries(functions, environments, summaries, evaluate, errors)
+    cached, dependencies = {}, {}
+    partitions = None
+    if memo is not None and not errors:
+        from .cache import components
+        partitions = components(sources)
+        cached = memo.load(functions, partitions)
+        summaries.update(cached)
+    summaries = solve_summaries(functions, environments, summaries, evaluate, errors, cached, dependencies)
     sinks = {}
     def collect(summary):
         for key, value in summary.sinks.items():
@@ -781,4 +831,9 @@ def analyze(sources, cfgs=None):
             collect(evaluate(graph, summaries)[0])
         except (ValueError, RecursionError):
             errors.append(ScanError(graph.path, "taint analysis module budget exceeded"))
+    if memo is not None and partitions is not None and not errors:
+        # Keep dependencies of cached components intact by leaving the original
+        # entry untouched; only newly solved components are written.
+        fresh = {k: g for k, g in functions.items() if k not in cached}
+        memo.save(fresh, partitions, summaries, dependencies)
     return findings_from_sinks(sinks), errors

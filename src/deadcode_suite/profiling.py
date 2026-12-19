@@ -57,4 +57,4 @@ def profile_project(path, repeat=3, *, incremental=False, timing_only=False, che
             "stage_percent": {name: elapsed / stage_total * 100 for name, elapsed in stage_medians.items()},
             "ast_nodes": analyzer.last_metrics["ast_nodes"],
             "files_per_second": report.files_analyzed * 1000 / max(duration, 0.000001),
-            "cache": analyzer.last_metrics["cache"], "incremental": incremental}
+            "cache": analyzer.last_metrics["cache"], "summary_cache": analyzer.last_metrics.get("summary_cache"), "incremental": incremental}

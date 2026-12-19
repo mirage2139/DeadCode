@@ -134,3 +134,25 @@ def slot(node):
             return "[" + repr(key.value) + "]"
         return "[*]"
     return None
+
+
+def annotation_classes(node, bindings, classes):
+    """Recognize project-class union/Optional/Annotated hints without evaluation."""
+    if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        try:
+            node = ast.parse(node.value, mode="eval").body
+        except (SyntaxError, RecursionError):
+            return set()
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.BitOr):
+        return annotation_classes(node.left, bindings, classes) | annotation_classes(node.right, bindings, classes)
+    if isinstance(node, ast.Subscript):
+        base = qualified(node.value, bindings)
+        members = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+        if base in {"typing.Union", "typing.Optional", "typing.Annotated", "typing_extensions.Annotated"}:
+            if base.endswith(".Annotated"):
+                members = members[:1]
+            return set().union(*(annotation_classes(x, bindings, classes) for x in members))
+        # Parameterized project class: retain the origin, not generic arguments.
+        return {c for c, mro in classes.mro.items() if base in mro}
+    cls = qualified(node, bindings)
+    return {c for c, mro in classes.mro.items() if cls in mro}

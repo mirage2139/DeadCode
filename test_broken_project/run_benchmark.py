@@ -52,7 +52,7 @@ def evaluate(root=ROOT):
         raise RuntimeError(f"Incomplete graph: {errors}")
     observed = {(e.caller, e.callee) for e in graph.edges}
     expected_edges = {tuple(e) for e in truth["graph_edges"]}
-    profile = profile_project(root, repeat=1, timing_only=True)
+    profile = profile_project(root, repeat=1, timing_only=True, checks=report.checks, environment="active")
     if not profile["complete"]:
         raise RuntimeError("Incomplete profile")
     result.update({
@@ -63,7 +63,7 @@ def evaluate(root=ROOT):
         "graph_matched": len(expected_edges & observed),
         "graph_missing": sorted(expected_edges - observed),
         "profile_findings": profile["findings"],
-        "profile_checks": ["code", "security", "architecture"],
+        "profile_checks": profile["checks"],
         "audit_profile_delta": len(report.findings) - profile["findings"],
     })
     return result

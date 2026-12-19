@@ -7,7 +7,7 @@ environment diagnostics and repository checks into a single read-only report.
 It is an early independent project, not a distribution of the existing
 [deadcode](https://pypi.org/project/deadcode/) package.
 
-> Status: pre-alpha (`0.1.0.dev9`). Install from this repository, not from PyPI.
+> Status: pre-alpha (`0.1.0.dev10`). Install from this repository, not from PyPI.
 > Findings are review candidates, not proof of vulnerabilities or dead code.
 
 ## Quick start
@@ -173,12 +173,13 @@ not a proven shared root cause.
 ```powershell
 deadcode-suite benchmark
 deadcode-suite benchmark --format json
+deadcode-suite benchmark --workers 4
 ```
 
 The built-in corpus scans temporary synthetic snippets without executing them
 or writing into a target repository. It compares labeled rule/line pairs and
 reports per-case duration, true positives, false positives, false negatives
-and errors. A failed expectation returns exit 1. The 122-case curated corpus (including a matrix of independent source/propagation and sink contracts)
+and errors. A failed expectation returns exit 1. The 314-case curated corpus (including a matrix of independent source/propagation and sink contracts)
 is a regression check, not an estimate of real-world precision or recall.
 
 ## Real-project profiling and comparison
@@ -230,7 +231,7 @@ confidence, severity, code flows and incomplete execution notifications; no
 source-context text is embedded. Use --output FILE (exclusive UTF-8 creation)
 for JSON/SARIF finding reports, especially in Windows PowerShell 5.1 where
 redirection may create UTF-16. Upload to code scanning separately.
-Baselines are version-specific; review and recreate older baselines for dev9.
+Baselines are version-specific; review and recreate older baselines for dev10.
 
 ```python
 from deadcode_suite import Analyzer, to_sarif, baseline_data, apply_baseline
@@ -343,6 +344,21 @@ The JSON format includes a schema version, findings, errors and summary.
   results, not a general guarantee of vulnerability detection.
 
 See [dev9 design and limitations](docs/dev9.md).
+
+## dev10: Performance & Analysis Depth Update
+
+- Dependency-driven graph worklist; immutable graph-result reuse on an unchanged
+  snapshot and reuse of parsed CFGs after edits.
+- Process-local cache of symbolic function summaries, invalidated conservatively
+  by package/import components. Incremental profile shows summary hits/misses.
+- Direct lexical closure reads, weak nonlocal writes, modeled manager exit
+  effects, project-class union/Optional/Annotated hints and simple isinstance
+  graph narrowing.
+- 314 labeled synthetic cases (169 positive, 145 negative); optional independent
+  benchmark workers. Broken Shop runner compares the same audit/profile checks.
+- [Design, measurements and limitations](docs/dev10.md). Parallel whole-project
+  analysis, general closure lifetimes, persistent per-function caching and full
+  type inference remain future work.
 
 ## Development
 

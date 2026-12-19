@@ -47,6 +47,7 @@ def parse_args(argv=None):
     parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", "graph", "flow", "taint", "benchmark", "profile", *CHECKS))
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument("--checks", help="comma-separated check names or all (audit/scan/profile)")
+    parser.add_argument("--workers", type=int, default=1, help="independent benchmark workers (1..8)")
     parser.add_argument("--repeat", type=int, default=3, help="timed repetitions for profile")
     parser.add_argument("--format", choices=("text", "json", "sarif"), default="text")
     parser.add_argument("--fail-on", choices=(*SEVERITIES, "never"), default="high")
@@ -69,6 +70,8 @@ def parse_args(argv=None):
     parser.add_argument("--output", metavar="FILE", help="create UTF-8 JSON/SARIF file (no overwrite)")
     parser.add_argument("--cache-dir", metavar="DIR", help="trusted private cache directory outside scan root")
     args = parser.parse_args(argv)
+    if not 1 <= args.workers <= 8 or (args.workers != 1 and args.command != "benchmark"):
+        parser.error("--workers 1..8 is supported for benchmark only")
     if args.checks is not None:
         if args.command not in ("audit", "scan", "profile"):
             parser.error("--checks requires audit, scan or profile")
@@ -122,11 +125,14 @@ def run_diagnostics(args):
             print(f"AST nodes: {result['ast_nodes']} | throughput: {result['files_per_second']:.1f} files/s")
             if result["cache"] is not None:
                 print(f"Cache (last timed pass): {result['cache']['hits']} hits | {result['cache']['misses']} misses")
+            if result.get("summary_cache") is not None:
+                stats = result["summary_cache"]
+                print(f"Function summaries: {stats['hits']} hits | {stats['misses']} misses")
             print(f"{result['findings']} findings | {result['errors']} errors")
         return 0 if result["complete"] else 2
     if args.command == "benchmark":
         from .benchmark import run_benchmark
-        result = run_benchmark()
+        result = run_benchmark(args.workers)
         if args.format == "json":
             print(json.dumps(result, indent=2))
         else:

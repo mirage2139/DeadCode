@@ -69,3 +69,28 @@ DC260 debug, DC261 session Secure, DC262 CSRF Secure, DC263 session HttpOnly, DC
 - DC279 (medium): Flask debug mode explicitly enabled.
 
 Qualified API names only; arbitrary instance aliases and dynamic options are not resolved by these checks.
+
+## Additional review APIs
+
+- DC280: `ctypes.CDLL` — Native library loading requires trusted paths.
+- DC281: `importlib.util.spec_from_file_location` — Dynamic module loading requires trusted paths.
+- DC282: `runpy.run_path` — Execution of Python code from a path.
+- DC283: `code.InteractiveConsole` — Interactive code execution interface.
+- DC284: `xml.dom.pulldom.parse` — XML parsing requires resource and entity review.
+- DC285: `ssl.RAND_pseudo_bytes` — Deprecated pseudorandom API.
+- DC286: `cryptography.hazmat.primitives.ciphers.modes.OFB` — Unauthenticated OFB encryption mode.
+- DC287: `cryptography.hazmat.primitives.ciphers.modes.CFB` — Unauthenticated CFB encryption mode.
+- DC288: `cryptography.hazmat.primitives.ciphers.modes.CTR` — CTR encryption requires unique counters and authentication.
+- DC289: `cryptography.hazmat.primitives.ciphers.modes.CBC` — CBC encryption requires authentication and safe IV handling.
+- DC290: `os.setuid` — Process identity change requires privilege review.
+- DC291: `os.setgid` — Process group identity change requires privilege review.
+- DC292: `os.mkfifo` — Named pipe permissions and location require review.
+- DC293: `os.mknod` — Special file creation requires privilege review.
+- DC294: `shutil.unpack_archive` — Archive extraction requires trusted members and resource limits.
+- DC295: `zipfile.ZipFile.extractall` — ZIP extraction requires resource and member validation.
+- DC296: `http.client.HTTPConnection` — Plain HTTP connection lacks transport encryption.
+- DC297: `smtplib.SMTP` — SMTP transport requires STARTTLS or trusted local transport.
+- DC298: `poplib.POP3` — Plain POP3 transport requires encryption review.
+- DC299: `imaplib.IMAP4` — Plain IMAP transport requires encryption review.
+
+All are low-confidence-in-impact review signals, not demonstrated vulnerabilities. Encrypted transport alternatives are negative controls.

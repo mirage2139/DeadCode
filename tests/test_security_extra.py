@@ -101,3 +101,31 @@ class SecurityExtraTests(unittest.TestCase):
                      "subprocess.Popen(args)", "tarfile.TarFile.extractall(archive, filter='data')"]:
             with self.subTest(code=code):
                 self.assertEqual(self.scan(code), [])
+
+    def test_additional_review_apis(self):
+        for code, rule in [
+            ("ctypes.CDLL()", "DC280"),
+            ("importlib.util.spec_from_file_location()", "DC281"),
+            ("runpy.run_path()", "DC282"),
+            ("code.InteractiveConsole()", "DC283"),
+            ("xml.dom.pulldom.parse()", "DC284"),
+            ("ssl.RAND_pseudo_bytes()", "DC285"),
+            ("cryptography.hazmat.primitives.ciphers.modes.OFB()", "DC286"),
+            ("cryptography.hazmat.primitives.ciphers.modes.CFB()", "DC287"),
+            ("cryptography.hazmat.primitives.ciphers.modes.CTR()", "DC288"),
+            ("cryptography.hazmat.primitives.ciphers.modes.CBC()", "DC289"),
+            ("os.setuid()", "DC290"),
+            ("os.setgid()", "DC291"),
+            ("os.mkfifo()", "DC292"),
+            ("os.mknod()", "DC293"),
+            ("shutil.unpack_archive()", "DC294"),
+            ("zipfile.ZipFile.extractall()", "DC295"),
+            ("http.client.HTTPConnection()", "DC296"),
+            ("smtplib.SMTP()", "DC297"),
+            ("poplib.POP3()", "DC298"),
+            ("imaplib.IMAP4()", "DC299"),
+        ]:
+            with self.subTest(code=code):
+                self.assertEqual(self.scan(code), [rule])
+        for code in ['http.client.HTTPSConnection(host)', 'poplib.POP3_SSL(host)', 'imaplib.IMAP4_SSL(host)', 'smtplib.SMTP_SSL(host)']:
+            self.assertEqual(self.scan(code), [])

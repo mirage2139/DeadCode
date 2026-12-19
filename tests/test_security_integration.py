@@ -29,3 +29,10 @@ class SecurityIntegrationTests(unittest.TestCase):
             with self.subTest(code=code):
                 self.assertIn("DC708", self.scan(code))
         self.assertNotIn("DC708", self.scan("from string import Template\nTemplate('hello')\n"))
+
+    def test_shared_temporary_path(self):
+        for path in ("/tmp/file", "/var/tmp/file", "/dev/shm/file"):
+            self.assertIn("DC709", self.scan("path = " + repr(path)))
+        for path in ("/tmpfiles/file", "/var/tmpbackup", "/home/user/tmp/file"):
+            self.assertNotIn("DC709", self.scan("path = " + repr(path)))
+        self.assertNotIn("DC709", self.scan("import tempfile\ntempfile.TemporaryDirectory()\n"))

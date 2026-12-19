@@ -35,6 +35,10 @@ def inspect_project(root: Path, checks: tuple[str, ...], *, environment: str = "
         extra, failures = inspect_supply_chain(root)
         findings.extend(extra)
         errors.extend(failures)
+        from .infrastructure import inspect_infrastructure
+        extra, failures = inspect_infrastructure(root)
+        findings.extend(extra)
+        errors.extend(failures)
 
     if "repo" in checks:
         for rule, candidates, label in [

@@ -302,6 +302,43 @@ def analyze(source, resolve):
                 archive_filter = kw.get("filter")
                 if string_literal(archive_filter) and archive_filter.value == "fully_trusted":
                     yield issue("DC783", node, "high", "Archive extraction explicitly bypasses safety filtering.", "Use the data filter and validate members.")  # B202 extension
+            # Native extensions of Bandit security categories.
+            if name in ("ssl.SSLContext", "ssl._SSLContext") and isinstance(kw.get("protocol"), ast.Constant) and kw["protocol"].value in (0, 1, 3, 4, 5):
+                yield issue("DC784", node, "medium", "Numeric legacy TLS protocol requires review.", "Use named modern TLS constants.")
+            if name in ("urllib3.PoolManager", "urllib3.ProxyManager"):
+                certs = kw.get("cert_reqs")
+                if (string_literal(certs) and certs.value == "CERT_NONE") or (certs is not None and resolve(certs) == "ssl.CERT_NONE"):
+                    yield issue("DC785", node, "high", "urllib3 certificate validation disabled.", "Require certificate validation.")
+            if name in ("aiohttp.TCPConnector", "aiohttp.ClientSession.get", "aiohttp.ClientSession.post"):
+                ssl_arg = kw.get("ssl")
+                if isinstance(ssl_arg, ast.Constant) and ssl_arg.value is False:
+                    yield issue("DC786", node, "high", "aiohttp TLS verification disabled.", "Use verified TLS.")
+            if name == "ssl.wrap_socket":
+                certs = kw.get("cert_reqs")
+                if certs is not None and resolve(certs) == "ssl.CERT_NONE":
+                    yield issue("DC787", node, "high", "TLS wrapper disables certificate validation.", "Use a verified SSLContext.")
+            if name in ("lxml.etree.XMLParser", "lxml.etree.ETCompatXMLParser"):
+                network = kw.get("no_network")
+                if isinstance(network, ast.Constant) and network.value is False:
+                    yield issue("DC788", node, "medium", "XML parser permits network access.", "Disable external network access.")
+            if name in ("lxml.etree.XMLParser", "lxml.etree.ETCompatXMLParser"):
+                huge = kw.get("huge_tree")
+                if isinstance(huge, ast.Constant) and huge.value is True:
+                    yield issue("DC789", node, "medium", "XML parser relaxes resource limits.", "Keep parser limits for untrusted XML.")
+            if name in ("cloudpickle.load", "cloudpickle.loads"):
+                yield issue("DC790", node, "medium", "Cloudpickle deserialization requires trusted input.", "Use authenticated trusted artifacts.")
+            if name in ("jsonpickle.decode", "jsonpickle.unpickler.decode"):
+                safe = kw.get("safe")
+                if isinstance(safe, ast.Constant) and safe.value is False:
+                    yield issue("DC791", node, "high", "JSONpickle safe mode explicitly disabled.", "Avoid unsafe object reconstruction.")
+            if name in ("Crypto.Cipher.AES.new", "Cryptodome.Cipher.AES.new"):
+                mode = arg("mode", 1)
+                if mode is not None and resolve(mode) in ("Crypto.Cipher.AES.MODE_ECB", "Cryptodome.Cipher.AES.MODE_ECB"):
+                    yield issue("DC792", node, "medium", "AES uses ECB mode.", "Use authenticated encryption.")
+            if name in ("werkzeug.serving.run_simple", "werkzeug.run_simple"):
+                debugger = kw.get("use_debugger")
+                if isinstance(debugger, ast.Constant) and debugger.value is True:
+                    yield issue("DC793", node, "high", "Werkzeug interactive debugger enabled.", "Disable debugger in deployed services.")
             # Adapted from PyCQA/Bandit 1.9.4, B702 (Apache-2.0).
             # Modified to use DeadCode's qualified-name resolver and Finding model.
             if isinstance(name, str) and name.startswith("mako.") and name.endswith(".Template"):

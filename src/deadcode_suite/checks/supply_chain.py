@@ -1,5 +1,6 @@
 """Offline lock provenance checks; no package installation or network access."""
 import tomllib
+import re
 from urllib.parse import urlsplit
 from packaging.utils import canonicalize_name
 from packaging.version import Version, InvalidVersion
@@ -30,6 +31,24 @@ def inspect_supply_chain(root):
                 source = package.get("source", {})
                 if not isinstance(source, dict):
                     raise ValueError("invalid source")
+                artifacts = []
+                if filename == "uv.lock":
+                    if "sdist" in package:
+                        artifacts.append(package["sdist"])
+                    artifacts.extend(package.get("wheels", []))
+                else:
+                    artifacts.extend(package.get("files", []))
+                for artifact in artifacts:
+                    if not isinstance(artifact, dict):
+                        raise ValueError("invalid artifact")
+                    digest = artifact.get("hash")
+                    if not digest:
+                        issue("DC704", filename, f"Locked package {name} has an artifact without a recorded hash.", "Regenerate the lock with artifact hashes.")
+                    elif not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-fA-F]{64}", digest):
+                        issue("DC705", filename, f"Locked package {name} has a non-SHA256 or malformed artifact hash.", "Use a valid SHA256 artifact digest.")
+                    url = artifact.get("url")
+                    if isinstance(url, str) and urlsplit(url).scheme == "http":
+                        issue("DC706", filename, f"Locked package {name} has an unencrypted artifact URL.", "Use HTTPS artifact sources.")
                 urls = [source.get(k) for k in ("registry", "url", "git")]
                 for url in urls:
                     if not isinstance(url, str):

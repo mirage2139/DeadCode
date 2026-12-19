@@ -22,6 +22,8 @@ def analyze(source, resolve):
                 if name in IMPORTS:
                     rule, severity, message = IMPORTS[name]
                     yield issue(rule, node, severity, message, "Review usage and prefer safer alternatives where appropriate.")
+        if isinstance(node, ast.ExceptHandler) and node.body and all(isinstance(stmt, ast.Continue) for stmt in node.body):
+            yield issue("DC707", node, "low", "Exception handler silently continues the loop.", "Handle expected failures explicitly or record them safely.")
         if isinstance(node, ast.Assert) and not any(node in ast.walk(fn) for fn in test_functions):
             yield issue("DC252", node, "low", "Assertion can be removed by optimized Python execution.", "Do not use assert for security enforcement.")
         if isinstance(node, ast.Call):

@@ -16,3 +16,7 @@ class SecurityIntegrationTests(unittest.TestCase):
 
     def test_assert_in_test_and_application(self):
         self.assertEqual(self.scan("def test_example():\n    assert True\ndef enforce(ok):\n    assert ok\n"), ["DC252"])
+
+    def test_silent_continue(self):
+        self.assertIn("DC707", self.scan("for item in []:\n    try:\n        work(item)\n    except ValueError:\n        continue\n"))
+        self.assertNotIn("DC707", self.scan("for item in []:\n    try:\n        work(item)\n    except ValueError:\n        log_error()\n        continue\n"))

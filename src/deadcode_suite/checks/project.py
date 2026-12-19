@@ -30,6 +30,12 @@ def inspect_project(root: Path, checks: tuple[str, ...], *, environment: str = "
             errors.append(ScanError(name, f"cannot read metadata ({type(exc).__name__})"))
             return None
 
+    if "security" in checks:
+        from .supply_chain import inspect_supply_chain
+        extra, failures = inspect_supply_chain(root)
+        findings.extend(extra)
+        errors.extend(failures)
+
     if "repo" in checks:
         for rule, candidates, label in [
             ("DC401", ("README.md", "README.rst", "README"), "README"),

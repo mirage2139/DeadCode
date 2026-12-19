@@ -1,4 +1,4 @@
-import os
+import os  # GT: unused_import
 
 def quantity(value):
     if not 1 <= value <= 100:
@@ -10,4 +10,4 @@ def normalize(value):
 
 def forgotten():
     return "unused"
-    print("unreachable")
+    print("unreachable")  # GT: unreachable

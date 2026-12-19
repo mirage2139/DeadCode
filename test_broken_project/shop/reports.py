@@ -6,5 +6,5 @@ def summary(shop: Shop):
 def legacy_report():
     try:
         int("not a number")
-    except:
+    except:  # GT: bare
         pass

@@ -1,0 +1,6 @@
+**
+!main.py
+!shop/
+!shop/**
+**/__pycache__/
+**/*.pyc

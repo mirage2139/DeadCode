@@ -1,0 +1,4 @@
+# Scanner input only, not a runtime installation manifest.
+fastapi>=0.110
+requests # GT: unconstrained
+requests # GT: duplicate

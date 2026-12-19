@@ -334,6 +334,7 @@ python -m unittest discover -s tests -v
 python -m deadcode_suite audit . --format json --fail-on never
 ```
 
+- [Interactive Broken Shop fixture and ground-truth benchmark](test_broken_project/README.md) (intentionally unsafe static examples; never deploy)
 - [Architecture and limitations](docs/architecture.md)
 - [Rule catalog](docs/rules.md)
 - [Research and naming](docs/research.md)

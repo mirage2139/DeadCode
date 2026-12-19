@@ -1,0 +1,8 @@
+[project]
+name = "deadcode-broken-shop-fixture"
+version = "0.0.1"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.deadcode-suite]
+exclude = ["run_benchmark.py"]

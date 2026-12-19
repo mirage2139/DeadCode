@@ -17,11 +17,11 @@ def callback_flow():
     return invoke(normalize, input())
 
 def dynamic_execution():
-    return eval(callback_flow())
+    return eval(callback_flow())  # GT: callback
 
 class Report:
     def render(self):
-        return eval(self.expression)
+        return eval(self.expression)  # GT: alias
 
 def alias_flow():
     report = Report()
@@ -32,10 +32,21 @@ def alias_flow():
 def safe_overwrite():
     value = input()
     value = "1+1"
-    return eval(value)
+    return eval(value)  # GT: overwrite
 
 def independent_fields():
     report = Report()
     report.note = input()
+    report.expression = "1+1"
+    return report.render()
+
+class IndependentReport:
+    def render(self):
+        return eval(self.expression)  # GT: isolated_fields
+
+def isolated_field_control():
+    report = IndependentReport()
+    alias = report
+    alias.note = input()
     report.expression = "1+1"
     return report.render()

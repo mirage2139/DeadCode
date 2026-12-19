@@ -76,7 +76,20 @@ def run(root):
     # If option scoping is silently ignored, the unrelated broken file would
     # fail discovery and the packages' local imports would not be resolved.
     (root / "out_of_scope.py").write_text("!malformed", encoding="utf-8")
-    report = architecture_report(root, policy_file=POLICY, source_roots=tuple(row[3] for row in PACKAGES))
+    # Treat individual subsystems as layers, including a nested layer whose
+    # parent owns the rest of the distribution.
+    report = architecture_report(root, policy_file=POLICY, source_roots=tuple(row[3] for row in PACKAGES),
+                                 layers=("click", "click._compat", "yaml", "yaml.tokens",
+                                         "packaging", "packaging.specifiers"))
+    layers = report["layer_graph"]
+    dependencies = {(row["source"], row["target"]) for row in layers["dependencies"]}
+    layer_checks = {
+        "all_modules_assigned": layers["unassigned_modules"] == 0,
+        "subsystems": {("click", "click._compat"), ("yaml", "yaml.tokens"),
+                       ("packaging", "packaging.specifiers")} <= dependencies,
+        "isolated_packages": all(a.split(".")[0] == b.split(".")[0] for a, b in dependencies),
+        "no_yaml_token_backedge": ("yaml.tokens", "yaml") not in dependencies,
+    }
     checks = []
     actual = {rule["id"]: rule for rule in report["boundary_rules"]}
     for key, expected in EXPECTED.items():
@@ -93,7 +106,8 @@ def run(root):
         checks.append({"id": key, "status": rule.get("status"), "witness": witness, "match": passed})
     ok = report["complete"] and set(actual) == set(EXPECTED) and all(c["match"] for c in checks)
     return {"packages": counts, "modules": len(report["modules"]), "sites": len(report["edges"]),
-            "checks": checks, "errors": report["errors"], "passed": ok}
+            "checks": checks, "layer_checks": layer_checks, "errors": report["errors"],
+            "passed": ok and all(layer_checks.values())}
 
 
 def main():

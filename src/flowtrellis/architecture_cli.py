@@ -68,6 +68,20 @@ def main(args):
             for edge in witness["edges"]:
                 print(f"    {edge['source']} -> {edge['target']} at "
                       f"{json.dumps(edge['path'])}:{edge['line']} ({edge['phase']})")
+        if "layer_graph" in report:
+            layers = report["layer_graph"]
+            print(f"  Unassigned modules: {layers['unassigned_modules']}")
+            for layer in layers["layers"]:
+                print(f"  Layer {layer['name']}: {layer['modules']} modules, "
+                      f"fan-in {layer['fan_in']}, fan-out {layer['fan_out']}")
+            for dependency in layers["dependencies"]:
+                print(f"    {dependency['source']} -> {dependency['target']} "
+                      f"({dependency['import_sites']} sites)")
+            for cycle in layers["cycles"]:
+                print("  Layer cycle: " + ", ".join(cycle["layers"]))
+                for edge in cycle["witness"]:
+                    print(f"    {edge['source']} -> {edge['target']} at "
+                          f"{json.dumps(edge['path'])}:{edge['line']}")
         for edge in report["violations"]:
             print(f"  Layer violation {json.dumps(edge['path'])}:{edge['line']}: "
                   f"{edge['source']} -> {edge['target']} ({edge['phase']})")

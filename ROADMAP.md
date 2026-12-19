@@ -127,7 +127,7 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
 - [x] Drive bounded heap transfers over the statement CFG with per-path identity refinement;
   expose observed edges in the SDK/CLI and compare independent scalar and heap return evidence.
 - [x] Extend the pinned Astroid comparison to the unchanged CPython 3.12.0 colorsys module
-  (5/6 native, 6/6 Astroid on documented return types). Broad external parity remains open.
+  (6/6 native, 6/6 Astroid on documented return types). Broad external parity remains open.
 - [x] Carry points-to heap state through bounded immutable `for` iterations, and through
   interprocedural calls via statically known plain function aliases and parameters.
   Retain limits and unknown effects for unsupported iterators and callbacks.
@@ -172,6 +172,8 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
   packaging, PyYAML and representative source-root arrangements.
 - [x] Offer an opt-in runtime-oriented view with reported type-only import sites
   and fail-closed checks for ambiguous or visibly changed typing flags.
+- [x] Support exact public entry modules within forbidden packages and cross-layer
+  cycles with located sites. Check real packaging, Click, PyYAML and Matplotlib layouts.
 - [ ] Broaden coverage across project conventions and refine dependency policies.
   Preview does not release dev13.
 

@@ -118,6 +118,16 @@ gateways fail with exit 2. JSON includes `allow_via` only for rules that
 declare it. The exception changes only that rule, never the underlying graph,
 layer checks, cycle evidence or reachability.
 
+### Dependencies between layers
+
+`--layers ui,core,storage` adds `layer_graph` to the JSON report. Each
+module belongs to its longest matching prefix. Fan-in and fan-out count
+distinct other layers. Repeated import sites contribute to site counts only.
+Unassigned modules are counted separately and cannot connect two layers.
+Each cyclic component includes located import examples. The edges can come
+from different modules in the same layer, so a layer cycle does not imply
+a module cycle. Existing direction checks still determine the exit status.
+
 ### Public modules inside a protected package
 
 ```toml

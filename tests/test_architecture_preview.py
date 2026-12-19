@@ -74,6 +74,31 @@ class ArchitecturePreview(unittest.TestCase):
         self.assertIsNone(by_name["apples"])
         self.assertEqual(by_name["app.ui"], "app.ui")
 
+    def test_layer_cycle_without_module_cycle_and_duplicate_sites(self):
+        self.put("ui/page.py", "import core.api\nimport core.api\nimport ui.theme\n")
+        self.put("ui/theme.py")
+        self.put("core/api.py")
+        self.put("core/export.py", "def render():\n    import ui.theme\n")
+        self.put("other.py", "import core.api\n")
+        status, report = self.cli("--layers", "ui,core")
+        self.assertEqual(status, 1)
+        self.assertEqual(report["cycles"], [])
+        graph = report["layer_graph"]
+        self.assertEqual(graph["unassigned_modules"], 1)
+        self.assertEqual(graph["layers"][0], {"name": "ui", "modules": 2, "fan_in": 1, "fan_out": 1})
+        self.assertEqual([d["import_sites"] for d in graph["dependencies"]], [1, 2])
+        cycle, = graph["cycles"]
+        self.assertEqual({(e["path"], e["line"]) for e in cycle["witness"]},
+                         {("core/export.py", 2), ("ui/page.py", 1)})
+        self.assertNotIn("layer_graph", self.cli()[1])
+
+    def test_layer_graph_respects_type_checking_filter(self):
+        self.put("ui.py", "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    import core\n")
+        self.put("core.py", "import ui\n")
+        _, report = self.cli("--layers", "ui,core", "--exclude-type-checking-imports")
+        self.assertEqual(report["layer_graph"]["cycles"], [])
+        self.assertEqual(report["layer_graph"]["layers"][0]["fan_out"], 0)
+
     def test_parse_errors_trump_violations_and_keep_good_edges(self):
         self.put("a.py")
         self.put("b.py", "import a")

@@ -142,6 +142,9 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
   bindings, even when the name was imported through an alias.
 - [x] Follow proven builtin exceptions to ordered handlers in the bounded
   object CFG; retain unknown for opaque exception effects.
+- [x] Preserve normal returns across certified pure tail-call cycles, retaining
+  incomplete status for cycles without normal evidence. Add frozen CPython
+  recursion controls; this is not a mutable-heap fixed point.
 
 ## dev13 — Architecture intelligence (preview)
 

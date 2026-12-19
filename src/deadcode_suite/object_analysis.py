@@ -11,6 +11,7 @@ from .resolution import module_name, global_bindings, lexical_nodes
 from .points import index_classes, qualified
 from .heap_flow import Program, run as run_cfg
 from .heap_exceptions import EXCEPTION_BUILTINS
+from .heap_recursion import direct_tail_sites
 
 MAX_FIELDS = 32
 MAX_CACHED_CFGS = 64
@@ -170,6 +171,10 @@ class ObjectAnalysis:
         self.functions = {}
         self.calls = set()
         self.programs = OrderedDict()
+        self.frames = []
+        self.active_frames = {}
+        self.tail_sites = {}
+        self.volatile_targets = set()
         self.flow_edges = set() if include_flow else None
         self.class_index = index_classes(sources)
         counts = Counter(module_name(s.path) for s in sources)
@@ -212,11 +217,12 @@ class ObjectAnalysis:
             mod, direct, bindings, wildcard = modules[source.path]
             reserved, mutated_globals = {}, set()
             scopes = [source.lexical_table]
+            tracked = OBJECT_BUILTINS | bindings.keys()
             while scopes:
                 scope = scopes.pop()
                 scopes.extend(scope.get_children())
                 bound = set()
-                for name in OBJECT_BUILTINS.intersection(scope.get_identifiers()):
+                for name in tracked.intersection(scope.get_identifiers()):
                     try:
                         sym = scope.lookup(name)
                     except KeyError:
@@ -225,7 +231,10 @@ class ObjectAnalysis:
                         bound.add(name)
                     if sym.is_declared_global() and (sym.is_assigned() or sym.is_imported()):
                         mutated_globals.add(name)
-                reserved[scope.get_name(), scope.get_lineno()] = bound
+                reserved.setdefault((scope.get_name(), scope.get_lineno()), set()).update(bound)
+            self.volatile_targets.update(f"{mod}:{name}" for name in mutated_globals)
+            safe_bindings = {name: target for name, target in bindings.items()
+                             if name not in mutated_globals}
             methods={k:n for k,(s,n,c) in self.class_index.methods.items()
                      if s is source and c in self.classes and isinstance(n,ast.FunctionDef)}
             for key,node in {**direct,**methods}.items():
@@ -258,6 +267,7 @@ class ObjectAnalysis:
                     continue
                 # symtable also covers implicit bindings (except/match and
                 # assignment expressions in comprehensions).
+                names.update(reserved.get((node.name, node.lineno), ()))
                 builtins=set()
                 if not wildcard:
                     for name in OBJECT_BUILTINS if has_exceptions else CONTAINER_BUILTINS:
@@ -272,7 +282,7 @@ class ObjectAnalysis:
                         else:
                             if not(symbol.is_assigned() or symbol.is_imported() or symbol.is_namespace()):
                                 builtins.add(name)
-                self.functions[key]=Function(key,source,node,bindings,names,builtins,generator)
+                self.functions[key]=Function(key,source,node,safe_bindings,names,builtins,generator)
 
     def limit(self, reason):
         self.limits.add(reason)
@@ -340,7 +350,7 @@ class ObjectAnalysis:
         key = f"{module}:{simple}"
         # This syntax only refers to plain direct functions, never bound methods.
         callee = self.functions.get(key)
-        if callee is not None and callee.node in callee.source.tree.body:
+        if key not in self.volatile_targets and callee is not None and callee.node in callee.source.tree.body:
             return CallableRef(key)
         return UNKNOWN
 
@@ -522,6 +532,10 @@ class ObjectAnalysis:
         while isinstance(target,ast.Attribute): target=target.value
         if isinstance(target,ast.Name) and target.id not in fn.local_names:
             dotted=qualified(node.func,fn.bindings)
+            mod,_,name=dotted.rpartition(".")
+            key=f"{mod}:{name}"
+            if key in self.volatile_targets:
+                return self.unknown_effect(heap)
             if dotted in self.classes:
                 init=self.class_index.method(dotted,"__init__")
                 if init is None and (args or kwargs): return self.unknown_effect(heap)
@@ -531,8 +545,6 @@ class ObjectAnalysis:
                     returned=self.call(init,[result,*args],kwargs,heap,depth+1,fn,node)
                     if heap.scalar(returned)!=constant(None): return self.unknown_effect(heap)
                 return result
-            mod,_,name=dotted.rpartition(".")
-            key=f"{mod}:{name}"
             if key in self.functions:
                 return self.call(key,args,kwargs,heap,depth+1,fn,node)
         return self.unknown_effect(heap)
@@ -568,6 +580,30 @@ class ObjectAnalysis:
                     return self.call(target,[receiver,*args],kwargs,heap,depth+1,fn,node)
         return self.unknown_effect(heap)
 
+    def proven_tail_site(self, fn, node):
+        if fn is None or node is None:
+            return False
+        if fn.key not in self.tail_sites:
+            self.tail_sites[fn.key] = direct_tail_sites(self, fn)
+        return id(node) in self.tail_sites[fn.key]
+
+    def tail_cycle(self, key, env, node):
+        # A repeated abstract context contributes no new normal exit if every
+        # edge in the cycle is an effect-free direct tail call. The other paths
+        # of those same contexts stay on the ordinary CFG worklists.
+        for start in reversed(self.active_frames.get(key, ())):
+            self.tick()
+            if self.frames[start][1] != env:
+                continue
+            for index in range(start, len(self.frames)):
+                self.tick()
+                fn = self.frames[index][0]
+                site = self.frames[index+1][2] if index+1 < len(self.frames) else node
+                if not self.proven_tail_site(fn, site):
+                    return False
+            return True
+        return False
+
     def call(self,key,args,kwargs,heap,depth,caller=None,node=None):
         if depth>=self.depth: self.limit("call-depth")
         fn=self.functions[key]
@@ -596,6 +632,10 @@ class ObjectAnalysis:
             # Calling a plain generator creates the iterator. Its body runs
             # only on consumption, never at this point.
             return known("generator")
+        if self.tail_cycle(key, env, node):
+            return BOTTOM
+        self.active_frames.setdefault(key, []).append(len(self.frames))
+        self.frames.append((fn, env.copy(), node))
         try:
             program = self.programs.get(key)
             if program is None:
@@ -611,7 +651,20 @@ class ObjectAnalysis:
             outcomes = run_cfg(self, program, env, heap.clone(), fn, depth)
         except RecursionError:
             self.limit("python-recursion")
-        return heap.merge(outcomes)
+        finally:
+            self.frames.pop()
+            active = self.active_frames[key]
+            active.pop()
+            if not active:
+                del self.active_frames[key]
+        normal = [(result, state) for result, state in outcomes if result != BOTTOM]
+        if outcomes and not normal:
+            if self.proven_tail_site(caller, node):
+                return BOTTOM
+            # Outside a checked tail corridor, a cut alone is not evidence of
+            # a type or of termination. Do not expose the internal bottom.
+            self.limit("recursive-context")
+        return heap.merge(normal)
 
     def split(self):
         if self.splits>=self.branches: self.limit("branch-budget")

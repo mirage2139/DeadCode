@@ -66,7 +66,7 @@ class ObjectAnalysisTests(unittest.TestCase):
         self.assertIn("allocations", report["limit_reasons"])
 
     def test_depth_limit(self):
-        report = analyze("def probe():\n return probe()\n", depth=3)
+        report = analyze("def probe():\n return 1 + probe()\n", depth=3)
         self.assertIn("call-depth", report["limit_reasons"])
 
     def test_generator_call_shape_even_for_unreachable_yield(self):

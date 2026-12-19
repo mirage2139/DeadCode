@@ -7,7 +7,7 @@ unknown effects. Nothing here executes target code.
 import ast
 from dataclasses import dataclass
 
-from .abstract_values import UNKNOWN, constant, truth
+from .abstract_values import BOTTOM, UNKNOWN, constant, truth
 from .flow import Builder
 from .heap_exceptions import OpaqueExceptionPath, Protected, Raised, explicit_raise, matches
 
@@ -184,7 +184,7 @@ def run(analysis, program, env, heap, fn, depth):
             pass
         elif isinstance(node, ast.Return):
             result = constant(None) if node.value is None else analysis.expr(node.value, env, heap, fn, depth)
-            if observe:
+            if observe and result != BOTTOM:
                 for label, dest in edges:
                     if label == "return":
                         observe(fn.key, block, program.blocks[dest], label)

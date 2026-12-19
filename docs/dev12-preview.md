@@ -244,3 +244,19 @@ completion. The closed proof subset deliberately abstains on opaque protected
 calls, unmodeled handler classes, exception bindings or re-raises, and
 `finally` blocks. It does not execute target handlers or resolve general
 framework exception semantics.
+
+## Proven effect-free tail recursion
+
+The object CFG can now cut a repeated self- or mutual-tail-call context
+while retaining normal returns and aliases from paths that still exit.
+A cut requires statically resolved plain calls, unchanged abstract arguments
+at the repeated frame and an effect-free tail corridor. Calls with visible
+global rebinding or implicit local shadows remain unknown. A cycle without
+normal-return evidence remains incomplete. This does not infer a termination
+proof or stabilize the state of a mutable shared heap.
+
+The [CPython recursion benchmark](../benchmarks/external_recursion/README.md)
+uses three unmodified 3.12.0 modules. Each analyzer gets two of four positive
+cases (outer generator shape), abstains on the other two, and makes no
+concrete claims on the two open-input controls. The benchmark is not evidence
+that recursive heap effects or their convergence are solved.

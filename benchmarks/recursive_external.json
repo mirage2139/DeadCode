@@ -1,0 +1,234 @@
+{
+  "schema": 1,
+  "revision": "0fb18b02c8ad56299d6a2910be0bab8ad601ef24",
+  "budget": 50000,
+  "summary": {
+    "recursive": {
+      "total": 4,
+      "scalar": {
+        "exact": 2,
+        "abstained": 2,
+        "unlisted": 0,
+        "unsupported_claim": 0,
+        "disagreement": 0,
+        "limited": 0
+      },
+      "heap": {
+        "exact": 2,
+        "abstained": 2,
+        "unlisted": 0,
+        "unsupported_claim": 0,
+        "disagreement": 0,
+        "limited": 0
+      }
+    },
+    "open-control": {
+      "total": 2,
+      "scalar": {
+        "exact": 0,
+        "abstained": 2,
+        "unlisted": 0,
+        "unsupported_claim": 0,
+        "disagreement": 0,
+        "limited": 0
+      },
+      "heap": {
+        "exact": 0,
+        "abstained": 2,
+        "unlisted": 0,
+        "unsupported_claim": 0,
+        "disagreement": 0,
+        "limited": 0
+      }
+    }
+  },
+  "samples": [
+    {
+      "module": "glob",
+      "sha256": "fa579f8a50a66313d34d339f10be0821c9b4fed6207e8ba8e29ed1c5e119f740",
+      "source": "https://github.com/python/cpython/blob/0fb18b02c8ad56299d6a2910be0bab8ad601ef24/Lib/glob.py",
+      "module_limits": {
+        "scalar": [],
+        "heap": []
+      },
+      "scalar_recursive_contexts_resolved": 0,
+      "rows": [
+        {
+          "function": "_iglob",
+          "population": "recursive",
+          "definition": [
+            60,
+            99
+          ],
+          "self_calls": [
+            85
+          ],
+          "expected": [
+            "generator"
+          ],
+          "scalar": {
+            "listed": true,
+            "types": [
+              "generator"
+            ],
+            "limits": []
+          },
+          "heap": {
+            "listed": true,
+            "types": [
+              "generator"
+            ],
+            "limits": []
+          }
+        },
+        {
+          "function": "_rlistdir",
+          "population": "recursive",
+          "definition": [
+            180,
+            188
+          ],
+          "self_calls": [
+            186
+          ],
+          "expected": [
+            "generator"
+          ],
+          "scalar": {
+            "listed": true,
+            "types": [
+              "generator"
+            ],
+            "limits": []
+          },
+          "heap": {
+            "listed": true,
+            "types": [
+              "generator"
+            ],
+            "limits": []
+          }
+        },
+        {
+          "function": "_join",
+          "population": "open-control",
+          "definition": [
+            213,
+            217
+          ],
+          "self_calls": [],
+          "expected": null,
+          "scalar": {
+            "listed": true,
+            "types": null,
+            "limits": []
+          },
+          "heap": {
+            "listed": true,
+            "types": null,
+            "limits": []
+          }
+        }
+      ]
+    },
+    {
+      "module": "gettext",
+      "sha256": "0b514d40ef926694815e063da2696037cc9925f622adb27a243498eb87a5013e",
+      "source": "https://github.com/python/cpython/blob/0fb18b02c8ad56299d6a2910be0bab8ad601ef24/Lib/gettext.py",
+      "module_limits": {
+        "scalar": [],
+        "heap": [
+          "call-depth"
+        ]
+      },
+      "scalar_recursive_contexts_resolved": 0,
+      "rows": [
+        {
+          "function": "_parse",
+          "population": "recursive",
+          "definition": [
+            117,
+            164
+          ],
+          "self_calls": [
+            125,
+            149,
+            156,
+            159
+          ],
+          "expected": [
+            "tuple"
+          ],
+          "scalar": {
+            "listed": true,
+            "types": null,
+            "limits": []
+          },
+          "heap": {
+            "listed": true,
+            "types": null,
+            "limits": [
+              "call-depth"
+            ]
+          }
+        },
+        {
+          "function": "_as_int",
+          "population": "open-control",
+          "definition": [
+            167,
+            177
+          ],
+          "self_calls": [],
+          "expected": null,
+          "scalar": {
+            "listed": true,
+            "types": null,
+            "limits": []
+          },
+          "heap": {
+            "listed": true,
+            "types": null,
+            "limits": []
+          }
+        }
+      ]
+    },
+    {
+      "module": "rlcompleter",
+      "sha256": "fee9ad9c55529be48329b78e982fbba0201bd218326eaf80a87996c9f8c805bb",
+      "source": "https://github.com/python/cpython/blob/0fb18b02c8ad56299d6a2910be0bab8ad601ef24/Lib/rlcompleter.py",
+      "module_limits": {
+        "scalar": [],
+        "heap": []
+      },
+      "scalar_recursive_contexts_resolved": 0,
+      "rows": [
+        {
+          "function": "get_class_members",
+          "population": "recursive",
+          "definition": [
+            202,
+            207
+          ],
+          "self_calls": [
+            206
+          ],
+          "expected": [
+            "list"
+          ],
+          "scalar": {
+            "listed": true,
+            "types": null,
+            "limits": []
+          },
+          "heap": {
+            "listed": true,
+            "types": null,
+            "limits": []
+          }
+        }
+      ]
+    }
+  ]
+}

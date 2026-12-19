@@ -40,6 +40,8 @@ NATIVE = {
         tests("deadcode-locations", "test_dev12_deadcode_precision.py"),
         tests("scalar-scope-bindings", "test_semantic_scope_bindings.py"),
         tests("object-exception-exits", "test_object_exceptions.py"),
+        tests("object-tail-cycles", "test_object_recursion.py"),
+        strict("recursive_external", "summary"),
         tests("external-shape-controls", "test_third_party_shapes.py", "benchmarks"),
     ),
     "dev13": (

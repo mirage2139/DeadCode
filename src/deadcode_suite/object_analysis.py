@@ -93,6 +93,11 @@ class Heap:
             if any(r is None or not r.precise for r in records):
                 combined[ident] = Record(existing.kind, existing.site, precise=False)
                 continue
+            # A union of dictionary keys is not a definite dictionary shape.
+            # Do not infer an exact length or default lookup from that union.
+            if existing.kind == "dict" and any(r.fields.keys() != existing.fields.keys() for r in records):
+                combined[ident] = Record(existing.kind, existing.site, precise=False)
+                continue
             fields = {}
             keys = set().union(*(r.fields.keys() for r in records))
             for key in keys:
@@ -312,7 +317,7 @@ class ObjectAnalysis:
             return heap.merge(outcomes)
         record=heap.objects.get(ref.identity) if isinstance(ref,Ref) else None
         if record and record.precise:
-            if record.kind=="dict": return record.fields.get(key,UNKNOWN)
+            if record.kind=="dict" and key is not _MISSING: return record.fields.get(key,UNKNOWN)
             if record.kind in {"list","tuple"} and record.items is not None and isinstance(key,int):
                 if -len(record.items)<=key<len(record.items): return record.items[key]
         return self.unknown_effect(heap)

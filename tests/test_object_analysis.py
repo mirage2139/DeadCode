@@ -48,6 +48,14 @@ class ObjectAnalysisTests(unittest.TestCase):
         source = "def mutate(x,flag):\n if flag:\n  x[0]='x'\ndef probe(flag):\n a=[1]\n mutate(a,flag)\n return a[0]\n"
         self.assertEqual(result(source)["return_types"], ["int", "str"])
 
+    def test_dictionary_shape_join_does_not_invent_length(self):
+        src = "def fill(d,flag):\n if flag:\n  d['k']=1\ndef probe(flag):\n d={}\n fill(d,flag)\n if len(d)==1:\n  return 3\n return 'empty'\n"
+        self.assertEqual(result(src)["return_types"], ["int", "str"])
+
+    def test_unknown_dictionary_key_can_have_effects(self):
+        src = "def probe(key):\n d={'k':1}\n x=[1]\n d[key]\n return x[0]\n"
+        self.assertIsNone(result(src)["return_types"])
+
     def test_budget_status(self):
         report = analyze("def a():\n return 1\ndef b():\n return 2\n", budget=1)
         self.assertTrue(report["limited"])

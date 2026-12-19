@@ -1,5 +1,6 @@
 """Offline advisory matching against an explicitly supplied local snapshot."""
 import json
+from ..advisory_cache import cache_path
 from packaging.utils import canonicalize_name
 from packaging.specifiers import SpecifierSet
 from ..fileio import read_text
@@ -10,9 +11,13 @@ def load_advisories(root):
     filename = "deadcode-advisories.json"
     path = root / filename
     if not path.exists() and not path.is_symlink():
-        return {}, []
+        path = cache_path()
+        if not path.exists():
+            return {}, []
     try:
-        data = json.loads(read_text(path))
+        if path.is_symlink() or path.stat().st_size > 128 * 1024 * 1024:
+            raise ValueError('unsafe snapshot')
+        data = json.loads(path.read_text(encoding='utf-8'))
         if not isinstance(data, dict) or data.get("schema_version") != 1 or not isinstance(data.get("advisories"), list):
             raise ValueError("invalid advisory schema")
         index = {}

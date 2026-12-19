@@ -68,6 +68,12 @@ def analyze(source, resolve):
         # Bandit B104-inspired literal review.
         if isinstance(node, ast.Constant) and node.value == "0.0.0.0":
             yield issue("DC753", node, "medium", "Wildcard IPv4 address may expose a service.", "Review network binding and access controls.")
+        # B608 subset: interpolated SQL expressions, not plain query literals.
+        if isinstance(node, ast.JoinedStr) and any(isinstance(v, ast.FormattedValue) for v in node.values):
+            import re
+            sql_text = " ".join(v.value for v in node.values if isinstance(v, ast.Constant) and isinstance(v.value, str))
+            if re.search(r"\b(?:select\s+.*\bfrom|delete\s+from|insert\s+into|update\s+.*\bset)\b", sql_text, re.I | re.S):
+                yield issue("DC763", node, "medium", "Interpolated SQL expression requires review.", "Use parameterized SQL queries.")
         if isinstance(node, ast.Assert) and not any(node in ast.walk(fn) for fn in test_functions):
             yield issue("DC252", node, "low", "Assertion can be removed by optimized Python execution.", "Do not use assert for security enforcement.")
         if isinstance(node, ast.Call):
@@ -183,6 +189,46 @@ def analyze(source, resolve):
                 protocol = arg("protocol", 0)
                 if protocol is not None and resolve(protocol) in ("ssl.PROTOCOL_SSLv2", "ssl.PROTOCOL_SSLv3", "ssl.PROTOCOL_TLSv1_1"):
                     yield issue("DC752", node, "high", "Obsolete SSLContext protocol.", "Use modern TLS contexts.")  # B502-inspired
+            # Additional native adaptations of Bandit 1.9.4 (Apache-2.0).
+            # PyTorch check: Copyright (c) 2024 Stacklok, Inc.
+            if name in ("torch.load", "torch.serialization.load"):
+                weights = kw.get("weights_only")
+                if not (isinstance(weights, ast.Constant) and weights.value is True) and None not in kw:
+                    yield issue("DC754", node, "medium", "PyTorch load lacks explicit weights-only restriction.", "Use weights_only=True or safetensors.")  # B614
+            if name in ("requests.get", "requests.post", "requests.put", "requests.patch", "requests.delete", "requests.head", "requests.options") and "timeout" not in kw and None not in kw:
+                yield issue("DC755", node, "medium", "HTTP request lacks an explicit timeout.", "Configure bounded timeouts.")  # B113
+            if name in ("httpx.put", "httpx.patch", "httpx.delete", "httpx.head", "httpx.options", "httpx.stream", "requests.put", "requests.patch", "requests.delete", "requests.head", "requests.options"):
+                timeout = kw.get("timeout")
+                if isinstance(timeout, ast.Constant) and timeout.value is None:
+                    yield issue("DC756", node, "medium", "HTTP timeout explicitly disabled.", "Configure bounded timeouts.")  # B113 additional APIs
+            if name == "datasets.load_dataset":
+                revision = kw.get("revision")
+                dataset = arg("path", 0)
+                local = string_literal(dataset) and dataset.value.startswith(("./", "../", "/"))
+                pinned = string_literal(revision) and 7 <= len(revision.value) <= 40 and all(c in "0123456789abcdefABCDEF" for c in revision.value)
+                if not local and not pinned and (revision is None or isinstance(revision, ast.Constant)) and None not in kw:
+                    yield issue("DC757", node, "medium", "Dataset download lacks a pinned revision.", "Pin to a reviewed commit.")  # B615
+            process_apis = {"subprocess.Popen", "subprocess.run", "subprocess.call", "subprocess.check_call", "subprocess.check_output"}
+            shell_apis = {"os.system", "os.popen", "subprocess.getoutput", "subprocess.getstatusoutput"}
+            command = arg("args", 0)
+            shell = kw.get("shell")
+            shell_enabled = name in shell_apis or name in process_apis and isinstance(shell, ast.Constant) and shell.value is True
+            if shell_enabled and string_literal(command):
+                import re
+                if "*" in command.value and re.search(r"(?<![\w-])(?:chown|chmod|tar|rsync)\b", command.value):
+                    yield issue("DC758", node, "high", "Shell wildcard may expand into command options.", "Avoid shell expansion of untrusted filenames.")  # B609
+            if name in process_apis and isinstance(command, (ast.List, ast.Tuple)) and command.elts and string_literal(command.elts[0]):
+                executable = command.elts[0].value
+                if executable and not executable.startswith("/") and not (len(executable) > 2 and executable[1] == ":"):
+                    yield issue("DC759", node, "low", "Process uses a nonabsolute executable path.", "Use a trusted executable path.")  # B607 subset
+            if name in shell_apis and command is not None and not string_literal(command):
+                yield issue("DC760", node, "high", "Dynamic shell command requires review.", "Avoid shell interpretation of untrusted input.")  # B605 subset
+            if name in process_apis and shell_enabled and command is not None and not string_literal(command):
+                yield issue("DC761", node, "high", "Dynamic subprocess command with shell enabled.", "Pass an argument list without a shell.")  # B602 subset
+            if name in ("os.execvp", "os.execvpe", "os.execlp", "os.execlpe", "os.spawnvp", "os.spawnvpe", "os.spawnlp", "os.spawnlpe"):
+                executable = arg("file", 1 if name.startswith("os.spawn") else 0)
+                if string_literal(executable) and not executable.value.startswith("/"):
+                    yield issue("DC762", node, "low", "Executable lookup depends on PATH.", "Use a trusted absolute executable path.")  # B607 additional APIs
             # Adapted from PyCQA/Bandit 1.9.4, B702 (Apache-2.0).
             # Modified to use DeadCode's qualified-name resolver and Finding model.
             if isinstance(name, str) and name.startswith("mako.") and name.endswith(".Template"):

@@ -1,0 +1,53 @@
+{
+  "source_revision": "f75a94e3caa6d4666937061bc7d722b6df22d54f",
+  "python": "3.12.16",
+  "files": {
+    "scripts/admin_confirmation.py": "ef3277e983c3b6c056d409ce5fca6667659da86f",
+    "scripts/alert_menu_ui.py": "4a6c09178b2f25d051c754e57b97e88b603aa421",
+    "scripts/aml_visual.py": "0926cfd3a3dd80eed19fff7824cf186565b08c55",
+    "scripts/cache_manager.py": "b2250a6657cc4d79092740b18956c7904bc29980",
+    "scripts/control_access_mode.py": "d6b5c58f0d4400df506faecba0efa0d1cc1fb79a",
+    "scripts/control_content.py": "aeff9268301bdadc4f65b85508ae1f5fc3818aa4",
+    "scripts/control_economics.py": "8e6060102f67ca5a68f8409abcc642271e6d4641",
+    "scripts/control_pricing.py": "7ab9db2cd9717e19ed9d746c827d9b2c70d43669",
+    "scripts/cues_ui.py": "e89e4c98c84f836f24517203d1dc82a1bda36815",
+    "scripts/delivery_trace.py": "aeb21d4e922979aeb02342162402358402d2d39e",
+    "scripts/fee_calculator.py": "12a4b375a01d7f3a9337d77e7819ddb6cb32a720",
+    "scripts/notification_modes.py": "0b1d15ce9d9b9c43143340d6f706d475bcca680e"
+  },
+  "measurements": {
+    "objects": {
+      "exit": 0,
+      "wall_seconds": 0.1757,
+      "peak_rss_kib": 21672,
+      "functions": 22,
+      "known_return_types": 3,
+      "errors": 0,
+      "limited": false
+    },
+    "semantic": {
+      "exit": 0,
+      "wall_seconds": 0.1936,
+      "peak_rss_kib": 21620,
+      "functions": 45,
+      "known_return_types": 29,
+      "errors": 0,
+      "limited": false
+    },
+    "audit": {
+      "exit": 0,
+      "wall_seconds": 0.3198,
+      "peak_rss_kib": 25208,
+      "functions": 0,
+      "known_return_types": 0,
+      "errors": 0,
+      "limited": null,
+      "findings": {
+        "info": 1,
+        "low": 46,
+        "medium": 1,
+        "high": 0
+      }
+    }
+  }
+}

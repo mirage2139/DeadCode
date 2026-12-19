@@ -430,3 +430,17 @@ hand-labelled Broken Shop fixture. `benchmarks/astroid_parity.py --strict`
 requires Astroid 4.4.1 and reports native/reference agreement and independent
 expected labels; its gate protects the pinned reference and native labels,
 not a claim of full Astroid parity. Astroid is not a runtime dependency.
+
+For the broader reference comparison, run
+`python benchmarks/astroid_matrix.py --strict`. It evaluates Astroid's
+`infer_call_result` on all 397 existing semantic and 832 object scenarios,
+normalizes coroutine body results separately, and pins the complete
+normalized reference output by SHA-256. Scope: the two synthetic matrices,
+not arbitrary Python programs or an equivalence guarantee.
+
+`python benchmarks/real_sample_profile.py PATH --source-revision REVISION`
+profiles object, semantic and audit commands in separate processes on a
+supplied source snapshot (Linux/macOS). The sample report
+`benchmarks/fin_sample-dev12.json` records 12 verified Git blob identities
+from fin and per-command time/RSS. This is a limited real-code performance
+smoke test without ground truth, not a correctness benchmark.

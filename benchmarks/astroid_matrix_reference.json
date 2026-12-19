@@ -1,0 +1,18 @@
+{
+  "version": "4.4.1",
+  "sha256": "d07d3f27a45915727805c5a3d2e48244e70ac12446b26f0116cf20410b7d33ea",
+  "groups": {
+    "semantic": {
+      "cases": 397,
+      "native_correct": 397,
+      "astroid_correct": 381,
+      "reference_unknown": 24
+    },
+    "object": {
+      "cases": 832,
+      "native_correct": 832,
+      "astroid_correct": 88,
+      "reference_unknown": 576
+    }
+  }
+}

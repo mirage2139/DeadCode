@@ -117,3 +117,7 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
   add path correlation and model unsupported dynamic effects.
 - [ ] Complete remaining dev12 release gates above; do not promote dev11
   until independently verified.
+- [x] Run Astroid reference over both deterministic matrices (1229 cases);
+  retain normalized reference digest, scores and explicit differences.
+- [x] Record a pinned 12-module fin performance smoke test, without executing
+  target source; full repository and ground-truth accuracy remain open.

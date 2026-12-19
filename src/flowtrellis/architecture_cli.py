@@ -20,11 +20,14 @@ def main(args):
                         help="fail CI if a module is imported by more than N distinct local modules")
     parser.add_argument("--max-fan-out", type=int, metavar="N",
                         help="fail CI if a module imports more than N distinct local modules")
+    parser.add_argument("--policy", metavar="FILE",
+                        help="evaluate an explicit versioned TOML file of forbidden import boundaries")
     opts = parser.parse_args(args)
     layers = () if opts.layers is None else tuple(x.strip() for x in opts.layers.split(","))
     try:
         report = architecture_report(opts.path, layers=layers, roots=opts.root,
-                                     max_fan_in=opts.max_fan_in, max_fan_out=opts.max_fan_out)
+                                     max_fan_in=opts.max_fan_in, max_fan_out=opts.max_fan_out,
+                                     policy_file=opts.policy)
     except (ValueError, OSError) as exc:
         # Never echo scanned source text.
         if opts.format == "json":
@@ -47,6 +50,11 @@ def main(args):
         for edge in report["violations"]:
             print(f"  Layer violation {json.dumps(edge['path'])}:{edge['line']}: "
                   f"{edge['source']} -> {edge['target']} ({edge['phase']})")
+        for rule in report["boundary_rules"]:
+            print(f"  Boundary {rule['id']}: {rule['status']} ({rule['mode']}, {rule['phase']})")
+            for edge in rule["witness"]:
+                print(f"    {edge['source']} -> {edge['target']} at "
+                      f"{json.dumps(edge['path'])}:{edge['line']} ({edge['phase']})")
         for violation in report["coupling"]["violations"]:
             print(f"  Coupling violation {violation['module']} ({json.dumps(violation['path'])}): "
                   f"{violation['metric']} {violation['value']} > {violation['limit']}")
@@ -62,4 +70,5 @@ def main(args):
         return 2
     failed_cycle = opts.fail_on_cycle and any(
         opts.fail_on_cycle == "any" or c["contains_module_scope_cycle"] for c in report["cycles"])
-    return int(bool(report["violations"] or report["coupling"]["violations"] or failed_cycle))
+    failed_boundary = any(rule["status"] == "violation" for rule in report["boundary_rules"])
+    return int(bool(failed_boundary or report["violations"] or report["coupling"]["violations"] or failed_cycle))

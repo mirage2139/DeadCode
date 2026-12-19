@@ -74,6 +74,8 @@ def compare(directory):
     from deadcode_suite.discovery import Source
     from deadcode_suite.object_analysis import ObjectAnalysis
 
+    from precision_controls import measure
+
     reports = []
     for name, (url, digest, oracle) in SAMPLES.items():
         code = inputs[name]
@@ -96,9 +98,9 @@ def compare(directory):
         reports.append({'file': name, 'source': url, 'sha256': digest, 'rows': rows,
                         'native_limits': native['limit_reasons']})
     all_rows = [r for s in reports for r in s['rows']]
-    return {'schema': 1, 'astroid_version': PIN, 'total': len(all_rows),
+    return {'schema': 2, 'astroid_version': PIN, 'total': len(all_rows),
             'native': count_shapes(all_rows, 'native'), 'astroid': count_shapes(all_rows, 'astroid'),
-            'samples': reports}
+            'samples': reports, 'synthetic_controls': measure()}
 
 
 def main(argv=None):
@@ -106,13 +108,28 @@ def main(argv=None):
     parser.add_argument('directory', type=Path, nargs='?', default=FIXTURES,
                         help='directory with pinned *.py.txt files (default: bundled originals)')
     parser.add_argument('--strict', action='store_true', help='fail on any difference from the committed report')
+    parser.add_argument('--require-all-native', action='store_true',
+                        help='require all external shapes exact and no spurious assertions in controls')
     args = parser.parse_args(argv)
     try:
         actual = compare(args.directory)
     except (OSError, ValueError, ImportError) as error:
         parser.exit(2, f'{error}\n')
     print(json.dumps(actual, indent=2))
-    return int(args.strict and actual != json.loads(REFERENCE.read_text(encoding='utf-8')))
+    return int((args.strict and actual != json.loads(REFERENCE.read_text(encoding='utf-8')))
+               or (args.require_all_native and not native_gate(actual)))
+
+
+def native_gate(report):
+    from precision_controls import REQUIRED_EXACT
+
+    controls = report['synthetic_controls']
+    exact = {r['case'] for r in controls['rows'] if r['outcome'] == 'exact'}
+    return (report['native']['exact'] == report['total']
+            and not any(s['native_limits'] for s in report['samples'])
+            and REQUIRED_EXACT <= exact
+            and not (controls['counts']['mismatch'] or controls['counts']['unsupported_claim'])
+            and not any(r['native_limits'] for r in controls['rows']))
 
 
 if __name__ == '__main__':

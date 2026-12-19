@@ -186,3 +186,27 @@ budget 100,000 and depth 10, had medians of 2.85 s before and 2.77 s after,
 roughly 236 MiB peak RSS in both. Branch and call-depth limits were still
 observed. These are aggregate smoke results; they do not establish precision
 on the private code or verify CI on other platforms.
+
+## Return shapes after opaque iteration
+
+When an otherwise supported loop must be analyzed without knowing its length,
+the object preview can follow the normal exhaustion edge after discarding
+possibly rebound locals and mutable heap contents. It does not simulate the
+unknown loop body or enumerate its per-iteration calls, and an observed
+`may-exhaust` edge does not prove termination. Early returns and breaks that it cannot model keep the
+result unknown. Plain generator function calls have the outer shape
+`generator` without executing the body or inferring the yielded item type.
+A proven, unshadowed builtin `tuple` consuming a generator expression has type
+`tuple` on normal return, with unknown contents and heap effects.
+
+On all nine hand-labeled top-level functions of the unchanged, digest-pinned
+Click and boltons modules, the object preview now matches **6/9** (from 0/9),
+with three unknowns and zero concrete disagreements. Astroid 4.4.1 also matches
+6/9 on this sample. The three unknowns involve operations on open inputs or
+unmodeled method/iterator effects, so annotations alone do not turn them into
+proofs. The [external probe](../benchmarks/external_shapes/README.md) reports
+synthetic precision controls separately. A reproducibility pass is not the
+same as passing `--require-all-native`, which still fails by design.
+
+This does not close the dev12 release gate. In particular, broader framework
+coverage and shared recursion across heap and taint analysis remain open.

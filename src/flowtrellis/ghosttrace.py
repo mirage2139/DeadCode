@@ -5,6 +5,7 @@ No path *inside* any document is opened. Static findings are never suppressed.
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass
 import hashlib
@@ -326,6 +327,92 @@ def compare_runs(coverage_json: Path, baseline_json: Path, *,
             "detail_truncated": len(details) < total_changes}
 
 
+MAX_WORKLOADS = 8
+_STATES = ("observed_in_all", "observed_in_some", "missing_in_all", "unknown")
+
+
+def _workload_alignment(records, path):
+    if any(path not in index for index, _ in records):
+        return "file_not_in_all_runs"
+    hashes = [manifest.get(path) for _, manifest in records]
+    if None in hashes:
+        return "source_not_snapshotted"
+    if len(set(hashes)) != 1:
+        return "source_bytes_differ"
+    return "matching_source_bytes"
+
+
+def _classify(line, records):
+    observed = []
+    for i, record in enumerate(records, 1):
+        if line in record.excluded:
+            return "unknown", ()
+        if line in record.executed:
+            observed.append(i)
+        elif line not in record.missing:
+            return "unknown", ()
+    if len(observed) == len(records):
+        return "observed_in_all", ()
+    if not observed:
+        return "missing_in_all", ()
+    return "observed_in_some", observed
+
+
+def workload_matrix(workloads):
+    """Compare 2–8 local (coverage_json, bound_snapshot_json) pairs without target code."""
+    pairs = []
+    for pair in workloads:
+        if len(pairs) == MAX_WORKLOADS:
+            raise EvidenceError("too many workload inputs")
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise EvidenceError("expected coverage and snapshot paths for each workload")
+        pairs.append(pair)
+    if len(pairs) < 2:
+        raise EvidenceError("at least two workload inputs are required")
+    records, runs, seen = [], [], set()
+    file_count = ref_count = 0
+    for i, (coverage, snapshot) in enumerate(pairs, 1):
+        data, digest = _read(Path(coverage))
+        if digest in seen:
+            raise EvidenceError("duplicate coverage artifact")
+        seen.add(digest)
+        index, fmt = _coverage(data)
+        file_count += len(index)
+        ref_count += sum(len(entry[field]) for entry in data["files"].values()
+                         for field in ("executed_lines", "missing_lines", "excluded_lines"))
+        del data
+        if file_count > MAX_FILES or ref_count > MAX_REFS:
+            raise EvidenceError("workload matrix exceeds aggregate file or line limit")
+        manifest, manifest_hash = _load_snapshot(snapshot, "coverage", digest)
+        records.append((index, {p: manifest[p] for p in index if p in manifest}))
+        runs.append({"run": i, "format": fmt, "sha256": digest, "manifest_sha256": manifest_hash})
+    paths = sorted(set().union(*(index.keys() for index, _ in records)))
+    files, details, detail_count = [], [], 0
+    for path in paths:
+        status = _workload_alignment(records, path)
+        row = {"path": path, "status": status, "counts": None}
+        files.append(row)
+        if status != "matching_source_bytes":
+            continue
+        linesets = [index[path] for index, _ in records]
+        lines = set().union(*(s for r in linesets for s in (r.executed, r.missing, r.excluded)))
+        counts = Counter(dict.fromkeys(_STATES, 0))
+        for line in sorted(lines):
+            state, observed = _classify(line, linesets)
+            counts[state] += 1
+            if state not in ("observed_in_some", "missing_in_all"):
+                continue
+            detail_count += 1
+            if len(details) < MAX_CHANGED_DETAILS:
+                details.append({"path": path, "line": line, "state": state, "observed_in": list(observed)})
+        row["counts"] = dict(counts)
+    return {"schema_version": 1, "kind": "flowtrellis.ghosttrace.workload_matrix",
+            "scope": "provided_coverage_runs_only", "source_revision_verified": False,
+            "trust": "caller_captured_alongside_artifacts", "workloads": runs,
+            "files": files, "detail_count": detail_count, "line_details": details,
+            "detail_truncated": len(details) < detail_count}
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="flowtrellis ghosttrace",
                                      description="Summarize caller-owned line evidence, offline. Does not run the project.")
@@ -333,6 +420,8 @@ def main(argv=None) -> int:
     mode.add_argument("--coverage-json", type=Path, help="local coverage.py JSON (format 2 or 3)")
     mode.add_argument("--snapshot-coverage", type=Path, metavar="FILE", help="capture source bytes for a coverage artifact")
     mode.add_argument("--snapshot-findings", type=Path, metavar="FILE", help="capture source bytes for a static artifact")
+    mode.add_argument("--workload", action="append", nargs=2, type=Path, metavar=("COVERAGE", "MANIFEST"),
+                      help="compare two to eight explicitly selected coverage runs (repeat for each pair)")
     parser.add_argument("--findings-json", type=Path, help="optional FlowTrellis schema 1 static JSON report")
     parser.add_argument("--same-checkout", action="store_true", help="confirm both inputs describe the same tree and relative root")
     parser.add_argument("--coverage-manifest", type=Path, metavar="FILE", help="bound source snapshot for the coverage artifact")
@@ -352,6 +441,11 @@ def main(argv=None) -> int:
 
 
 def _from_args(args):
+    if args.workload is not None:
+        if any((args.findings_json, args.same_checkout, args.coverage_manifest, args.findings_manifest,
+                args.baseline_coverage, args.baseline_manifest, args.source_root, args.source)):
+            raise EvidenceError("workload matrix does not accept snapshot, baseline or join options")
+        return workload_matrix(args.workload)
     if args.coverage_json is not None:
         if args.source_root is not None or args.source is not None:
             raise EvidenceError("source paths are only used in snapshot mode")

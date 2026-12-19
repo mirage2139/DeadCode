@@ -15,6 +15,23 @@ MAX_FIELDS = 32
 MAX_CACHED_CFGS = 64
 
 
+def function_creation_nodes(body):
+    """Walk a function scope, including expressions creating nested callables.
+
+    A generator expression's outer iterable and a lambda's defaults execute
+    in the enclosing frame; the remaining expression belongs to a child scope.
+    """
+    pending = list(body)
+    while pending:
+        for node in lexical_nodes([pending.pop()]):
+            yield node
+            if isinstance(node, ast.Lambda):
+                pending.extend(node.args.defaults)
+                pending.extend(v for v in node.args.kw_defaults if v is not None)
+            elif isinstance(node, (ast.GeneratorExp, ast.ListComp, ast.SetComp, ast.DictComp)):
+                pending.append(node.generators[0].iter)
+
+
 @dataclass(frozen=True)
 class Ref:
     identity: int
@@ -132,6 +149,7 @@ class Function:
     bindings: dict
     local_names: set
     builtins: set
+    generator: bool
 
 
 class Limit(Exception):
@@ -189,6 +207,22 @@ class ObjectAnalysis:
             if source.path not in modules:
                 continue
             mod, direct, bindings, wildcard = modules[source.path]
+            reserved, mutated_globals = {}, set()
+            scopes = [source.lexical_table]
+            while scopes:
+                scope = scopes.pop()
+                scopes.extend(scope.get_children())
+                bound = set()
+                for name in ("tuple", "len", "range"):
+                    try:
+                        sym = scope.lookup(name)
+                    except KeyError:
+                        continue
+                    if not sym.is_global() or sym.is_assigned() or sym.is_imported():
+                        bound.add(name)
+                    if sym.is_declared_global() and (sym.is_assigned() or sym.is_imported()):
+                        mutated_globals.add(name)
+                reserved[scope.get_name(), scope.get_lineno()] = bound
             methods={k:n for k,(s,n,c) in self.class_index.methods.items()
                      if s is source and c in self.classes and isinstance(n,ast.FunctionDef)}
             for key,node in {**direct,**methods}.items():
@@ -199,8 +233,11 @@ class ObjectAnalysis:
                 if args.vararg: names.add(args.vararg.arg)
                 if args.kwarg: names.add(args.kwarg.arg)
                 unsupported = False
-                for n in lexical_nodes(node.body):
-                    if isinstance(n, (ast.Yield, ast.YieldFrom, ast.Global, ast.Nonlocal)):
+                generator = False
+                for n in function_creation_nodes(node.body):
+                    if isinstance(n, (ast.Yield, ast.YieldFrom)):
+                        generator = True
+                    if isinstance(n, (ast.Global, ast.Nonlocal)):
                         unsupported = True
                         break
                     if isinstance(n,ast.Name) and isinstance(n.ctx,(ast.Store,ast.Del)):
@@ -211,10 +248,13 @@ class ObjectAnalysis:
                         names.update(a.asname or a.name.split(".")[0] for a in n.names)
                 if unsupported:
                     continue
+                # symtable also covers implicit bindings (except/match and
+                # assignment expressions in comprehensions).
                 builtins=set()
                 if not wildcard:
-                    for name in ("len","range"):
-                        if name in names: continue
+                    for name in ("len","range","tuple"):
+                        if name in names or name in reserved.get((node.name, node.lineno), ()): continue
+                        if name in mutated_globals: continue
                         try:
                             symbol=source.lexical_table.lookup(name)
                         except KeyError:
@@ -224,7 +264,7 @@ class ObjectAnalysis:
                         else:
                             if not(symbol.is_assigned() or symbol.is_imported() or symbol.is_namespace()):
                                 builtins.add(name)
-                self.functions[key]=Function(key,source,node,bindings,names,builtins)
+                self.functions[key]=Function(key,source,node,bindings,names,builtins,generator)
 
     def limit(self, reason):
         self.limits.add(reason)
@@ -452,6 +492,14 @@ class ObjectAnalysis:
             alias = env.get(node.func.id)
             if isinstance(alias, CallableRef):
                 return self.call(alias.key, args, kwargs, heap, depth+1, fn, node)
+        # A builtin tuple made from a generator has a known outer kind, but
+        # consuming it can call arbitrary code: do not infer elements or retain
+        # pre-call heap contents. Unsupported signatures remain unknown.
+        if (isinstance(node.func, ast.Name) and node.func.id == "tuple" and
+                "tuple" in fn.builtins and not kwargs and len(args) == 1 and
+                isinstance(node.args[0], ast.GeneratorExp)):
+            heap.invalidate()
+            return known("tuple")
         if isinstance(node.func,ast.Name) and node.func.id=="len" and "len" in fn.builtins and len(args)==1 and not kwargs:
             value=args[0]
             record=heap.objects.get(value.identity) if isinstance(value,Ref) else None
@@ -535,6 +583,11 @@ class ObjectAnalysis:
                 env[name]=constant(defaults[name].value)
         if caller is not None:
             self.calls.add((caller.key,key,node.lineno))
+        if fn.generator:
+            self.tick()
+            # Calling a plain generator creates the iterator. Its body runs
+            # only on consumption, never at this point.
+            return known("generator")
         try:
             program = self.programs.get(key)
             if program is None:

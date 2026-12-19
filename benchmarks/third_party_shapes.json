@@ -1,10 +1,10 @@
 {
-  "schema": 1,
+  "schema": 2,
   "astroid_version": "4.4.1",
   "total": 9,
   "native": {
-    "exact": 0,
-    "unknown": 9,
+    "exact": 6,
+    "unknown": 3,
     "disagreement": 0
   },
   "astroid": {
@@ -25,7 +25,9 @@
             19
           ],
           "expected": "tuple",
-          "native": null,
+          "native": [
+            "tuple"
+          ],
           "native_listed": true,
           "astroid": [
             "tuple"
@@ -38,8 +40,10 @@
             26
           ],
           "expected": "generator",
-          "native": null,
-          "native_listed": false,
+          "native": [
+            "generator"
+          ],
+          "native_listed": true,
           "astroid": [
             "generator"
           ]
@@ -62,7 +66,9 @@
             301
           ],
           "expected": "tuple",
-          "native": null,
+          "native": [
+            "tuple"
+          ],
           "native_listed": true,
           "astroid": [
             "tuple"
@@ -94,7 +100,9 @@
             112
           ],
           "expected": "list",
-          "native": null,
+          "native": [
+            "list"
+          ],
           "native_listed": true,
           "astroid": [
             "list"
@@ -118,7 +126,9 @@
             192
           ],
           "expected": "tuple",
-          "native": null,
+          "native": [
+            "tuple"
+          ],
           "native_listed": true,
           "astroid": [
             "tuple"
@@ -131,7 +141,9 @@
             212
           ],
           "expected": "list",
-          "native": null,
+          "native": [
+            "list"
+          ],
           "native_listed": true,
           "astroid": [
             "list"
@@ -140,5 +152,145 @@
       ],
       "native_limits": []
     }
-  ]
+  ],
+  "synthetic_controls": {
+    "total": 13,
+    "counts": {
+      "exact": 5,
+      "abstained": 7,
+      "unlisted": 1,
+      "unsupported_claim": 0,
+      "mismatch": 0
+    },
+    "rows": [
+      {
+        "case": "known_literal",
+        "expected_types": [
+          "str"
+        ],
+        "observed": [
+          "str"
+        ],
+        "listed": true,
+        "outcome": "exact",
+        "native_limits": []
+      },
+      {
+        "case": "shadowed_local_constructor",
+        "expected_types": null,
+        "observed": null,
+        "listed": true,
+        "outcome": "abstained",
+        "native_limits": []
+      },
+      {
+        "case": "shadowed_module_constructor",
+        "expected_types": null,
+        "observed": null,
+        "listed": true,
+        "outcome": "abstained",
+        "native_limits": []
+      },
+      {
+        "case": "shadowed_global_late_binding",
+        "expected_types": null,
+        "observed": null,
+        "listed": true,
+        "outcome": "abstained",
+        "native_limits": []
+      },
+      {
+        "case": "unknown_receiver_join",
+        "expected_types": null,
+        "observed": null,
+        "listed": true,
+        "outcome": "abstained",
+        "native_limits": []
+      },
+      {
+        "case": "overloaded_radd",
+        "expected_types": null,
+        "observed": null,
+        "listed": true,
+        "outcome": "abstained",
+        "native_limits": []
+      },
+      {
+        "case": "annotated_open_result",
+        "expected_types": null,
+        "observed": null,
+        "listed": true,
+        "outcome": "abstained",
+        "native_limits": []
+      },
+      {
+        "case": "mixed_return",
+        "expected_types": [
+          "list",
+          "tuple"
+        ],
+        "observed": [
+          "list",
+          "tuple"
+        ],
+        "listed": true,
+        "outcome": "exact",
+        "native_limits": []
+      },
+      {
+        "case": "implicit_fallthrough",
+        "expected_types": [
+          "NoneType",
+          "list"
+        ],
+        "observed": [
+          "NoneType",
+          "list"
+        ],
+        "listed": true,
+        "outcome": "exact",
+        "native_limits": []
+      },
+      {
+        "case": "loop_rebinding",
+        "expected_types": null,
+        "observed": null,
+        "listed": true,
+        "outcome": "abstained",
+        "native_limits": []
+      },
+      {
+        "case": "nested_generator",
+        "expected_types": [
+          "int"
+        ],
+        "observed": [
+          "int"
+        ],
+        "listed": true,
+        "outcome": "exact",
+        "native_limits": []
+      },
+      {
+        "case": "generator_expression",
+        "expected_types": [
+          "int"
+        ],
+        "observed": [
+          "int"
+        ],
+        "listed": true,
+        "outcome": "exact",
+        "native_limits": []
+      },
+      {
+        "case": "decorator_replaces_callable",
+        "expected_types": null,
+        "observed": null,
+        "listed": false,
+        "outcome": "unlisted",
+        "native_limits": []
+      }
+    ]
+  }
 }

@@ -54,6 +54,57 @@ class ThirdPartyShapes(unittest.TestCase):
                                            for x in (None, ['list'], ['list', 'tuple'])], 'x'),
                          {'exact': 1, 'unknown': 1, 'disagreement': 1})
 
+    def test_control_classification_respects_open_world_and_singleton_traps(self):
+        from precision_controls import outcome
+
+        self.assertEqual(outcome(None, None, False), 'unlisted')
+        self.assertEqual(outcome(None, None, True), 'abstained')
+        self.assertEqual(outcome(None, ['str'], True), 'unsupported_claim')
+        mixed = ['NoneType', 'list']
+        self.assertEqual(outcome(mixed, ['list'], True), 'mismatch')
+        self.assertEqual(outcome(mixed, None, True), 'abstained')
+        self.assertEqual(outcome(mixed, mixed, True), 'exact')
+
+    def test_controls_forbid_spurious_claims_without_awarding_negative_credit(self):
+        from precision_controls import CASES, REQUIRED_EXACT, measure
+
+        report = measure()
+        rows = {r['case']: r for r in report['rows']}
+        self.assertEqual(set(rows), set(CASES))
+        self.assertEqual(sum(report['counts'].values()), len(rows))
+        self.assertFalse(any(r['native_limits'] for r in rows.values()))
+        for r in rows.values():
+            with self.subTest(case=r['case']):
+                self.assertNotIn(r['outcome'], {'mismatch', 'unsupported_claim'}, r)
+                if r['case'] in REQUIRED_EXACT:
+                    self.assertEqual(r['outcome'], 'exact')
+                if r['expected_types'] is None:
+                    self.assertIn(r['outcome'], {'abstained', 'unlisted'})
+
+    def test_release_gate_rejects_unknown_external_rows_or_all_unknown_controls(self):
+        from precision_controls import measure
+        import copy
+
+        controls = measure()
+        base = {'native': {'exact': 9}, 'total': 9, 'samples': [{'native_limits': []}],
+                'synthetic_controls': controls}
+        self.assertTrue(gate.native_gate(base))
+        for mutate in ('unknown', 'limits', 'spurious', 'vacant', 'control_limits'):
+            report = copy.deepcopy(base)
+            if mutate == 'unknown':
+                report['native']['exact'] -= 1
+            if mutate == 'limits':
+                report['samples'][0]['native_limits'] = ['step-budget']
+            if mutate == 'spurious':
+                report['synthetic_controls']['counts']['unsupported_claim'] = 1
+            if mutate == 'vacant':
+                for row in report['synthetic_controls']['rows']:
+                    row['outcome'] = 'abstained'
+            if mutate == 'control_limits':
+                report['synthetic_controls']['rows'][0]['native_limits'] = ['depth']
+            with self.subTest(case=mutate):
+                self.assertFalse(gate.native_gate(report))
+
     def test_exact_pinned_external_measurements(self):
         try:
             installed = version('astroid')

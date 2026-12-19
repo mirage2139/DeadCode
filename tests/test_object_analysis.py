@@ -69,8 +69,8 @@ class ObjectAnalysisTests(unittest.TestCase):
         report = analyze("def probe():\n return probe()\n", depth=3)
         self.assertIn("call-depth", report["limit_reasons"])
 
-    def test_generator_excluded(self):
-        self.assertFalse(analyze("def probe():\n return 1\n yield 2\n")["functions"])
+    def test_generator_call_shape_even_for_unreachable_yield(self):
+        self.assertEqual(result("def probe():\n return 1\n yield 2\n")["return_types"], ["generator"])
 
     def test_cross_module(self):
         a = "def mutate(xs):\n xs[0]='s'\n"

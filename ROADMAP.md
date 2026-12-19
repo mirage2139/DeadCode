@@ -133,6 +133,9 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
 - [x] Add an independent, complete top-level-function sample of unchanged Click
   and boltons modules with an explicit reference oracle; retain unknowns
   and disagreements in the committed report. This does not close parity.
+- [x] Improve the pinned external return-shape baseline from 0/9 to 6/9
+  without new disagreements; keep the three unknowns explicit and add
+  independent false-positive controls.
 
 ## dev13 — Architecture intelligence (preview)
 
@@ -142,8 +145,10 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
   incomplete status for ambiguous modules and unreadable source.
 - [x] Report concrete cycle witnesses, configurable fan-in/fan-out thresholds,
   and unreachability candidates below explicitly configured roots.
-- [ ] Extend repository policies, dependency boundaries and regression coverage
-  across representative projects. Preview does not release dev13.
+- [x] Add versioned import-boundary rules for direct and transitive paths,
+  with located witnesses and checks against representative project layouts.
+- [ ] Broaden coverage across project conventions and refine dependency policies.
+  Preview does not release dev13.
 
 ## dev14 — GhostTrace runtime evidence (preview)
 
@@ -153,8 +158,10 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
   findings and severity unchanged.
 - [x] Bind explicitly selected, unchanged source files to each evidence artifact
   and compare observed lines between coverage runs.
-- [ ] Extend alignment and workload evidence beyond selected source snapshots;
-  evaluate supported tracing backends. Preview does not release dev14.
+- [x] Compare two to eight supplied workloads, separating measured gaps from
+  unknown lines; validate with real coverage.py JSON exports and bound snapshots.
+- [ ] Extend alignment beyond selected source snapshots and evaluate other
+  tracing backends. Preview does not release dev14.
 
 The milestone versions continue to follow the checks above. No later numbered
 milestone is defined by this roadmap.

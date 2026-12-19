@@ -121,3 +121,44 @@ line), preserving exact per-file counts and recording whether details were
 truncated. The SDK equivalents are `capture_snapshot` and `compare_runs`;
 `summarize` accepts `coverage_manifest` and `findings_manifest` for the
 paired static join.
+
+## Inspect line coverage across several workloads
+
+To find gaps in a test plan, pass two to eight **existing** coverage.py exports,
+each with its own bound snapshot. For example, compare CLI smoke tests,
+integration tests and a scheduled job:
+
+```sh
+flowtrellis ghosttrace \
+  --workload cli.json cli.sources.json \
+  --workload integration.json integration.sources.json \
+  --workload job.json job.sources.json
+```
+
+Files must appear in every export **and** have matching captured source bytes
+before their line counts can be compared. Otherwise their status explains why
+counts are unavailable. For eligible files, each reported line is classified
+once: observed in all runs, observed in some (explicitly missing in every
+other run), missing in all, or unknown. An excluded or unreported line in
+even one run makes the comparison unknown. Lines absent from every export
+have no evidence at all and are not listed.
+
+For mixed or consistently missing lines the matrix returns up to 10,000
+details including the one-based input run numbers that observed each line;
+counts are exact even after truncation. No workload names, test contexts,
+source text, local paths to artifacts, or static finding details are emitted.
+Project-relative source paths from the coverage artifacts remain visible.
+The normal file (4,096) and raw line-reference (200,000) budgets apply **in
+total** across these coverage inputs. Exact duplicate artifact bytes are
+rejected rather than counting a copied run twice. Different artifact digests
+do not establish that the workloads were independent. This output describes
+the supplied measurements, never that a missing line is dead or safe.
+
+SDK: `flowtrellis.ghosttrace.workload_matrix([(coverage_path, manifest_path), ...])`.
+This mode adds no collector, never executes inputs and does not change scans.
+
+Interoperability smoke check: three coverage.py 7.10.7 JSON exports from
+distinct paths through the same local test program produced six lines observed
+in all workloads, five observed in some, and one explicitly missing in all.
+The matrix reported the expected workload numbers for each conditional return.
+This validates the import path for coverage.py, not a second tracing backend.

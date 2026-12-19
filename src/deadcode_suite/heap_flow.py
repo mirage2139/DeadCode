@@ -49,6 +49,72 @@ class Program:
         return cls(graph.blocks, edges, iterable_headers, break_headers)
 
 
+def widen_unknown_iterable(analysis, node, env, heap):
+    """Continue *conditionally on normal exhaustion*, without guessing a trip count.
+
+    A loop can run zero or many times. Drop every potentially rebound name and
+    all heap contents, including aliases passed to unmodelled calls. Do not
+    traverse a body with an early return/break via its exhaustion edge. Unknown
+    mutable local iterables and non-name/non-call iterator expressions remain
+    opaque. The budget charges every AST node examined, not just CFG headers.
+    """
+    if not (isinstance(node.iter, ast.Call) or
+            isinstance(node.iter, ast.Name) and env.get(node.iter.id) == UNKNOWN):
+        return False
+    # User-defined instances can change nominal type via __class__. Even
+    # caller-owned records would be affected by such a mutation.
+    if any(record.kind not in {"dict", "list", "tuple"} for record in heap.objects.values()):
+        return False
+    written = set()
+    todo = [node.target, node.iter, *node.body]
+    while todo:
+        n = todo.pop()
+        analysis.tick()
+        if isinstance(n, (ast.Break, ast.Return, ast.Yield, ast.YieldFrom,
+                          ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef,
+                          ast.Lambda, ast.Import, ast.ImportFrom, ast.Global,
+                          ast.Nonlocal, ast.Match, ast.TryStar)):
+            return False
+        if isinstance(n, ast.ExceptHandler) and n.name:
+            written.add(n.name)
+        if isinstance(n, ast.Name) and isinstance(n.ctx, (ast.Store, ast.Del)):
+            written.add(n.id)
+        todo.extend(ast.iter_child_nodes(n))
+    # Unknown loop callbacks can replace a live function's implementation.
+    # Do not keep callable identities across the widened part of the CFG.
+    for name, value in env.items():
+        if name in written or heap.scalar(value).types == frozenset({"function"}):
+            env[name] = UNKNOWN
+    # Include previously unbound locals to prevent a later name lookup
+    # from resolving to a global function by mistake.
+    for name in written:
+        env[name] = UNKNOWN
+    heap.invalidate()
+    return True
+
+
+def opaque_local_definition(analysis, node):
+    """Binding a simple nested function does not execute its body.
+
+    Do not model definition-time code or retain caller bindings which would
+    become rewritable closure cells. The resulting callable is opaque: a call
+    through it still invalidates heap contents.
+    """
+    args = node.args
+    if (node.decorator_list or node.returns or getattr(node, 'type_params', ())
+            or any(a.annotation for a in (*args.posonlyargs, *args.args, *args.kwonlyargs,
+                                         *([args.vararg] if args.vararg else []),
+                                         *([args.kwarg] if args.kwarg else [])))
+            or any(n is not None and not isinstance(n, ast.Constant)
+                   for n in (*args.defaults, *args.kw_defaults))):
+        return False
+    for child in ast.walk(node):
+        analysis.tick()
+        if isinstance(child, (ast.Nonlocal, ast.Global)):
+            return False
+    return True
+
+
 def run(analysis, program, env, heap, fn, depth):
     """Maintain distinct env/heap states until a call's return join."""
     pending = [(0, env, heap, {})]
@@ -118,7 +184,13 @@ def run(analysis, program, env, heap, fn, depth):
                 if cursor is None:
                     items = analysis.finite_iterable(node.iter, env, heap, fn, depth)
                     if items is None:
-                        outcomes.append((analysis.unknown_effect(heap), heap))
+                        if widen_unknown_iterable(analysis, node, env, heap):
+                            dest = next(dest for edge, dest in edges if edge == "exhausted")
+                            if observe:
+                                observe(fn.key, block, program.blocks[dest], "may-exhaust")
+                            pending.append((dest, env, heap, loops))
+                        else:
+                            outcomes.append((analysis.unknown_effect(heap), heap))
                         continue
                     cursor = items, 0
                 label = "iterate" if cursor[1] < len(cursor[0]) else "exhausted"
@@ -139,6 +211,8 @@ def run(analysis, program, env, heap, fn, depth):
                 del loops[header]
         elif isinstance(node, (ast.Continue, ast.Pass)):
             pass
+        elif isinstance(node, ast.FunctionDef) and opaque_local_definition(analysis, node):
+            env[node.name] = UNKNOWN
         elif isinstance(node, ast.Expr):
             analysis.expr(node.value, env, heap, fn, depth)
         elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:

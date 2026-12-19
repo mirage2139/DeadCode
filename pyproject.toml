@@ -18,8 +18,8 @@ classifiers = [
 ]
 
 [project.urls]
-Repository = "https://github.com/mirage2139/DeadCode"
-Issues = "https://github.com/mirage2139/DeadCode/issues"
+Repository = "https://github.com/mirage2139/FlowTrellis"
+Issues = "https://github.com/mirage2139/FlowTrellis/issues"
 
 [project.scripts]
 flowtrellis = "flowtrellis.cli:main"

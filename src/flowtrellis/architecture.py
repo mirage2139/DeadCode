@@ -6,6 +6,8 @@ from collections import defaultdict, deque
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 
+from .architecture_policy import check_boundaries, read_boundaries
+
 from deadcode_suite.config import Config
 from deadcode_suite.discovery import Source, discover
 from deadcode_suite.model import ScanError
@@ -181,13 +183,15 @@ def _coupling(graph, modules, max_fan_in, max_fan_out):
 
 
 def architecture_report(path: str | Path, *, layers=(), roots=(),
-                        max_fan_in: int | None = None, max_fan_out: int | None = None) -> dict:
+                        max_fan_in: int | None = None, max_fan_out: int | None = None,
+                        policy_file: str | Path | None = None) -> dict:
     """Return a versioned evidence report; never import or execute the project.
 
     Ordered layer prefixes run high to low. The longest matching prefix wins;
     edges from a lower layer to a higher layer violate the declared order.
     Opt into reachability by naming roots and coupling gates by setting maxima.
     """
+    rules = read_boundaries(policy_file) if policy_file is not None else ()
     layers = _layers(layers)
     roots = _root_modules(roots)
     for name, value in (("max_fan_in", max_fan_in), ("max_fan_out", max_fan_out)):
@@ -241,6 +245,8 @@ def architecture_report(path: str | Path, *, layers=(), roots=(),
     eager_components = {name: component for component in _components(module_scope)
                         for name in component}
     sites.update(eager_sites)  # Prefer module-scope evidence when both phases exist.
+    boundary_rules, boundary_errors = check_boundaries(rules, graph, module_scope, sites, eager_sites)
+    errors.extend(ScanError(".", message) for message in boundary_errors)
     cycles, witnesses = [], []
     for members in _components(graph):
         eager = next((eager_components[n] for n in members if n in eager_components), None)
@@ -261,6 +267,7 @@ def architecture_report(path: str | Path, *, layers=(), roots=(),
         "edges": [asdict(edge) for edge in ordered_edges], "cycles": cycles,
         "cycle_witnesses": witnesses, "reachability": reachability,
         "coupling": _coupling(graph, unique, max_fan_in, max_fan_out),
+        "boundary_rules": boundary_rules,
         "layers_high_to_low": list(layers), "violations": violations,
         "unmapped_paths": sorted(skipped),
         "errors": [asdict(e) for e in sorted(errors, key=lambda e: (e.path, e.message))],

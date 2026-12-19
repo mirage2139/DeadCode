@@ -23,3 +23,21 @@ Exact revisions, SHA-256 digests, and inclusive definition line ranges are in th
 ## Interpreting the counts
 
 Exact means one known label identical to the expected type; unknown includes missing functions or unanalyzable alternatives; disagreement counts a non-unknown prediction that differs. Per-row `native_listed` distinguishes omission from a listed function with unknown type. Built-in instances and literal nodes are normalized to the same nominal label. A concrete output matching a label is not a proof of soundness. Nine functions in two selected modules are not a representative ecosystem-wide sample or a release gate for full Astroid parity.
+
+## Precision controls and optional release threshold (schema 2)
+
+The external denominator is still **nine**, unchanged. The separate
+`synthetic_controls` block reports 13 first-party probes, including shadowed
+constructors, annotations that do not constrain runtime values, arbitrary
+receiver methods, overloaded addition, conditional and implicit returns,
+loop-carried rebinding, and nested/generator scopes. On the open-world probes,
+a caller-supplied result can have any type; a concrete prediction is an
+unsupported claim. A closed oracle lists every allowed type. A listed unknown
+is an abstention and an omitted function is unlisted: neither is an exact
+match or evidence of useful precision.
+
+`--strict` detects baseline drift. Add `--require-all-native` to separately
+require nine exact native external rows, no limit hits, no incorrect control
+predictions, and retention of the four pre-existing exact positive controls.
+That threshold applies only to this bounded slice. It does not certify complete
+Astroid parity, framework modeling, or any separate release requirement.

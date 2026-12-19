@@ -56,3 +56,44 @@ report is not proof of no runtime cycles or no architectural violations.
 
 This preview does not implement full architecture intelligence, advance the
 engine version, or release dev13.
+
+### Repository boundary policy
+
+Commit a TOML file and **explicitly** name it in CI. No policy file is loaded
+by default. A relative policy path is relative to the caller's working
+directory, not the scan target. For this project's actual engine/product split:
+
+    flowtrellis architecture-preview src --policy benchmarks/policies/flowtrellis.toml
+    flowtrellis architecture-preview src --policy benchmarks/policies/flowtrellis.toml --format json
+
+Pass the same path as `policy_file=` to `architecture_report`. Example:
+
+```toml
+version = 1
+[[forbid]]
+id = "domain-cannot-use-database"
+source = "clinic.domain"
+target = "clinic.db"
+mode = "transitive"
+phase = "any"
+```
+
+Selectors match an exact project module or its dotted descendants, never
+a substring. Source and target must not overlap. `mode = "direct"` (default)
+only checks one import; `"transitive"` follows local intermediates, even
+outside the two selected packages. `phase = "any"` (default) includes lazy
+imports; `"module-scope"` excludes function-local imports **at every hop**.
+Module-scope is not proof every import executes. Each failed rule yields one
+shortest observed path across all matching sources, with a file, line and
+phase for each hop. Equal-length choices are deterministic. This is a witness,
+not an exhaustive list of paths. Dynamic dependencies, external modules and
+implicit initializer edges are not included.
+
+JSON adds `boundary_rules` (empty unless enabled). A row contains the rule,
+matched endpoint counts, status (`violation`, `no-observed-path`, or
+`not-evaluated`), and the witness. Exit 1 means a configured check failed;
+malformed TOML, unknown options, missing endpoints, duplicate rule IDs, or
+discovery errors take precedence (exit 2). On incomplete scans, absence of an
+observed path is **not** a pass. At most 64 rules and 64 KiB of policy text
+are accepted. Input is declarative TOML only; the scanner does not load the
+target's Python modules or execute callbacks.

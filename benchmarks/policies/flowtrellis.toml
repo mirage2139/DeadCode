@@ -1,0 +1,15 @@
+version = 1
+
+# Enforce the engine -> product seam even through a local helper.
+[[forbid]]
+id = "engine-does-not-depend-on-product"
+source = "deadcode_suite"
+target = "flowtrellis"
+mode = "transitive"
+
+# Reusable object and scalar analysis should stay independent of the CLI.
+[[forbid]]
+id = "objects-do-not-depend-on-engine-cli"
+source = "deadcode_suite.object_analysis"
+target = "deadcode_suite.cli"
+mode = "transitive"

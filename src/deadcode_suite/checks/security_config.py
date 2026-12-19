@@ -103,3 +103,33 @@ def analyze(source, resolve):
             value = kw.get(key)
             if name in names and isinstance(value, ast.Constant) and type(value.value) is type(expected) and value.value == expected:
                 yield issue(rule, node, severity, message, recommendation)
+
+        # Additional explicit option review. Dotted constants are resolved without executing code.
+        for rule, api, key, expected, severity, message in (
+            ("DC2700", "ssl.SSLContext", "protocol", "ssl.PROTOCOL_TLSv1", "high", "Obsolete TLS protocol selected by keyword."),
+            ("DC2701", "bcrypt.gensalt", "rounds", 4, "medium", "Minimum bcrypt work factor selected."),
+            ("DC2702", "argon2.PasswordHasher", "time_cost", 1, "low", "Single Argon2 pass requires parameter review."),
+            ("DC2703", "argon2.PasswordHasher", "memory_cost", 8, "medium", "Very low Argon2 memory cost."),
+            ("DC2704", "asyncssh.connect", "known_hosts", None, "high", "SSH host-key verification disabled."),
+            ("DC2705", "paramiko.Transport", "strict_kex", False, "medium", "Strict SSH key exchange disabled."),
+            ("DC2706", "aiohttp.TCPConnector", "ssl", False, "high", "TLS certificate verification disabled."),
+            ("DC2707", "aiohttp.ClientSession", "trust_env", True, "low", "HTTP client trusts environment proxy settings."),
+            ("DC2708", "requests.Session.send", "verify", False, "high", "Prepared request TLS verification disabled."),
+            ("DC2709", "urllib3.disable_warnings", "category", "urllib3.exceptions.InsecureRequestWarning", "low", "Insecure request warnings suppressed."),
+            ("DC2710", "django.core.files.storage.FileSystemStorage", "file_permissions_mode", 511, "medium", "Uploaded files explicitly configured world-writable."),
+            ("DC2711", "jinja2.Environment", "auto_reload", True, "low", "Template auto-reload explicitly enabled; review template directory trust."),
+            ("DC2712", "os.open", "mode", 511, "medium", "File creation requests world-writable permissions."),
+            ("DC2713", "os.mkdir", "mode", 511, "low", "Directory creation requests world-writable permissions; umask may restrict them."),
+            ("DC2714", "torch.hub.load", "trust_repo", True, "medium", "Remote model repository explicitly trusted for code execution."),
+            ("DC2715", "transformers.AutoModel.from_pretrained", "trust_remote_code", True, "medium", "Remote model code execution explicitly enabled."),
+            ("DC2716", "transformers.AutoTokenizer.from_pretrained", "trust_remote_code", True, "medium", "Remote tokenizer code execution explicitly enabled."),
+            ("DC2717", "flask.Flask.run", "use_debugger", True, "high", "Interactive Flask debugger explicitly enabled."),
+            ("DC2718", "starlette.applications.Starlette", "debug", True, "medium", "Starlette debug responses enabled."),
+            ("DC2719", "fastapi.FastAPI", "debug", True, "medium", "FastAPI debug responses enabled."),
+        ):
+            if name != api or key not in kw:
+                continue
+            value = kw[key]
+            matches = resolve(value) == expected if isinstance(expected, str) and '.' in expected else isinstance(value, ast.Constant) and type(value.value) is type(expected) and value.value == expected
+            if matches:
+                yield issue(rule, node, severity, message, 'Review the explicit option and enforce the appropriate security policy.')

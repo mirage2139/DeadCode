@@ -72,3 +72,31 @@ class SecurityConfigTests(unittest.TestCase):
                 self.assertEqual(self.scan(code), [expected])
         for code in ['numpy.load(path, allow_pickle=False)', 'httpx.Client(verify=True)', 'httpx.Client(timeout=10)', 'lxml.etree.XMLParser(huge_tree=False)', 'tarfile.TarFile.extractall(archive, filter="data")']:
             self.assertEqual(self.scan(code), [])
+
+    def test_more_explicit_options(self):
+        for code, expected in [
+            ("ssl.SSLContext(protocol=ssl.PROTOCOL_TLSv1)", "DC2700"),
+            ("bcrypt.gensalt(rounds=4)", "DC2701"),
+            ("argon2.PasswordHasher(time_cost=1)", "DC2702"),
+            ("argon2.PasswordHasher(memory_cost=8)", "DC2703"),
+            ("asyncssh.connect(known_hosts=None)", "DC2704"),
+            ("paramiko.Transport(strict_kex=False)", "DC2705"),
+            ("aiohttp.TCPConnector(ssl=False)", "DC2706"),
+            ("aiohttp.ClientSession(trust_env=True)", "DC2707"),
+            ("requests.Session.send(verify=False)", "DC2708"),
+            ("urllib3.disable_warnings(category=urllib3.exceptions.InsecureRequestWarning)", "DC2709"),
+            ("django.core.files.storage.FileSystemStorage(file_permissions_mode=511)", "DC2710"),
+            ("jinja2.Environment(auto_reload=True)", "DC2711"),
+            ("os.open(mode=511)", "DC2712"),
+            ("os.mkdir(mode=511)", "DC2713"),
+            ("torch.hub.load(trust_repo=True)", "DC2714"),
+            ("transformers.AutoModel.from_pretrained(trust_remote_code=True)", "DC2715"),
+            ("transformers.AutoTokenizer.from_pretrained(trust_remote_code=True)", "DC2716"),
+            ("flask.Flask.run(use_debugger=True)", "DC2717"),
+            ("starlette.applications.Starlette(debug=True)", "DC2718"),
+            ("fastapi.FastAPI(debug=True)", "DC2719"),
+        ]:
+            with self.subTest(code=code):
+                self.assertEqual(self.scan(code), [expected])
+        for code in ['asyncssh.connect(host, known_hosts=path)', 'aiohttp.TCPConnector(ssl=True)', 'torch.hub.load(repo, trust_repo=False)', 'fastapi.FastAPI(debug=False)', 'bcrypt.gensalt(rounds=12)']:
+            self.assertEqual(self.scan(code), [])

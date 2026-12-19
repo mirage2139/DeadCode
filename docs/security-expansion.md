@@ -94,3 +94,28 @@ Qualified API names only; arbitrary instance aliases and dynamic options are not
 - DC299: `imaplib.IMAP4` — Plain IMAP transport requires encryption review.
 
 All are low-confidence-in-impact review signals, not demonstrated vulnerabilities. Encrypted transport alternatives are negative controls.
+
+## Additional explicit security options
+
+- DC2700: ssl.SSLContext (protocol) — Obsolete TLS protocol selected by keyword.
+- DC2701: bcrypt.gensalt (rounds) — Minimum bcrypt work factor selected.
+- DC2702: argon2.PasswordHasher (time_cost) — Single Argon2 pass requires parameter review.
+- DC2703: argon2.PasswordHasher (memory_cost) — Very low Argon2 memory cost.
+- DC2704: asyncssh.connect (known_hosts) — SSH host-key verification disabled.
+- DC2705: paramiko.Transport (strict_kex) — Strict SSH key exchange disabled.
+- DC2706: aiohttp.TCPConnector (ssl) — TLS certificate verification disabled.
+- DC2707: aiohttp.ClientSession (trust_env) — HTTP client trusts environment proxy settings.
+- DC2708: requests.Session.send (verify) — Prepared request TLS verification disabled.
+- DC2709: urllib3.disable_warnings (category) — Insecure request warnings suppressed.
+- DC2710: django.core.files.storage.FileSystemStorage (file_permissions_mode) — Uploaded files explicitly configured world-writable.
+- DC2711: jinja2.Environment (auto_reload) — Template auto-reload explicitly enabled; review template directory trust.
+- DC2712: os.open (mode) — File creation requests world-writable permissions.
+- DC2713: os.mkdir (mode) — Directory creation requests world-writable permissions; umask may restrict them.
+- DC2714: torch.hub.load (trust_repo) — Remote model repository explicitly trusted for code execution.
+- DC2715: transformers.AutoModel.from_pretrained (trust_remote_code) — Remote model code execution explicitly enabled.
+- DC2716: transformers.AutoTokenizer.from_pretrained (trust_remote_code) — Remote tokenizer code execution explicitly enabled.
+- DC2717: flask.Flask.run (use_debugger) — Interactive Flask debugger explicitly enabled.
+- DC2718: starlette.applications.Starlette (debug) — Starlette debug responses enabled.
+- DC2719: fastapi.FastAPI (debug) — FastAPI debug responses enabled.
+
+These checks are literal or qualified-constant signals, not proof of exploitability. Library versions, umask and deployment context may change impact. Extended security IDs avoid dependency IDs DC301–DC302.

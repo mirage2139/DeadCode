@@ -340,3 +340,128 @@ class SemanticTests(unittest.TestCase):
         import contextlib,io
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             parse_args(["audit",".","--semantic-budget","20"])
+
+    def test_recursive_base_case(self):
+        report=analyze("def f(x):\n if x: return 1\n return f(x)").report()
+        self.assertEqual(report["functions"][0]["return_types"], ["int"])
+        self.assertFalse(report["budget_exhausted"])
+        self.assertEqual(report["recursive_contexts_resolved"], 1)
+
+    def test_recursive_arithmetic(self):
+        model=analyze("def f(x):\n if x: return 1\n return f(x)+1")
+        report=model.report()
+        self.assertEqual(report["functions"][0]["return_types"], ["int"])
+        self.assertFalse(report["budget_exhausted"])
+
+    def test_mutual_recursion(self):
+        report=analyze("def f(x):\n if x: return 1\n return g(x)\ndef g(x):\n if x: return 'x'\n return f(x)").report()
+        self.assertEqual([r["return_types"] for r in report["functions"]], [["int","str"],["int","str"]])
+        self.assertFalse(report["budget_exhausted"])
+
+    def test_recursion_dependent_condition(self):
+        report=analyze("def f(x):\n if x: return 1\n if f(x): return 'x'\n return False").report()
+        self.assertEqual(report["functions"][0]["return_types"], ["bool","int","str"])
+        self.assertFalse(report["budget_exhausted"])
+
+    def test_recursive_assignment(self):
+        report=analyze("def f(x):\n if x: return 1\n a=f(x)\n return a").report()
+        self.assertEqual(report["functions"][0]["return_types"], ["int"])
+        self.assertFalse(report["budget_exhausted"])
+
+    def test_recursive_unsupported_returns_unknown(self):
+        report=analyze("def f(x):\n if x: return unknown()\n return f(x)").report()
+        self.assertIsNone(report["functions"][0]["return_types"])
+        self.assertIn("recursive-context",report["limit_reasons"])
+
+    def test_recursive_budget_shared_across_rounds(self):
+        report=analyze("def f(x):\n if x: return 1\n return f(x)+1",budget=8).report()
+        self.assertTrue(report["budget_exhausted"])
+        self.assertLessEqual(report["steps"],8)
+
+    def test_recursive_cross_module(self):
+        report=analyze("from other import g\ndef f(x):\n if x: return 1\n return g(x)",
+                       ("other.py","from sample import f\ndef g(x):\n if x: return 'x'\n return f(x)")).report()
+        self.assertEqual([r["return_types"] for r in report["functions"]], [["int","str"],["int","str"]])
+        self.assertFalse(report["budget_exhausted"])
+
+    def test_semantic_graph_bridge(self):
+        import tempfile
+        from pathlib import Path
+        from deadcode_suite import Analyzer
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp,"sample.py").write_text("def g(): return 1\ndef f(): return g()\n",encoding="utf-8")
+            report, errors=Analyzer(tmp).semantic(include_graph=True)
+            self.assertFalse(errors)
+            edge=next(e for e in report["graph_evidence"]["edges"] if e["caller"]=="sample:f" and e["callee"]=="sample:g")
+            self.assertEqual(edge["semantic_lines"], [2])
+            self.assertEqual(edge["callee_return_types"], ["int"])
+            self.assertEqual(report["graph_evidence"]["corroborated_pairs"],1)
+
+    def test_semantic_graph_is_opt_in(self):
+        import tempfile
+        from deadcode_suite import Analyzer
+        with tempfile.TemporaryDirectory() as tmp:
+            report, _=Analyzer(tmp).semantic()
+            self.assertNotIn("graph_evidence", report)
+
+    def test_class_construction(self):
+        self.assertEqual(self.types("class A: pass\ndef f(): return A()"), ["sample.A"])
+
+    def test_class_method(self):
+        self.assertEqual(self.types("class A:\n def value(self): return 1\ndef f(): return A().value()"), ["int"])
+
+    def test_class_alias_receiver(self):
+        self.assertEqual(self.types("class A:\n def value(self): return 'x'\ndef f():\n a=A()\n b=a\n return b.value()"), ["str"])
+
+    def test_class_inheritance(self):
+        self.assertEqual(self.types("class A:\n def value(self): return 1\nclass B(A): pass\ndef f(): return B().value()"), ["int"])
+
+    def test_class_override(self):
+        self.assertEqual(self.types("class A:\n def value(self): return 1\nclass B(A):\n def value(self): return 'x'\ndef f(): return B().value()"), ["str"])
+
+    def test_class_c3(self):
+        code=("class A:\n def value(self): return 1\nclass B(A): pass\n"
+              "class C(A):\n def value(self): return 'x'\nclass D(B,C): pass\ndef f(): return D().value()")
+        self.assertEqual(self.types(code), ["str"])
+
+    def test_class_receiver_union(self):
+        code="class A:\n def value(self): return 1\nclass B:\n def value(self): return 'x'\ndef f(x): return (A() if x else B()).value()"
+        self.assertEqual(self.types(code), ["int","str"])
+
+    def test_class_context_sensitive_method(self):
+        code="class A:\n def value(self,x): return x\ndef f(): return A().value(1)"
+        self.assertEqual(self.types(code), ["int"])
+
+    def test_class_dynamic_self_dispatch(self):
+        code="class A:\n def value(self): return self.other()\n def other(self): return 1\nclass B(A):\n def other(self): return 'x'\ndef f(): return B().value()"
+        self.assertEqual(self.types(code), ["str"])
+
+    def test_class_decorated_unmodeled(self):
+        self.assertIsNone(self.types("class A:\n @property\n def value(self): return 1\ndef f(): return A().value"))
+
+    def test_class_custom_new_unmodeled(self):
+        self.assertIsNone(self.types("class A:\n def __new__(cls): return 1\ndef f(): return A()"))
+
+    def test_class_mutation_unmodeled(self):
+        self.assertIsNone(self.types("class A:\n def value(self): return 1\nA.value=external\ndef f(): return A().value()"))
+
+    def test_class_external_base_unmodeled(self):
+        self.assertIsNone(self.types("class A(External): pass\ndef f(): return A()"))
+
+    def test_class_cross_module(self):
+        self.assertEqual(self.types("from other import A\ndef f(): return A().value()", "f",
+                                    ("other.py","class A:\n def value(self): return 1")), ["int"])
+
+    def test_class_cross_module_mutation_unmodeled(self):
+        self.assertIsNone(self.types("from other import A\nA.value=external\ndef f(): return A().value()", "f",
+                                    ("other.py","class A:\n def value(self): return 1")))
+
+    def test_class_unrelated_mutation_does_not_block(self):
+        self.assertEqual(self.types("external.attr=1\nclass A:\n def value(self): return 1\ndef f(): return A().value()"), ["int"])
+
+    def test_recursive_worklist_preserves_unrelated_summaries(self):
+        code="def f(x):\n if x: return 1\n return f(x)+1\n" + "\n".join(
+            f"def stable_{i}():\n a=1\n return a" for i in range(40))
+        report=analyze(code,budget=350).report()
+        self.assertFalse(report["budget_exhausted"])
+        self.assertTrue(all(r["return_types"]==["int"] for r in report["functions"]))

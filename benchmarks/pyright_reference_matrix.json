@@ -2345,6 +2345,47 @@
         "int"
       ],
       "status": "known"
+    },
+    "recursive-000": {
+      "types": null,
+      "status": "missing"
+    },
+    "recursive-001": {
+      "types": null,
+      "status": "missing"
+    },
+    "recursive-002": {
+      "types": null,
+      "status": "missing"
+    },
+    "recursive-003": {
+      "types": null,
+      "status": "unknown"
+    },
+    "nominal-dispatch-000": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "nominal-dispatch-001": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "nominal-dispatch-002": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "nominal-dispatch-003": {
+      "types": [
+        "int",
+        "str"
+      ],
+      "status": "known"
     }
   }
 }

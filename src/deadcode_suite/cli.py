@@ -52,6 +52,8 @@ def parse_args(argv=None):
                         help="semantic evaluation step limit (default 5000)")
     parser.add_argument("--semantic-depth", type=int, default=None, metavar="DEPTH",
                         help="semantic call depth limit (default 8)")
+    parser.add_argument("--semantic-graph", action="store_true",
+                        help="correlate semantic calls with the static call graph")
     parser.add_argument("--repeat", type=int, default=3, help="timed repetitions for profile")
     parser.add_argument("--format", choices=("text", "json", "sarif"), default="text")
     parser.add_argument("--fail-on", choices=(*SEVERITIES, "never"), default="high")
@@ -75,7 +77,7 @@ def parse_args(argv=None):
     parser.add_argument("--cache-dir", metavar="DIR", help="trusted private cache directory outside scan root")
     parser.add_argument("--offline", action="store_true", help="never refresh the OSV advisory cache over the network")
     args = parser.parse_args(argv)
-    if args.semantic_budget is not None or args.semantic_depth is not None:
+    if args.semantic_budget is not None or args.semantic_depth is not None or args.semantic_graph:
         if args.command != "semantic":
             parser.error("semantic limits require semantic command")
         if ((args.semantic_budget is not None and not 1 <= args.semantic_budget <= 1000000)
@@ -247,7 +249,7 @@ def main(argv=None) -> int:
         if args.command == "semantic":
             from dataclasses import asdict
             result, errors = analyzer.semantic(budget=args.semantic_budget or 5000,
-                                               depth=args.semantic_depth or 8)
+                                               depth=args.semantic_depth or 8, include_graph=args.semantic_graph)
             result["errors"] = [asdict(error) for error in errors]
             if args.format == "json":
                 print(json.dumps(result, indent=2, ensure_ascii=True))

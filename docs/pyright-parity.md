@@ -20,9 +20,10 @@ is copied and Pyright is not a runtime dependency.
 | isinstance | known exact builtin types; no nominal subclass narrowing for unknowns |
 | Iteration and loop-carried assignments | finite tuples/direct lists/range and bounded known conditions |
 | Coroutine call / await | direct resolvable async functions; awaited result separate |
+| Recursive return summaries | bounded contextual fixed point with dependency invalidation; unresolved cycles stay incomplete |
 | Generators | distinguish generator and async generator call objects; yielded type not inferred |
 | Generic containers, protocols, type variables | not implemented |
-| Class hierarchies, dynamic dispatch, overload resolution | existing points-to engine is separate; integration pending |
+| Class hierarchies and dynamic dispatch | plain project-class subset reuses the C3 index; general object mutation and overloads pending |
 | Closures, decorators, exceptions, framework models | pending |
 | Full type-checking diagnostics and LSP integration | out of current semantic preview scope |
 
@@ -34,16 +35,16 @@ python benchmarks/run_semantic_matrix.py --strict
 python benchmarks/pyright_semantic_parity.py --strict
 ```
 
-389 deterministic rule-labelled cases over 15 families, including 15 explicit
+397 deterministic rule-labelled cases over 17 families, including 15 explicit
 unknown controls. Labels are derived from Python builtin semantics and manually
-specified flow templates, not analyzer output. These are not 389 independent
+specified flow templates, not analyzer output. These are not 397 independent
 third-party programs. No target is executed. The corpus generator is committed
 and the exact frozen JSON is used by both scanners.
 
-Native: 389 / 389 labels. Pyright: 379 / 389 labels after normalizing literal
-types to builtin names. All 389 reference observations were present and
-normalizable. Pyright additionally reported 15 type diagnostics on intentionally
-invalid or unresolved inputs. The 10 differences are retained in
+Native: 397 / 397 labels. Pyright: 383 / 397 labels after normalizing literal
+types to builtin names. Three recursive probes did not yield a parsed reference
+observation and are explicitly counted as missing. Pyright additionally reported
+16 diagnostics. All 14 differences are retained in
 `benchmarks/competitive/results-pyright-matrix-dev12.json`. These include
 Pyright's broader loop union, a default return of Unknown | None, and concrete
 types on deliberately unsupported or invalid native controls. They are not 10

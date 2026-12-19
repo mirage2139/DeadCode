@@ -75,6 +75,21 @@ for body in [
 ]:
     add("unknown", "def probe():\n    "+body+"\n", None)
 
+# Recursion and nominal dispatch controls added before running either tool.
+add("recursive", "def probe(flag):\n    if flag: return 1\n    return probe(flag)\n", ["int"])
+add("recursive", "def probe(flag):\n    if flag: return 'x'\n    return probe(flag)\n", ["str"])
+add("recursive", "def probe(flag):\n    if flag: return 1\n    return probe(flag)+1\n", ["int"])
+add("recursive", "def probe(flag):\n    if flag: return 1\n    return other(flag)\n",
+    ["int","str"], prefix="def other(flag):\n    if flag: return 'x'\n    return probe(flag)\n")
+add("nominal-dispatch", "def probe():\n    return A().value()\n", ["int"],
+    prefix="class A:\n    def value(self): return 1\n")
+add("nominal-dispatch", "def probe():\n    return B().value()\n", ["int"],
+    prefix="class A:\n    def value(self): return 1\nclass B(A): pass\n")
+add("nominal-dispatch", "def probe():\n    return B().value()\n", ["str"],
+    prefix="class A:\n    def value(self): return 1\nclass B(A):\n    def value(self): return 'x'\n")
+add("nominal-dispatch", "def probe(flag):\n    return (A() if flag else B()).value()\n",
+    ["int","str"], prefix="class A:\n    def value(self): return 1\nclass B:\n    def value(self): return 'x'\n")
+
 # Keep all cases: no cherry-picking based on a scanner's output.
 if __name__ == "__main__":
     text = "{\n  \"schema\": 1,\n  \"cases\": [\n" + ",\n".join(

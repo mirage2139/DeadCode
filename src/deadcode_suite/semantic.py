@@ -9,12 +9,13 @@ from dataclasses import dataclass
 from .resolution import global_bindings, module_name, lexical_nodes
 
 
-from .abstract_values import (Value, UNKNOWN, known, constant, join_all, truth,
+from .abstract_values import (Value, UNKNOWN, BOTTOM, known, constant, join_all, truth,
                               tuple_value, binary, unary, compare, subscript, MAX_ITEMS)
 
 
 @dataclass
 class Function:
+    key: str
     source: object
     node: ast.FunctionDef
     bindings: dict
@@ -32,19 +33,61 @@ class Semantic:
         self.functions = {}
         self.memo = {}
         self.active = set()
+        self.stack = []
+        self.dependents = {}
+        self.approximation = {}
+        self.cycles = set()
+        self.observed_calls = set()
         self.steps = 0
         self.limited = False
         self.limit_reasons = set()
         counts = Counter(module_name(s.path) for s in sources)
+        from .points import index_classes, qualified
+        self.class_index = index_classes(sources)
+        modified = set()
+        class_keys = {cls.rpartition(".")[0]+":"+cls.rpartition(".")[2]: None
+                      for cls in self.class_index.classes}
+        for source in sources:
+            bindings = global_bindings(module_name(source.path), source, class_keys)
+            for item in lexical_nodes(source.tree.body):
+                if isinstance(item, ast.Attribute) and isinstance(item.ctx, (ast.Store, ast.Del)):
+                    owner = qualified(item.value, bindings)
+                    if owner in self.class_index.classes:
+                        modified.add(owner)
+        # Exact nominal receiver inference initially supports only plain class
+        # bodies and implicit object construction. Reuse the existing C3 MRO.
+        simple = set()
+        for cls, (source, node) in self.class_index.classes.items():
+            if cls in modified or cls != f"{module_name(source.path)}.{node.name}":
+                continue
+            if any(not (isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Pass))
+                        or isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant)
+                        and isinstance(item.value.value, str)) for item in node.body):
+                continue
+            if any(isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
+                   and (item.decorator_list or item.name.startswith("__"))
+                   for item in node.body):
+                continue
+            # Explicit attribute mutation can change dispatch; omit this class
+            # family instead of assuming immutable methods.
+            if any(isinstance(item, ast.Attribute) and isinstance(item.ctx, (ast.Store, ast.Del))
+                   for item in ast.walk(node)):
+                continue
+            simple.add(cls)
+        self.classes = {cls for cls in simple if set(self.class_index.mro[cls]) <= simple}
         for source in sources:
             name = module_name(source.path)
             if not name or counts[name] != 1:
                 continue
             candidates = {f"{name}:{n.name}": n for n in source.tree.body
                           if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and not n.decorator_list}
-            bindings = global_bindings(name, source, candidates)
-            for key, node in candidates.items():
-                if bindings.get(node.name) != f"{name}.{node.name}":
+            class_bindings = {f"{name}:{cls.rsplit('.',1)[1]}": None for cls in self.classes
+                              if cls.rpartition(".")[0] == name}
+            bindings = global_bindings(name, source, {**candidates, **class_bindings})
+            methods = {key: node for key, (owner_source, node, cls) in self.class_index.methods.items()
+                       if owner_source is source and cls in self.classes}
+            for key, node in {**candidates, **methods}.items():
+                if key not in methods and bindings.get(node.name) != f"{name}.{node.name}":
                     continue
                 args = node.args
                 names = {a.arg for a in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
@@ -80,7 +123,7 @@ class Semantic:
                         pass
                 generator = any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in lexical_nodes(node.body))
                 kind = ("async_generator" if generator else "coroutine") if isinstance(node, ast.AsyncFunctionDef) else ("generator" if generator else "function")
-                self.functions[key] = Function(source, node, bindings, names, builtins, kind)
+                self.functions[key] = Function(key, source, node, bindings, names, builtins, kind)
 
     def limit(self, reason):
         self.limited = True
@@ -93,6 +136,8 @@ class Semantic:
         self.steps += 1
 
     def call(self, key, values, depth=0, keywords=None, *, awaited=False):
+        if any(value == BOTTOM for value in values) or any(value == BOTTOM for value in (keywords or {}).values()):
+            return BOTTOM
         if depth >= self.depth:
             self.limit("call-depth")
             return UNKNOWN
@@ -129,12 +174,15 @@ class Semantic:
         elif awaited:
             return UNKNOWN
         cache_key = (key, tuple(sorted(env.items())), awaited)
+        if self.stack:
+            self.dependents.setdefault(cache_key, set()).add(self.stack[-1])
         if cache_key in self.memo:
             return self.memo[cache_key]
         if cache_key in self.active:
-            self.limit("recursive-context")
-            return UNKNOWN
+            self.cycles.add(cache_key)
+            return self.approximation.get(cache_key, BOTTOM)
         self.active.add(cache_key)
+        self.stack.append(cache_key)
         try:
             returns, pending = self.block(fn.node.body, env, fn, depth)
             if pending is not None:
@@ -146,7 +194,10 @@ class Semantic:
             self.limit("python-recursion")
             result = UNKNOWN
         finally:
+            self.stack.pop()
             self.active.remove(cache_key)
+        if cache_key in self.approximation:
+            result = self.approximation[cache_key].join(result)
         self.memo[cache_key] = result
         return result
 
@@ -161,12 +212,19 @@ class Semantic:
                 return tuple_value([self.expression(e, env, fn, depth) for e in node.elts])
             return known("tuple")
         if isinstance(node, (ast.List, ast.Dict, ast.Set)):
+            children = [*node.keys, *node.values] if isinstance(node, ast.Dict) else node.elts
+            for child in children:
+                if child is not None and self.expression(child, env, fn, depth) == BOTTOM:
+                    return BOTTOM
             return known(type(node).__name__.lower())
         if isinstance(node, ast.Subscript):
             return subscript(self.expression(node.value, env, fn, depth),
                              self.expression(node.slice, env, fn, depth))
         if isinstance(node, ast.IfExp):
-            condition = truth(self.expression(node.test, env, fn, depth))
+            tested = self.expression(node.test, env, fn, depth)
+            if tested == BOTTOM:
+                return BOTTOM
+            condition = truth(tested)
             if condition is not None:
                 return self.expression(node.body if condition else node.orelse, env, fn, depth)
             return self.expression(node.body, env, fn, depth).join(
@@ -174,6 +232,8 @@ class Semantic:
         if isinstance(node, ast.BoolOp):
             result = self.expression(node.values[0], env, fn, depth)
             for operand in node.values[1:]:
+                if result == BOTTOM:
+                    return BOTTOM
                 condition = truth(result)
                 if condition is not None:
                     if condition == isinstance(node.op, ast.Or):
@@ -204,6 +264,8 @@ class Semantic:
             if (not awaited and isinstance(target, ast.Name) and target.id in fn.builtin_names
                     and target.id == "len" and len(node.args) == 1 and not node.keywords):
                 value = self.expression(node.args[0], env, fn, depth)
+                if value == BOTTOM:
+                    return BOTTOM
                 if value.items is not None:
                     return constant(len(value.items))
                 if value.literal is not None and value.literal[0] in {"str", "bytes"}:
@@ -214,6 +276,8 @@ class Semantic:
             if (not awaited and isinstance(target, ast.Name) and target.id == "isinstance"
                     and target.id in fn.builtin_names and len(node.args) == 2 and not node.keywords):
                 value = self.expression(node.args[0], env, fn, depth)
+                if value == BOTTOM:
+                    return BOTTOM
                 classes = node.args[1].elts if isinstance(node.args[1], ast.Tuple) else [node.args[1]]
                 if all(isinstance(c, ast.Name) and c.id in fn.builtin_names
                        and c.id in {"int","str","bool","float","bytes","tuple","list","set","dict"} for c in classes):
@@ -227,6 +291,26 @@ class Semantic:
                             return constant(False)
                     return known("bool")
                 return UNKNOWN
+            # Known receiver inference uses the same class/MRO index as the
+            # may-call graph. No dispatch for unknown receiver objects.
+            if isinstance(target, ast.Attribute):
+                receiver = self.expression(target.value, env, fn, depth)
+                if receiver == BOTTOM:
+                    return BOTTOM
+                if receiver.types and receiver.types <= self.classes:
+                    values = [self.expression(a, env, fn, depth) for a in node.args]
+                    keywords = {kw.arg: self.expression(kw.value, env, fn, depth) for kw in node.keywords}
+                    if len(keywords) != len(node.keywords):
+                        return UNKNOWN
+                    results = []
+                    for cls in sorted(receiver.types):
+                        callee = self.class_index.method(cls, target.attr)
+                        if callee not in self.functions:
+                            return UNKNOWN
+                        if all(v != BOTTOM for v in (*values, *keywords.values())):
+                            self.observed_calls.add((fn.key, callee, node.lineno))
+                        results.append(self.call(callee, [known(cls), *values], depth+1, keywords, awaited=awaited))
+                    return join_all(results)
             parts = []
             while isinstance(target, ast.Attribute):
                 parts.append(target.attr)
@@ -234,12 +318,17 @@ class Semantic:
             if (isinstance(target, ast.Name) and target.id not in fn.local_names
                     and target.id in fn.bindings):
                 dotted = ".".join([fn.bindings[target.id], *reversed(parts)])
+                if dotted in self.classes and not node.args and not node.keywords and not awaited:
+                    return known(dotted)
                 module, _, name = dotted.rpartition(".")
                 values = [self.expression(a, env, fn, depth) for a in node.args]
                 keywords = {kw.arg: self.expression(kw.value, env, fn, depth) for kw in node.keywords}
                 if len(keywords) != len(node.keywords):
                     return UNKNOWN
-                return self.call(f"{module}:{name}", values, depth+1, keywords, awaited=awaited)
+                callee = f"{module}:{name}"
+                if callee in self.functions and all(v != BOTTOM for v in (*values, *keywords.values())):
+                    self.observed_calls.add((fn.key, callee, node.lineno))
+                return self.call(callee, values, depth+1, keywords, awaited=awaited)
         return UNKNOWN
 
     @staticmethod
@@ -313,12 +402,17 @@ class Semantic:
                 if node.value is None:
                     return [UNKNOWN], None
                 value = self.expression(node.value, env, fn, depth)
+                if value == BOTTOM:
+                    return returns, None
                 if not all(self.assign(target, value, env) for target in targets):
                     return [UNKNOWN], None
                 continue
             if isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
-                env[node.target.id] = binary(node.op, env.get(node.target.id, UNKNOWN),
-                                             self.expression(node.value, env, fn, depth))
+                value = binary(node.op, env.get(node.target.id, UNKNOWN),
+                               self.expression(node.value, env, fn, depth))
+                if value == BOTTOM:
+                    return returns, None
+                env[node.target.id] = value
                 continue
             if isinstance(node, ast.For):
                 items = self.bounded_iterable(node.iter, env, fn, depth)
@@ -326,6 +420,8 @@ class Semantic:
                     return [UNKNOWN], None
                 for item in items:
                     self.tick()
+                    if item == BOTTOM:
+                        return returns, None
                     if not self.assign(node.target, item, env):
                         return [UNKNOWN], None
                     values, env = self.block(node.body, env, fn, depth)
@@ -339,7 +435,10 @@ class Semantic:
                 continue
             if isinstance(node, ast.While):
                 for _ in range(MAX_ITEMS + 1):
-                    condition = truth(self.expression(node.test, env, fn, depth))
+                    tested = self.expression(node.test, env, fn, depth)
+                    if tested == BOTTOM:
+                        return returns, None
+                    condition = truth(tested)
                     if condition is False:
                         break
                     if condition is None:
@@ -357,7 +456,10 @@ class Semantic:
                     return returns, None
                 continue
             if isinstance(node, ast.If):
-                condition = truth(self.expression(node.test, env, fn, depth))
+                tested = self.expression(node.test, env, fn, depth)
+                if tested == BOTTOM:
+                    return returns, None
+                condition = truth(tested)
                 branches = [(True, node.body), (False, node.orelse)] if condition is None else [
                     (condition, node.body if condition else node.orelse)]
                 # Continue each feasible branch separately to preserve
@@ -380,22 +482,79 @@ class Semantic:
             return [UNKNOWN], None
         return returns, env
 
-    def report(self):
+    def _rows(self):
         rows = []
         for key, fn in sorted(self.functions.items()):
             args = fn.node.args
             value = self.call(key, [UNKNOWN] * len((*args.posonlyargs, *args.args)),
                               keywords={a.arg: UNKNOWN for a in args.kwonlyargs})
             row = {"function": key, "path": fn.source.path, "line": fn.node.lineno,
-                   "return_types": sorted(value.types) if value.types is not None else None,
+                   "return_types": sorted(value.types) if value.types else None,
                    "kind": fn.kind}
             if fn.kind == "coroutine":
                 awaited = self.call(key, [UNKNOWN] * len((*args.posonlyargs, *args.args)),
                                     keywords={a.arg: UNKNOWN for a in args.kwonlyargs}, awaited=True)
-                row["awaited_return_types"] = sorted(awaited.types) if awaited.types is not None else None
+                row["awaited_return_types"] = sorted(awaited.types) if awaited.types else None
             rows.append(row)
+        return rows
+
+    def report(self):
+        # Re-evaluate contextual summaries until the observed recursive entries
+        # stop growing. The same global step/depth limits cover every round.
+        rows = []
+        rounds = 0
+        resolved = 0
+        self.memo.clear()
+        self.approximation.clear()
+        self.dependents.clear()
+        self.observed_calls.clear()
+        for rounds in range(1, 9):
+            self.cycles.clear()
+            rows = self._rows()
+            if not self.cycles:
+                break
+            next_approx = dict(self.approximation)
+            for key in self.cycles:
+                previous = self.approximation.get(key, BOTTOM)
+                next_approx[key] = previous.join(self.memo.get(key, UNKNOWN))
+            if next_approx == self.approximation:
+                resolved = sum(value.types is not None and value != BOTTOM
+                               for value in next_approx.values())
+                if resolved != len(next_approx):
+                    self.limit("recursive-context")
+                break
+            # Invalidate only recursive entries and contextual callers that
+            # depend on them, including mutual recursion. Unrelated summaries
+            # retain their memoized results and do not consume the next round.
+            changed = {key for key, value in next_approx.items()
+                       if self.approximation.get(key) != value}
+            pending = list(changed)
+            while pending:
+                key = pending.pop()
+                for caller in self.dependents.get(key, ()):
+                    if caller not in changed:
+                        changed.add(caller)
+                        pending.append(caller)
+            for key in changed:
+                self.memo.pop(key, None)
+            self.approximation = next_approx
+            if self.steps >= self.budget:
+                self.limit("recursive-context")
+                break
+        else:
+            self.limit("recursive-context")
+            self.limit("fixed-point-rounds")
+            # An unstable approximation is not a sound completed summary.
+            for row in rows:
+                row["return_types"] = None
+                if "awaited_return_types" in row:
+                    row["awaited_return_types"] = None
         return {"functions": rows, "steps": self.steps, "budget_exhausted": self.limited,
-                "limit_reasons": sorted(self.limit_reasons), "experimental": True}
+                "limit_reasons": sorted(self.limit_reasons), "fixed_point_rounds": rounds,
+                "recursive_contexts_resolved": resolved,
+                "observed_calls": [{"caller": a, "callee": b, "line": line}
+                                   for a, b, line in sorted(self.observed_calls)],
+                "experimental": True}
 
 
 class BudgetExceeded(Exception):

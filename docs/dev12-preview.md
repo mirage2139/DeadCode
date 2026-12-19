@@ -88,3 +88,35 @@ The report exposes `limit_reasons` (step-budget, call-depth, recursive-context,
 python-recursion or loop-iterations). The historical `budget_exhausted` boolean
 is preserved and still means a limit prevented complete exploration. Recursion
 is not treated as successful coverage.
+
+
+## Third increment: recursive summaries and graph evidence
+
+The finite abstract domain now includes an internal bottom value representing
+no normal result in the current approximation (not the same as unknown).
+Recursive re-entry seeds from this value and iterates growing contextual
+summaries. A reverse dependency worklist invalidates contextual callers rather
+than rescanning independent functions. A limit is retained for unresolved
+bottom/unknown cycles, exhausted step/depth budgets, and unsteady results after
+eight rounds. This does not prove termination.
+
+Plain project classes without custom constructors, decorators, special methods,
+or explicit modeled attribute mutation reuse the existing C3 MRO index.
+Direct no-argument construction, exact receiver union, inherited/overridden
+methods, and context-aware self dispatch are supported. External bases and
+unmodeled mutation remain excluded. Dynamic monkey patching is not modeled.
+
+```sh
+deadcode-suite semantic . --semantic-graph --format json
+```
+
+This opt-in path correlates semantic call observations accumulated during
+abstract exploration with static may-call graph pairs and attaches callee
+summaries. Neither missing edges nor unknown types suppress security findings.
+This is evidence integration, not a fully unified CFG/SSA/taint engine.
+
+The matrix now has 397 cases over 17 families, including four recursive and
+four nominal-dispatch probes. Native matched all 397; Pyright matched 383
+under the existing normalization, with three missing observations retained as
+differences. The entire suite has 701 passing tests. The release version
+remains dev11 pending functional completion.

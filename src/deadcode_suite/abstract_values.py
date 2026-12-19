@@ -11,6 +11,10 @@ class Value:
     items: tuple["Value", ...] | None = None
 
     def join(self, other):
+        if self == BOTTOM:
+            return other
+        if other == BOTTOM:
+            return self
         if self.types is None or other.types is None:
             return UNKNOWN
         items = None
@@ -21,6 +25,7 @@ class Value:
 
 
 UNKNOWN = Value()
+BOTTOM = Value(frozenset())  # no normal result in current approximation
 MAX_ITEMS = 32
 
 
@@ -39,6 +44,8 @@ def constant(value):
 
 
 def tuple_value(items):
+    if any(v == BOTTOM for v in items):
+        return BOTTOM
     if len(items) > MAX_ITEMS:
         return known("tuple")
     # Bound expanded shape size, including repeated aliases, before memo hashing.
@@ -58,7 +65,7 @@ def join_all(values):
     result = None
     for value in values:
         result = value if result is None else result.join(value)
-    return UNKNOWN if result is None else result
+    return BOTTOM if result is None else result
 
 
 def truth(value):
@@ -80,6 +87,8 @@ ORDER = {ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE
 
 
 def binary(op, left, right):
+    if left == BOTTOM or right == BOTTOM:
+        return BOTTOM
     if left.types is None or right.types is None:
         return UNKNOWN
     kind = type(op)
@@ -118,6 +127,8 @@ def binary(op, left, right):
 
 
 def unary(op, value):
+    if value == BOTTOM:
+        return BOTTOM
     if isinstance(op, ast.Not):
         condition = truth(value)
         return known("bool") if condition is None else constant(not condition)
@@ -137,6 +148,8 @@ def unary(op, value):
 
 
 def compare(op, left, right):
+    if left == BOTTOM or right == BOTTOM:
+        return BOTTOM
     if isinstance(op, (ast.Is, ast.IsNot)):
         if left.literal is not None and right.literal is not None:
             a, b = left.literal[1], right.literal[1]
@@ -162,6 +175,8 @@ def compare(op, left, right):
 
 
 def subscript(value, index):
+    if value == BOTTOM or index == BOTTOM:
+        return BOTTOM
     if index.literal is None or index.literal[0] not in INTLIKE:
         return UNKNOWN
     i = index.literal[1]

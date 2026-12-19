@@ -399,5 +399,8 @@ version and default audit behavior remain dev11. See
 [design, limitations and release criteria](docs/dev12-preview.md).
 
 The optional [Pyright semantic reference gate](docs/pyright-parity.md) checks the
-389-case native matrix against a pinned external type checker without making it
+397-case native matrix against a pinned external type checker without making it
 a runtime dependency.
+
+Use `deadcode-suite semantic . --semantic-graph --format json` to correlate
+abstract call observations with the independent static call graph.

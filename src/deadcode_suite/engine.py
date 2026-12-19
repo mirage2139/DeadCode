@@ -52,11 +52,17 @@ class Analyzer:
             self._graph_cache = (key, graph)
         return graph
 
-    def semantic(self, *, budget=5000, depth=8):
-        """Experimental return-type summaries; never executes target code."""
+    def semantic(self, *, budget=5000, depth=8, include_graph=False):
+        """Experimental return types and optional call-graph evidence."""
         from .semantic import Semantic
         sources, errors = discover(self.root, self.config, self.cache)
-        return Semantic(sources, budget=budget, depth=depth).report(), tuple(errors)
+        report = Semantic(sources, budget=budget, depth=depth).report()
+        if include_graph:
+            graph = self._graph(sources, errors)
+            from .semantic_graph import correlate_calls
+            report["graph_evidence"] = correlate_calls(report, graph)
+            errors = tuple(errors) + graph.errors
+        return report, tuple(errors)
 
     def flow(self):
         sources, errors = discover(self.root, self.config, self.cache)

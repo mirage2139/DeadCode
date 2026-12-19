@@ -1,17 +1,17 @@
 {
   "reference": "Pyright",
   "version": "1.1.414",
-  "cases": 389,
-  "reference_matched": 379,
-  "native_matched": 389,
-  "reference_missing": 0,
+  "cases": 397,
+  "reference_matched": 383,
+  "native_matched": 397,
+  "reference_missing": 3,
   "reference_unsupported": 0,
   "reference_diagnostics": {
-    "filesAnalyzed": 389,
-    "errorCount": 15,
+    "filesAnalyzed": 397,
+    "errorCount": 16,
     "warningCount": 0,
-    "informationCount": 389,
-    "timeInSec": 0.881
+    "informationCount": 394,
+    "timeInSec": 0.855
   },
   "differences": [
     {
@@ -136,6 +136,51 @@
         "int"
       ],
       "reference_status": "known",
+      "reference_match": false,
+      "native_match": true
+    },
+    {
+      "id": "recursive-000",
+      "expected": [
+        "int"
+      ],
+      "reference_raw": null,
+      "reference_types": null,
+      "reference_status": "missing",
+      "reference_match": false,
+      "native_match": true
+    },
+    {
+      "id": "recursive-001",
+      "expected": [
+        "str"
+      ],
+      "reference_raw": null,
+      "reference_types": null,
+      "reference_status": "missing",
+      "reference_match": false,
+      "native_match": true
+    },
+    {
+      "id": "recursive-002",
+      "expected": [
+        "int"
+      ],
+      "reference_raw": null,
+      "reference_types": null,
+      "reference_status": "missing",
+      "reference_match": false,
+      "native_match": true
+    },
+    {
+      "id": "recursive-003",
+      "expected": [
+        "int",
+        "str"
+      ],
+      "reference_raw": "Unknown | Literal[1, 'x']",
+      "reference_types": null,
+      "reference_status": "unknown",
       "reference_match": false,
       "native_match": true
     }

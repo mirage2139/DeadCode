@@ -389,6 +389,14 @@
     {"id": "unknown-011", "family": "unknown", "source": "def probe():\n    return len(unknown)\n", "expected": null},
     {"id": "unknown-012", "family": "unknown", "source": "def probe():\n    return (1,) + unknown\n", "expected": null},
     {"id": "unknown-013", "family": "unknown", "source": "def probe():\n    return unknown[0]\n", "expected": null},
-    {"id": "unknown-014", "family": "unknown", "source": "def probe():\n    return (lambda x: x)(1)\n", "expected": null}
+    {"id": "unknown-014", "family": "unknown", "source": "def probe():\n    return (lambda x: x)(1)\n", "expected": null},
+    {"id": "recursive-000", "family": "recursive", "source": "def probe(flag):\n    if flag: return 1\n    return probe(flag)\n", "expected": ["int"]},
+    {"id": "recursive-001", "family": "recursive", "source": "def probe(flag):\n    if flag: return 'x'\n    return probe(flag)\n", "expected": ["str"]},
+    {"id": "recursive-002", "family": "recursive", "source": "def probe(flag):\n    if flag: return 1\n    return probe(flag)+1\n", "expected": ["int"]},
+    {"id": "recursive-003", "family": "recursive", "source": "def other(flag):\n    if flag: return 'x'\n    return probe(flag)\ndef probe(flag):\n    if flag: return 1\n    return other(flag)\n", "expected": ["int", "str"]},
+    {"id": "nominal-dispatch-000", "family": "nominal-dispatch", "source": "class A:\n    def value(self): return 1\ndef probe():\n    return A().value()\n", "expected": ["int"]},
+    {"id": "nominal-dispatch-001", "family": "nominal-dispatch", "source": "class A:\n    def value(self): return 1\nclass B(A): pass\ndef probe():\n    return B().value()\n", "expected": ["int"]},
+    {"id": "nominal-dispatch-002", "family": "nominal-dispatch", "source": "class A:\n    def value(self): return 1\nclass B(A):\n    def value(self): return 'x'\ndef probe():\n    return B().value()\n", "expected": ["str"]},
+    {"id": "nominal-dispatch-003", "family": "nominal-dispatch", "source": "class A:\n    def value(self): return 1\nclass B:\n    def value(self): return 'x'\ndef probe(flag):\n    return (A() if flag else B()).value()\n", "expected": ["int", "str"]}
   ]
 }

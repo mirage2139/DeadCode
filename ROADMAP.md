@@ -85,9 +85,13 @@ Milestones are proposals, not delivery dates or existing features.
   CFG, taint and security analyses.
 - [ ] Complete framework-specific semantics and interprocedural data flow tests.
 - [x] Reach at least 300 automated tests and 300 labeled semantic scenarios
-  (666 tests including 389 rule-labelled matrix cases; not a third-party corpus).
+  (701 tests including 397 rule-labelled matrix cases; not a third-party corpus).
 - [x] Add pinned Pyright 1.1.414 scoped reference inventory, normalized parity
   matrix, and CI validation of reference differences.
+- [x] Resolve supported recursive contexts with a bounded dependency worklist;
+  integrate plain-class C3 dispatch and optional call-graph evidence.
+- [ ] Extend recursive convergence to unresolved contexts, full points-to and
+  CFG/taint propagation; retain incomplete status for unsupported cases.
 - [ ] Compare against Pyright, Mypy, Pylint, Semgrep, and CodeQL if available;
   run on real repositories including fin, record memory/time and verify no
   regressions, Bandit coverage, and all CI jobs before the dev12 version bump.

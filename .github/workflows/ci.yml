@@ -25,6 +25,7 @@ jobs:
       - run: deadcode-suite --version
       - run: deadcode-suite audit src --format json --fail-on high
       - run: deadcode-suite benchmark
+      - run: python test_broken_project/run_benchmark.py --strict
   build:
     runs-on: ubuntu-latest
     steps:

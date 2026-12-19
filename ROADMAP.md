@@ -18,7 +18,8 @@
 - [x] Local allocation-site aliases, single-inheritance method lookup and method call graph edges.
 - [x] Initial literal container slots and Boolean-edge refinement.
 - [x] Selected call-site-sensitive allocation identities, direct local imports and callback contexts.
-- [ ] General interprocedural points-to, richer dynamic dispatch and full lexical import semantics.
+- [x] Bounded interprocedural call-graph may-types, class-wide field joins, explicit context-manager CFG, and selected nested scope/async resolution.
+- [ ] General interprocedural points-to, richer dynamic dispatch, closure cells and full lexical import semantics.
 - Better module resolution, explicit entry points, framework-aware exclusions.
 - [x] Process-local incremental parse/CFG/index reuse, report baselines and Git changed-file views.
 - [x] SARIF 2.1.0 export and schema validation.

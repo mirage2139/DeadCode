@@ -7,7 +7,7 @@ environment diagnostics and repository checks into a single read-only report.
 It is an early independent project, not a distribution of the existing
 [deadcode](https://pypi.org/project/deadcode/) package.
 
-> Status: pre-alpha (`0.1.0.dev8`). Install from this repository, not from PyPI.
+> Status: pre-alpha (`0.1.0.dev9`). Install from this repository, not from PyPI.
 > Findings are review candidates, not proof of vulnerabilities or dead code.
 
 ## Quick start
@@ -106,8 +106,8 @@ deadcode-suite taint .\project --format json > taint.json
 The statement-level CFG has entry/exit nodes, conditional edges, loop back
 edges, break/continue and return/raise. Boolean literal branches are pruned.
 Ordinary try/except/else/finally has conservative exception dispatch and separate
-cleanup routes for normal and abrupt completion. With, match and exception groups
-remain opaque. DC109 flags modeled unreachable statements and avoids overlapping
+cleanup routes for normal and abrupt completion. With/async with model entry
+and exit paths; match and exception groups remain opaque. DC109 flags modeled unreachable statements and avoids overlapping
 DC102 locations. Default flow text places labeled edges beside source-ordered
 blocks and class-qualified scope names; `-v` expands reaching definition/use links, while `--plain` retains
 the detailed text layout. Block IDs are graph-local and can change between versions.
@@ -161,7 +161,7 @@ for finding in report.findings:
 
 Scope limits are detailed in [architecture](docs/architecture.md). Findings
 are hypotheses, not proof of exploitability. Dynamic dispatch, general interprocedural object identity, global state, general container
-mutation, nested functions, exception matching, arbitrary sanitizer contracts and
+mutation, arbitrary nested closures, exception matching, arbitrary sanitizer contracts and
 framework behavior are not fully modeled. Absence of findings is not assurance.
 
 `report.correlated()` returns tuples of related findings for display; it does not
@@ -189,7 +189,10 @@ deadcode-suite profile . --repeat 3 --format json
 deadcode-suite profile . --repeat 3 --incremental --timing-only
 ```
 
-Profile reports median wall time across repeated code/security/architecture scans,
+Profile defaults to repeated code/security/architecture scans; select identical checks with
+`--checks all` or `--checks code,security,architecture` on audit/scan/profile.
+Use the same `--environment` selection when comparing environment-dependent results.
+Profile reports median wall time,
 cold duration, incremental warm median/speedup, stage medians, percentages, AST node count, throughput and a separate tracemalloc peak (Python allocations, not process RSS). Use --timing-only to skip memory instrumentation. Incremental profiling keeps a process-local cache and reports the last timed pass cache statistics.
 It never imports target code. For same-input release comparisons use
 `benchmarks/compare_versions.py --baseline PATH_TO_BASELINE_SRC PROJECT` with trusted
@@ -227,7 +230,7 @@ confidence, severity, code flows and incomplete execution notifications; no
 source-context text is embedded. Use --output FILE (exclusive UTF-8 creation)
 for JSON/SARIF finding reports, especially in Windows PowerShell 5.1 where
 redirection may create UTF-16. Upload to code scanning separately.
-Baselines are version-specific; review and recreate a dev7 baseline for dev8.
+Baselines are version-specific; review and recreate older baselines for dev9.
 
 ```python
 from deadcode_suite import Analyzer, to_sarif, baseline_data, apply_baseline
@@ -325,6 +328,21 @@ Exit codes: **0** no findings at or above the selected severity, **1** threshold
 reached, **2** invalid input or incomplete analysis. Default threshold is high;
 use `--fail-on medium` or `--fail-on never` (which still returns 2 on errors).
 The JSON format includes a schema version, findings, errors and summary.
+
+## dev9: Interprocedural Intelligence Update
+
+- Structured CFG entry/exit for `with` and `async with`, including multiple
+  managers and conservative exception suppression paths.
+- Call graph may-types flow across calls, returns, local aliases and class fields;
+  local class annotations are hints, not runtime guarantees.
+- Selected async instance methods, directly nested functions and simple nested
+  classes; bounded taint specialization for concrete argument object types.
+- Shared audit/profile check selection, with legacy profile defaults preserved.
+- Broken Shop strict runner: 37 TP, 0 FP, 0 FN, 12/12 negative controls and 7/7
+  expected graph edges on the unchanged fixture. These are fixture-specific
+  results, not a general guarantee of vulnerability detection.
+
+See [dev9 design and limitations](docs/dev9.md).
 
 ## Development
 

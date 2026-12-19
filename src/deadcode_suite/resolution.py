@@ -118,3 +118,14 @@ def dotted(node, bindings, scope, module_table):
     return ".".join([node.id, *reversed(parts)])
 
 
+
+
+def scope_tables(table):
+    """Symbol tables keyed by unique source declaration name and line."""
+    result = {}
+    pending = list(table.get_children())
+    while pending:
+        child = pending.pop()
+        result[child.get_name(), child.get_lineno()] = child
+        pending.extend(child.get_children())
+    return result

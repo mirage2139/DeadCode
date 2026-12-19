@@ -50,13 +50,14 @@ The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, indep
   and clone finally per continuation target. Exceptional edges join pre- and
   post-statement state. Exception types, suppression, handler-name lifetime,
   expression-level exceptions, and overriding return values in finally
-  are not precisely modeled. With, match and try-star remain opaque.
+  are not precisely modeled. With/async with expand into entry and cleanup
+  paths; match and try-star remain opaque. See [dev9](dev9.md).
   Reaching definitions tracks simple name bindings and uses, not heap locations
   or path predicates. Budgets: 10,000 CFG blocks and 50,000 worklist transfers
   per scope. Duplicated finally blocks share source lines; unreachable reporting
   excludes a line if another modeled copy is reachable.
 - Security may-taint tracks values through CFGs and direct undecorated functions
-  plus selected plain top-level instance methods. The shared class index resolves
+  plus selected plain instance methods (including async) and direct nested functions. The shared class index resolves
   statically known project-local bases with C3 linearization and simple overrides. Allocation-
   site references are propagated through local name aliases, receiver fields and
   concrete list/tuple/dict slots. Weak heap writes preserve prior taint at a site;
@@ -97,8 +98,9 @@ The optional `Analyzer.run(on_stage=callback)` hook receives stage labels, indep
   may-points-to pass over local assignments and aliases adds possible call edges;
   lexical function references remain conservative roots. Method IDs use
   module.Class:method; legacy function IDs and JSON fields remain unchanged.
-  Heap-derived receiver edges, interprocedural factory references in the separate
-  Call Graph, dynamic dispatch, general local imports and nested functions are incomplete. Selected local import and callable-reference bindings follow CFG assignments; unresolved branches and dynamic imports may hide edges.
+  Bounded interprocedural argument/return types, class-wide field joins,
+  annotation hints and direct nested declarations extend receiver resolution.
+  Arbitrary heap identity, dynamic dispatch, general local imports and closure cells remain incomplete. Selected local import and callable-reference bindings follow CFG assignments; unresolved branches and dynamic imports may hide edges.
   The legacy unresolved total is partitioned into recognized builtins, imported
   external calls, constructors without modeled init, and dynamic/unresolved calls. Closed-world DC108 remains
   an opt-in review candidate, including methods.

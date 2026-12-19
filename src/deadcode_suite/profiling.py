@@ -8,16 +8,17 @@ from .engine import Analyzer
 from ._version import __version__
 
 
-def profile_project(path, repeat=3, *, incremental=False, timing_only=False):
+def profile_project(path, repeat=3, *, incremental=False, timing_only=False, checks=None, environment="auto"):
     if not 1 <= repeat <= 20:
         raise ValueError("repeat must be between 1 and 20")
     root = Path(path).resolve()
+    checks = tuple(checks) if checks is not None else ("code", "security", "architecture")
     timings, stages = [], {}
     report = None
-    analyzer = Analyzer(root, checks=["code", "security", "architecture"], incremental=incremental)
+    analyzer = Analyzer(root, checks=checks, environment=environment, incremental=incremental)
     for _ in range(repeat):
         if not incremental:
-            analyzer = Analyzer(root, checks=["code", "security", "architecture"])
+            analyzer = Analyzer(root, checks=checks, environment=environment)
         previous = None
         start = perf_counter()
         stamp = start
@@ -37,7 +38,7 @@ def profile_project(path, repeat=3, *, incremental=False, timing_only=False):
             raise ValueError("profile requires tracemalloc not already running")
         tracemalloc.start()
         try:
-            measured = Analyzer(root, checks=["code", "security", "architecture"]).run()
+            measured = Analyzer(root, checks=checks, environment=environment).run()
             _, peak = tracemalloc.get_traced_memory()
         finally:
             tracemalloc.stop()
@@ -45,7 +46,7 @@ def profile_project(path, repeat=3, *, incremental=False, timing_only=False):
     duration = median(timings)
     stage_total = sum(stage_medians.values()) or 1
     return {"version": __version__, "project": root.name, "repeat": repeat,
-            "python_files": report.files_analyzed, "findings": len(report.findings),
+            "checks": list(report.checks), "environment": environment, "python_files": report.files_analyzed, "findings": len(report.findings),
             "errors": len(report.errors), "complete": report.complete and measured.complete,
             "median_ms": median(timings), "samples_ms": timings,
             "cold_ms": timings[0],

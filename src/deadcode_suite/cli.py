@@ -46,6 +46,7 @@ def parse_args(argv=None):
     parser.add_argument("--version", action="version", version=release)
     parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", "graph", "flow", "taint", "benchmark", "profile", *CHECKS))
     parser.add_argument("path", nargs="?", default=".")
+    parser.add_argument("--checks", help="comma-separated check names or all (audit/scan/profile)")
     parser.add_argument("--repeat", type=int, default=3, help="timed repetitions for profile")
     parser.add_argument("--format", choices=("text", "json", "sarif"), default="text")
     parser.add_argument("--fail-on", choices=(*SEVERITIES, "never"), default="high")
@@ -68,6 +69,12 @@ def parse_args(argv=None):
     parser.add_argument("--output", metavar="FILE", help="create UTF-8 JSON/SARIF file (no overwrite)")
     parser.add_argument("--cache-dir", metavar="DIR", help="trusted private cache directory outside scan root")
     args = parser.parse_args(argv)
+    if args.checks is not None:
+        if args.command not in ("audit", "scan", "profile"):
+            parser.error("--checks requires audit, scan or profile")
+        args.checks = tuple(CHECKS) if args.checks == "all" else tuple(dict.fromkeys(x.strip() for x in args.checks.split(",")))
+        if not args.checks or set(args.checks) - set(CHECKS):
+            parser.error("--checks must be all or comma-separated: " + ", ".join(CHECKS))
     if args.output and (args.format not in ("json", "sarif") or args.command in ("graph", "flow", "profile", "benchmark")):
         parser.error("--output requires a JSON or SARIF finding report")
     if args.cache_dir and args.command not in ("audit", "scan", "security", "taint"):
@@ -98,11 +105,12 @@ def emit_json(data, path=None):
 def run_diagnostics(args):
     if args.command == "profile":
         from .profiling import profile_project
-        result = profile_project(args.path, args.repeat, incremental=args.incremental, timing_only=args.timing_only)
+        result = profile_project(args.path, args.repeat, incremental=args.incremental, timing_only=args.timing_only, checks=args.checks, environment=args.environment)
         if args.format == "json":
             print(json.dumps(result, indent=2))
         else:
             print(f"DEADCODE PROFILE | {result['python_files']} Python files | {result['repeat']} runs")
+            print("Checks: " + ", ".join(result["checks"]))
             for name, elapsed in result["stage_median_ms"].items():
                 print(f"  {name}: {elapsed:.2f} ms ({result['stage_percent'][name]:.1f}%)")
             peak = result["python_peak_bytes"]
@@ -211,7 +219,7 @@ def main(argv=None) -> int:
     try:
         if args.command in ("profile", "benchmark"):
             return run_diagnostics(args)
-        analyzer = Analyzer(args.path, checks=None if args.command in ("scan", "audit") else ["code"] if args.command in ("graph", "flow") else ["security"] if args.command == "taint" else [args.command],
+        analyzer = Analyzer(args.path, checks=args.checks if args.command in ("scan", "audit") else ["code"] if args.command in ("graph", "flow") else ["security"] if args.command == "taint" else [args.command],
                             closed_world=args.closed_world or bool(args.entry_point), entry_points=args.entry_point, environment=args.environment, cache_dir=args.cache_dir)
         if args.diff:
             from .reporting import changed_paths

@@ -104,7 +104,7 @@ mixed into finding precision. Default exit is 0 for a completed measurement;
 `--strict` returns 1 for any scored FP/FN or missing expected edge. Invalid
 labels and incomplete scans fail rather than report misleading scores.
 
-## Known dev8 limitations
+## Historical dev8 limitations
 
 Verified on Python 3.12 with DeadCode 0.1.0.dev8:
 - DC207 detects dynamic SQL at `shop/database.py:unsafe_search`, but DC212 is
@@ -123,5 +123,13 @@ Verified on Python 3.12 with DeadCode 0.1.0.dev8:
   12/12 explicit negative controls. These are fixture-specific measurements,
   not a claim of production-grade detection.
 
-Root CI runs the runtime regressions and scoring quality floor. Strict benchmark
-is intentionally not a CI gate while the recorded misses remain.
+## dev9 regression results
+
+The unchanged ground truth now reports 37 TP, 0 FP, 0 FN, 12/12 negative
+controls and 7/7 expected call edges. The previously missing DC212 and five
+graph edges are detected. Use `--strict` to guard the fixture in CI.
+The original dev8 observations above remain historical. To compare counts in
+dev9, use `deadcode-suite audit test_broken_project --checks all --environment active`
+and `deadcode-suite profile test_broken_project --checks all --environment active`.
+The legacy profile default is still three checks, explicitly shown in output.
+

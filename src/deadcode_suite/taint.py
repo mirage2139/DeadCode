@@ -3,7 +3,7 @@ import ast
 from dataclasses import dataclass, field
 from collections import Counter
 
-from .resolution import global_bindings, lexical_nodes, module_name, dotted, import_base
+from .resolution import global_bindings, lexical_nodes, module_name, dotted, import_base, scope_tables
 from .flow import build_cfgs, definitions, expressions, forward, parameters, target_names
 from .model import Finding, ScanError, TraceStep
 from .points import index_classes, site, site_type, slot
@@ -91,8 +91,10 @@ class Summary:
 
 
 class Evaluation:
-    def __init__(self, graph, bindings, scope, table, functions, summaries, classes, method_class, callback_context=None, scope_index=None, framework_inputs=None):
+    def __init__(self, graph, bindings, scope, table, functions, summaries, classes, method_class, callback_context=None, scope_index=None, framework_inputs=None, type_context=None, declarations=None):
         self.framework_inputs = framework_inputs or {}
+        self.type_context = type_context or {}
+        self.local_functions, self.local_classes = declarations or ({}, {})
         self.callback_context = callback_context or {}
         self.callback_summaries = {}
         self.scope_index = scope_index or {}
@@ -150,6 +152,8 @@ class Evaluation:
     def refs(self, node, state):
         if isinstance(node, ast.Name):
             return set(state.get("@ref:" + node.id, {}))
+        if isinstance(node, ast.Await):
+            return self.refs(node.value, state)
         if isinstance(node, ast.Call):
             name = self.qualified(node.func, state)
             if name in self.classes.classes:
@@ -188,8 +192,8 @@ class Evaluation:
                 result.extend(v for k, v in state.items() if k.startswith(prefix + "["))
             else:
                 result.append(state.get(prefix + suffix, {}))
-                if ref.startswith("@parameter|") and prefix + suffix not in state:
-                    param = ref.split("|", 1)[1]
+                if (ref.startswith("@parameter|") or "|parameter:" in ref) and prefix + suffix not in state:
+                    param = ref.split("|", 1)[1].removeprefix("parameter:")
                     result.append({"param:" + param + suffix: (self.step(node, "parameter field: " + param + suffix),)})
                     result.append(state.get(param, {}))
                 if suffix.startswith("["):
@@ -215,6 +219,8 @@ class Evaluation:
         for ref in refs:
             if ref.startswith("@parameter|"):
                 result.update(actual_refs.get(ref.split("|", 1)[1], ()))
+            elif "|parameter:" in ref:
+                result.update(actual_refs.get(ref.split("|parameter:", 1)[1], ()))
             elif receiver and "|receiver:" in ref:
                 result.update(actual_refs.get(receiver, ()))
             else:
@@ -444,14 +450,17 @@ class Evaluation:
                          zip(positional[1:] if method else positional, node.args)}
             callbacks.update({k.arg: self.callable_refs(k.value, state) for k in node.keywords})
             callbacks = {k: v for k, v in callbacks.items() if v}
-            if callbacks and not self.callback_context and target in self.scope_index:
-                callback_key = (target, tuple(sorted((k, tuple(sorted(v))) for k, v in callbacks.items())))
+            types = {param: tuple(sorted({site_type(ref) for ref in objects} & self.classes.classes.keys()))
+                     for param, objects in actual_refs.items() if param != receiver_parameter}
+            types = {k: v for k, v in types.items() if v}
+            if (callbacks or types) and not self.callback_context and not self.type_context and target in self.scope_index:
+                callback_key = (target, tuple(sorted((k, tuple(sorted(v))) for k, v in callbacks.items())), tuple(sorted(types.items())))
                 if callback_key not in self.callback_summaries:
                     if len(self.callback_summaries) >= MAX_CALLBACK_CONTEXTS:
                         raise ValueError("callback context budget exceeded")
                     graph, bindings, scope, table, method_class = self.scope_index[target]
                     nested = Evaluation(graph, bindings, scope, table, self.functions, self.summaries,
-                                        self.classes, method_class, callbacks, self.scope_index)
+                                        self.classes, method_class, callbacks, self.scope_index, type_context=types, declarations=(self.local_functions, self.local_classes))
                     self.callback_summaries[callback_key] = nested.run()
                     self.dependencies.update(nested.dependencies)
                 summary = self.callback_summaries[callback_key]
@@ -524,6 +533,29 @@ class Evaluation:
                                     for step in chain:
                                         evidence = append(evidence, step)
                         self.write_slot(key, append(evidence, self.step(stmt, "assignment: " + label)), refs, result)
+        elif block.kind == "with-enter":
+            item = stmt.items[0]
+            value = self.expr(item.context_expr, result)
+            context = item.context_expr
+            # closing/aclosing explicitly return the wrapped object.
+            wrapper = isinstance(context, ast.Call) and self.qualified(context.func, result) in {
+                "contextlib.closing", "contextlib.aclosing"} and len(context.args) == 1
+            if wrapper:
+                refs = self.refs(context.args[0], result)
+            else:
+                method = "__aenter__" if isinstance(stmt, ast.AsyncWith) else "__enter__"
+                known = any(self.classes.method(site_type(ref), method) for ref in self.refs(context, result))
+                if known:
+                    call = ast.copy_location(ast.Call(func=ast.Attribute(value=context, attr=method, ctx=ast.Load()), args=[], keywords=[]), context)
+                    value = self.expr(call, result)
+                    refs = self.refs(call, result)
+                else:
+                    refs = set()  # unknown enter result is not necessarily the manager
+            for name in definitions(block):
+                result[name] = append(value, self.step(stmt, "context binding: " + name))
+                result["@ref:" + name] = {r: () for r in refs}
+                result["@truth:" + name] = {"?": ()}
+                self.clear_bindings(result, name)
         elif block.kind == "loop-bind":
             value = self.expr(stmt.iter, result)
             for name in definitions(block):
@@ -542,6 +574,16 @@ class Evaluation:
                     result["@ref:" + name] = {}
                     if "@callable:" + name in result:
                         result["@callable:" + name] = {"?": ()}
+        elif isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            name = stmt.name
+            result[name] = {}
+            result["@ref:" + name] = {}
+            result["@truth:" + name] = {"?": ()}
+            self.clear_bindings(result, name)
+            if id(stmt) in self.local_functions:
+                result["@callable:" + name] = {self.local_functions[id(stmt)]: ()}
+            if id(stmt) in self.local_classes:
+                result["@import:" + name] = {self.local_classes[id(stmt)]: ()}
         elif isinstance(stmt, ast.Delete):
             for target in stmt.targets:
                 for name in target_names(target):
@@ -565,6 +607,8 @@ class Evaluation:
                    for name in parameters(self.graph.owner)}
         for name in parameters(self.graph.owner):
             initial["@ref:" + name] = {"@parameter|" + name: ()}
+        for name, types in self.type_context.items():
+            initial["@ref:" + name] = {cls + "|parameter:" + name: () for cls in types}
         for name, (node, fields) in self.framework_inputs.items():
             value = self.source(node, "HTTP parameter: " + name)
             if fields:
@@ -588,9 +632,9 @@ class Evaluation:
         if receiver_ref:
             prefix = "@heap:" + receiver_ref + "."
             fields = {k[len(prefix):]: v for k, v in states.get(1, {}).items() if k.startswith(prefix)}
-        parameter_refs = {"@parameter|" + n for n in parameters(self.graph.owner)}
+        parameter_refs = {r for n in parameters(self.graph.owner) for r in initial.get("@ref:" + n, {})}
         heap = dict(self.returned_heap)
-        for key, (value, refs) in self.heap_snapshot(states.get(1, {}), parameter_refs).items():
+        for key, (value, refs) in self.heap_snapshot(states.get(1, {}), parameter_refs | ({receiver_ref} if receiver_ref else set())).items():
             old, old_refs = heap.get(key, ({}, frozenset()))
             heap[key] = (merge_values(old, value), old_refs | refs)
         return Summary(self.returned, self.sinks, fields, frozenset(self.returned_refs), heap)
@@ -688,10 +732,20 @@ def analyze(sources, cfgs=None):
         except (ValueError, SyntaxError, RecursionError):
             errors.append(ScanError(path, "cannot build lexical table for taint analysis"))
             continue
-        scopes = {(c.get_name(), c.get_lineno()): c for c in table.get_children() if c.get_type() == "function"}
-        for cls_table in table.get_children():
-            if cls_table.get_type() == "class":
-                scopes.update({(c.get_name(), c.get_lineno()): c for c in cls_table.get_children() if c.get_type() == "function"})
+        scopes = scope_tables(table)
+        for key, graph in list(functions.items()):
+            if graph.path != path:
+                continue
+            def nested(parent, prefix):
+                direct = [n for n in parent.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+                counts = Counter(n.name for n in direct)
+                for child in direct:
+                    if counts[child.name] != 1 or child.decorator_list or id(child) not in by_owner:
+                        continue
+                    child_key = prefix + "." + child.name
+                    functions[child_key] = by_owner[id(child)]
+                    nested(child, child_key)
+            nested(graph.owner, key)
         environments[path] = (name, table, scopes)
         modules.extend(g for g in graphs if isinstance(g.owner, ast.Module))
     known = {**functions, **{c.rsplit(".", 1)[0] + ":" + c.rsplit(".", 1)[1]: None for c in classes.classes}}
@@ -703,12 +757,15 @@ def analyze(sources, cfgs=None):
                          environments[g.path][1], method_classes.get(id(g.owner)))
                    for key, g in functions.items() if g.path in environments}
 
+    declarations = ({id(g.owner): key for key, g in functions.items()},
+                    {id(n): cls for cls, (_, n) in classes.classes.items()})
+
     def evaluate(graph, current):
         _, table, scopes = environments[graph.path]
         scope = None if isinstance(graph.owner, ast.Module) else scopes.get((graph.owner.name, graph.owner.lineno))
         if scope is None and not isinstance(graph.owner, ast.Module):
             return Summary({}, {}), set()
-        evaluation = Evaluation(graph, bindings[graph.path], scope, table, functions, current, classes, method_classes.get(id(graph.owner)), scope_index=scope_index, framework_inputs=framework_inputs.get(id(graph.owner)))
+        evaluation = Evaluation(graph, bindings[graph.path], scope, table, functions, current, classes, method_classes.get(id(graph.owner)), scope_index=scope_index, framework_inputs=framework_inputs.get(id(graph.owner)), declarations=declarations)
         result = evaluation.run()
         return result, evaluation.dependencies
 

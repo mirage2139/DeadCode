@@ -55,11 +55,16 @@ def index_classes(sources):
         name = module_name(source.path)
         if not name or counts[name] != 1:
             continue
-        identifiers = Counter(getattr(n, "name", None) for n in source.tree.body)
-        for node in source.tree.body:
-            if (isinstance(node, ast.ClassDef) and identifiers[node.name] == 1
-                    and not node.keywords and not node.decorator_list):
-                candidates[f"{name}.{node.name}"] = (source, node)
+        def visit(body, prefix):
+            identifiers = Counter(getattr(n, "name", None) for n in body)
+            for node in body:
+                if isinstance(node, ast.ClassDef) and identifiers[node.name] == 1:
+                    if not node.keywords and not node.decorator_list:
+                        candidates[f"{prefix}.{node.name}"] = (source, node)
+                    visit(node.body, f"{prefix}.{node.name}")
+                elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and identifiers[node.name] == 1:
+                    visit(node.body, f"{prefix}.{node.name}")
+        visit(source.tree.body, name)
     class_keys = {c.rsplit(".", 1)[0] + ":" + c.rsplit(".", 1)[1]: None for c in candidates}
     binding_cache = {}
     for key, (source, node) in candidates.items():
@@ -67,8 +72,10 @@ def index_classes(sources):
         if source.path not in binding_cache:
             binding_cache[source.path] = global_bindings(name, source, class_keys)
         bindings = binding_cache[source.path]
-        if bindings.get(node.name) != key:
+        if key == f"{name}.{node.name}" and bindings.get(node.name) != key:
             continue
+        if key != f"{name}.{node.name}" and node.bases:
+            continue  # nested base resolution is not yet modeled
         parents = tuple(qualified(base, bindings) for base in node.bases)
         if any(parent not in candidates for parent in parents) or len(set(parents)) != len(parents):
             continue
@@ -101,7 +108,7 @@ def index_classes(sources):
                 targets = item.targets if isinstance(item, ast.Assign) else [item.target]
                 blocked[key].update(t.id for t in targets if isinstance(t, ast.Name))
         for item in node.body:
-            if (isinstance(item, ast.FunctionDef) and not item.decorator_list
+            if (isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and not item.decorator_list
                     and names[item.name] == 1 and (item.args.posonlyargs or item.args.args)
                     and not any(isinstance(n, (ast.Assign, ast.AnnAssign)) and any(
                         isinstance(t, ast.Name) and t.id == item.name

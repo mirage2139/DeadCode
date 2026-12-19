@@ -1,0 +1,4 @@
+include README.md LICENSE ROADMAP.md
+recursive-include docs *.md
+recursive-include test_broken_project *.py *.json *.md *.toml *.txt Dockerfile .dockerignore .gitignore
+global-exclude *.pyc

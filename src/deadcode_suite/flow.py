@@ -90,6 +90,31 @@ class Builder:
             elif isinstance(stmt, (ast.Break, ast.Continue)):
                 self.edge(node, loop[0 if isinstance(stmt, ast.Break) else 1] if loop else 1,
                           "break" if isinstance(stmt, ast.Break) else "continue")
+            elif isinstance(stmt, (ast.With, ast.AsyncWith)):
+                # Enter left-to-right, exit right-to-left on every completion.
+                # Unknown exit methods may suppress an exception, not a return.
+                self.graph.blocks[node].kind = "with-header"
+                def enter(index, normal, returned, raised, inner_loop, failure):
+                    if index == len(stmt.items):
+                        return self.sequence(stmt.body, normal, inner_loop, returned, raised, raised)
+                    item = stmt.items[index]
+                    single = ast.copy_location(type(stmt)(items=[item], body=[], type_comment=None), stmt)
+                    def cleanup(dest, suppress=False):
+                        end = self.node(single, "with-exit")
+                        self.edge(end, dest, "exit-context")
+                        if suppress and normal != dest:
+                            self.edge(end, normal, "possible-suppression")
+                        return end
+                    after = cleanup(normal)
+                    ret = cleanup(returned)
+                    error = cleanup(raised, True)
+                    loops = tuple(cleanup(x) for x in inner_loop) if inner_loop else None
+                    start = self.node(single, "with-enter")
+                    self.edge(start, enter(index + 1, after, ret, error, loops, error), "enter-context")
+                    self.edge(start, failure, "exception")
+                    return start
+                self.edge(node, enter(0, follow, on_return, exceptional if exceptional is not None else on_raise,
+                                      loop, exceptional if exceptional is not None else on_raise))
             elif isinstance(stmt, ast.Try):
                 # Clone finally for each completion reason so return/break cannot
                 # accidentally reach the normal continuation.
@@ -111,15 +136,16 @@ class Builder:
                 otherwise = self.sequence(stmt.orelse, normal, inner_loop, returned, raised, raised)
                 self.edge(node, self.sequence(stmt.body, otherwise, inner_loop, returned, dispatch, dispatch))
             else:
-                # with, match and exception groups retain opaque interiors.
-                if isinstance(stmt, (ast.TryStar, ast.With, ast.AsyncWith, ast.Match)):
+                # Match and exception groups retain opaque interiors.
+                if isinstance(stmt, (ast.TryStar, ast.Match)):
                     self.graph.blocks[node].kind = "opaque-" + type(stmt).__name__
                     # An opaque body can contain a loop break or continue.
                     if loop:
                         self.edge(node, loop[0], "possible-break")
                         self.edge(node, loop[1], "possible-continue")
                 self.edge(node, follow)
-            if exceptional is not None and not isinstance(stmt, (ast.Break, ast.Continue, ast.Pass, ast.Raise, ast.Try)):
+            if (exceptional is not None and not isinstance(stmt, (ast.Break, ast.Continue, ast.Pass, ast.Raise, ast.Try))
+                    and not (isinstance(stmt, ast.Return) and (stmt.value is None or isinstance(stmt.value, ast.Constant)))):
                 self.edge(node, exceptional, "exception")
             follow = node
         return follow
@@ -177,6 +203,8 @@ def target_names(node):
 
 def expressions(block):
     stmt = block.ast_node
+    if isinstance(stmt, (ast.With, ast.AsyncWith)):
+        return [stmt.items[0].context_expr] if block.kind == "with-enter" else []
     if isinstance(stmt, ast.Try):
         return []
     if isinstance(stmt, ast.ExceptHandler):
@@ -202,6 +230,8 @@ def uses(block):
 
 def definitions(block):
     stmt = block.ast_node
+    if isinstance(stmt, (ast.With, ast.AsyncWith)):
+        return target_names(stmt.items[0].optional_vars) if block.kind == "with-enter" else set()
     if isinstance(stmt, ast.ExceptHandler):
         return {stmt.name} if stmt.name else set()
     if isinstance(stmt, ast.Assign):

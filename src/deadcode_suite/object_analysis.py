@@ -17,6 +17,8 @@ from .heap_recursion import SLOT_LITERAL_TYPES, direct_tail_plan
 MAX_FIELDS = 32
 MAX_CACHED_CFGS = 64
 MAX_RECURSIVE_HEAP_SLOTS = 32
+BOOL_TEST_BUILTINS = frozenset({"NoneType", "bool", "int", "float", "complex", "str", "bytes",
+                               "list", "tuple", "dict"})
 CONTAINER_BUILTINS = frozenset({"len", "range", "tuple"})
 OBJECT_BUILTINS = CONTAINER_BUILTINS | EXCEPTION_BUILTINS
 
@@ -385,6 +387,52 @@ class ObjectAnalysis:
             return CallableRef(key)
         return UNKNOWN
 
+    def builtin_truth(self, value, heap):
+        """Return (known truth or None, effect-free) without testing target objects."""
+        if isinstance(value, Ref):
+            record = heap.objects.get(value.identity)
+            if record and record.precise:
+                if record.kind == "dict":
+                    return bool(record.fields), True
+                if record.kind in {"list", "tuple"} and record.items is not None:
+                    return bool(record.items), True
+        if isinstance(value, CallableRef):
+            return True, True
+        scalar = heap.scalar(value)
+        # Exact builtins can have an unknown value, but their truth test does
+        # not invoke target-defined __bool__ or __len__.
+        if not scalar.types or not scalar.types <= BOOL_TEST_BUILTINS:
+            return None, False
+        return truth(scalar), True
+
+    def expr_bool(self, node, env, heap, fn, depth):
+        """Evaluate reached operands once, preserving Python's selected operand."""
+        outcomes = []
+        last = len(node.values) - 1
+        stop_when = isinstance(node.op, ast.Or)
+        for index, operand in enumerate(node.values):
+            value = self.expr(operand, env, heap, fn, depth)
+            if index == last:
+                # The final operand is selected, not truth-tested.
+                break
+            condition, safe = self.builtin_truth(value, heap)
+            if not safe:
+                return self.unknown_effect(heap, "opaque-truthiness", fn, operand)
+            if condition is stop_when:
+                self.explain("flow", "boolean-short-circuit", fn, operand)
+                break
+            if condition is None:
+                self.explain("flow", "multiple-possible-branches", fn, operand)
+                self.mark_explain(fn, operand)
+                self.split()
+                # Stop on a sibling snapshot. Only the continuing branch
+                # sees later call effects and slot writes.
+                outcomes.append((value, heap.clone()))
+        if not outcomes:
+            return value
+        outcomes.append((value, heap))
+        return heap.merge(outcomes)
+
     def expr(self,node,env,heap,fn,depth):
         self.mark_explain(fn, node)
         self.tick()
@@ -455,6 +503,8 @@ class ObjectAnalysis:
             if result == UNKNOWN:
                 self.explain("uncertainty", "comparison-not-proven", fn, node)
             return result
+        if isinstance(node,ast.BoolOp):
+            return self.expr_bool(node,env,heap,fn,depth)
         if isinstance(node,ast.IfExp):
             test=truth(heap.scalar(self.expr(node.test,env,heap,fn,depth)))
             if test is not None:

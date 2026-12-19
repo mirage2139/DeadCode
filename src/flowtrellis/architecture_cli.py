@@ -26,13 +26,16 @@ def main(args):
                         help="repository-relative directory on the modeled import path (repeatable)")
     parser.add_argument("--exclude-type-checking-imports", action="store_true",
                         help="omit only recognized top-level typing.TYPE_CHECKING import arms")
+    parser.add_argument("--import-evidence", action="store_true",
+                        help="include statement provenance and distinguish candidate from-import children")
     opts = parser.parse_args(args)
     layers = () if opts.layers is None else tuple(x.strip() for x in opts.layers.split(","))
     try:
         report = architecture_report(opts.path, layers=layers, roots=opts.root,
                                      max_fan_in=opts.max_fan_in, max_fan_out=opts.max_fan_out,
                                      policy_file=opts.policy, source_roots=opts.source_root,
-                                     exclude_type_checking_imports=opts.exclude_type_checking_imports)
+                                     exclude_type_checking_imports=opts.exclude_type_checking_imports,
+                                     include_import_evidence=opts.import_evidence)
     except (ValueError, OSError) as exc:
         # Never echo scanned source text.
         if opts.format == "json":
@@ -51,6 +54,14 @@ def main(args):
         for edge in report.get("excluded_type_checking_imports", ()):
             print(f"  Type-checking only {json.dumps(edge['path'])}:{edge['line']}: "
                   f"{edge['source']} -> {edge['target']} (guard at line {edge['guard_line']})")
+        for field, resolutions in report.get("import_evidence", {}).items():
+            for record in resolutions:
+                edge = report[field][record["edge_index"]]
+                context = " (type-checking only)" if field == "excluded_type_checking_imports" else ""
+                for origin in record["origins"]:
+                    print(f"  Import evidence {json.dumps(edge['path'])}:{edge['line']}"
+                          f" byte column {origin['column_byte']}: {edge['source']} -> {edge['target']} "
+                          f"({origin['kind']}){context}")
         for cycle, witness in zip(report["cycles"], report["cycle_witnesses"], strict=True):
             phase = "module-scope" if cycle["contains_module_scope_cycle"] else "requires local import"
             print(f"  Cycle ({phase}): " + ", ".join(cycle["modules"]))

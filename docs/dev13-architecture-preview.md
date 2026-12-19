@@ -253,3 +253,35 @@ base as an additional possible edge; Grimp retains only the child here.
 The benchmark passes only the recorded difference, not arbitrary divergence,
 and reports `exact_match: false`. These are static dependency observations,
 not runtime reachability proof or general parity across namespaces.
+
+### Why a from-import produced multiple edges
+
+Use `flowtrellis architecture-preview . --import-evidence --format json` or
+`architecture_report(path, include_import_evidence=True)` to explain the
+origin of each observed local import site. This adds an `import_evidence`
+section without changing graph edges, policy outcomes, completeness or
+native audit baselines. Its zero-based `edge_index` values point to the
+corresponding row in `edges` (or to `excluded_type_checking_imports` when
+the type-only filter is also on). Origins contain the one-based UTF-8 byte
+column of the import statement, its relative-import level, a resolved base
+when applicable, and the imported member for a possible child module.
+
+An explicit `from package import child` can retain both the named base
+(`from-base`) and a matching indexed child (`from-child-candidate`).
+[Python first checks for a package attribute before trying a same-named
+submodule](https://docs.python.org/3/reference/simple_stmts.html#the-import-statement).
+The latter is therefore a candidate, not established runtime binding.
+`from . import value` can instead retain the inferred package anchor,
+when the imported member is not an indexed child; this displays as
+`from-relative-anchor`. A plain `import package.child` displays as
+`import-module`. A site with only child-candidate origins reports
+`basis: "child-candidate-only"`. Multiple statements on one line can
+contribute to one existing site; any non-candidate origin makes that site's
+basis `direct-or-base`. Neither basis claims a statement executes or proves
+which runtime object is bound. Policies still deliberately use the same
+conservative graph.
+
+For the Matplotlib sample above, the two distinct origins at
+`axisartist/axislines.py:48` explain exactly why FlowTrellis retains the
+additional explicit base while Grimp reports the child. The separate
+wheel-pinned benchmark test checks both evidence labels against that site.

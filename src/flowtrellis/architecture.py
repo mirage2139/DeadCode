@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import ast
-from collections import defaultdict
+from collections import defaultdict, deque
 from dataclasses import asdict, dataclass
 from pathlib import Path, PurePosixPath
 
@@ -104,13 +104,95 @@ def _layers(layers):
     return result
 
 
-def architecture_report(path: str | Path, *, layers=()) -> dict:
+def _cycle_witness(component, graph, sites):
+    """Choose one deterministic simple cycle made exclusively of observed edges."""
+    start = component[0]
+    members = set(component)
+    if len(members) == 1:
+        return [asdict(sites[start, start])]
+    first = min((graph[start] & members) - {start})
+    predecessors = {first: start}
+    queue = deque([first])
+    while queue:
+        node = queue.popleft()
+        if start in graph[node]:
+            path = [(node, start)]
+            while node != start:
+                before = predecessors[node]
+                path.append((before, node))
+                node = before
+            return [asdict(sites[pair]) for pair in reversed(path)]
+        for candidate in sorted(graph[node] & members):
+            if candidate not in predecessors:
+                predecessors[candidate] = node
+                queue.append(candidate)
+    raise AssertionError("a strongly connected component must contain a cycle")
+
+
+def _root_modules(roots):
+    if isinstance(roots, str):
+        raise ValueError("roots must be a sequence of dotted module names")
+    candidates = tuple(roots)
+    if not all(isinstance(name, str) and all(part.isidentifier() for part in name.split("."))
+               for name in candidates):
+        raise ValueError("roots must be a sequence of dotted module names")
+    return sorted(set(candidates))
+
+
+def _reachable_from(graph, modules, roots):
+    # Possible reachability includes every direct edge (including lazy imports)
+    # and known enclosing package initializers. The latter are deliberately
+    # not explicit architecture edges, layer violations, or coupling inputs.
+    reached = set(roots)
+    pending = list(roots)
+    while pending:
+        source = pending.pop()
+        targets = set(graph[source])
+        parts = source.split(".")
+        for end in range(1, len(parts)):
+            parent = ".".join(parts[:end])
+            if parent in modules and modules[parent].path.endswith("/__init__.py"):
+                targets.add(parent)
+        for target in targets - reached:
+            reached.add(target)
+            pending.append(target)
+    return reached
+
+
+def _coupling(graph, modules, max_fan_in, max_fan_out):
+    incoming = dict.fromkeys(graph, 0)
+    outgoing = {}
+    for source, targets in graph.items():
+        neighbors = targets - {source}
+        outgoing[source] = len(neighbors)
+        for target in neighbors:
+            incoming[target] += 1
+    counts, violations = [], []
+    limits = {"fan_in": max_fan_in, "fan_out": max_fan_out}
+    for name in sorted(graph):
+        row = {"module": name, "path": modules[name].path,
+               "fan_in": incoming[name], "fan_out": outgoing[name]}
+        counts.append(row)
+        for metric, maximum in limits.items():
+            if maximum is not None and row[metric] > maximum:
+                violations.append({"module": name, "path": row["path"], "metric": metric,
+                                   "value": row[metric], "limit": maximum})
+    return {"limits": limits, "modules": counts, "violations": violations}
+
+
+def architecture_report(path: str | Path, *, layers=(), roots=(),
+                        max_fan_in: int | None = None, max_fan_out: int | None = None) -> dict:
     """Return a versioned evidence report; never import or execute the project.
 
     Ordered layer prefixes run high to low. The longest matching prefix wins;
     edges from a lower layer to a higher layer violate the declared order.
+    Opt into reachability by naming roots and coupling gates by setting maxima.
     """
     layers = _layers(layers)
+    roots = _root_modules(roots)
+    for name, value in (("max_fan_in", max_fan_in), ("max_fan_out", max_fan_out)):
+        if value is not None and (type(value) is not int or value < 0):
+            raise ValueError(f"{name} must be a non-negative integer")
     root = Path(path)
     if not root.is_dir():
         raise ValueError("architecture target must be an existing directory")
@@ -144,22 +226,41 @@ def architecture_report(path: str | Path, *, layers=()) -> dict:
     rank = {layer: index for index, layer in enumerate(layers)}
     for layer in sorted(set(layers) - set(owners.values())):
         errors.append(ScanError(".", f"no indexed modules assigned to layer: {layer}"))
-    violations = []
-    for edge in sorted(edges):
+    violations, sites, eager_sites = [], {}, {}
+    ordered_edges = sorted(edges)
+    for edge in ordered_edges:
+        pair = edge.source, edge.target
+        sites.setdefault(pair, edge)
         graph[edge.source].add(edge.target)
         if edge.phase == "module-scope":
             module_scope[edge.source].add(edge.target)
+            eager_sites.setdefault(pair, edge)
         a, b = owners[edge.source], owners[edge.target]
         if a is not None and b is not None and rank[a] > rank[b]:
             violations.append({**asdict(edge), "source_layer": a, "target_layer": b})
-    eager_members = {name for component in _components(module_scope) for name in component}
-    cycles = [{"modules": list(members),
-               "contains_module_scope_cycle": any(n in eager_members for n in members)}
-              for members in _components(graph)]
+    eager_components = {name: component for component in _components(module_scope)
+                        for name in component}
+    sites.update(eager_sites)  # Prefer module-scope evidence when both phases exist.
+    cycles, witnesses = [], []
+    for members in _components(graph):
+        eager = next((eager_components[n] for n in members if n in eager_components), None)
+        cycles.append({"modules": list(members), "contains_module_scope_cycle": eager is not None})
+        witnesses.append({"component_index": len(cycles) - 1,
+                          "edges": _cycle_witness(eager or members, module_scope if eager else graph,
+                                                  eager_sites if eager else sites)})
+    for name in sorted(set(roots) - names):
+        errors.append(ScanError(".", f"root is not an unambiguous indexed module: {name}"))
+    evaluated = bool(roots) and not errors
+    reachable = _reachable_from(graph, unique, roots) if evaluated else set()
+    reachability = {"roots": roots, "evaluated": evaluated, "reachable_modules": sorted(reachable),
+                    "unreachable_candidates": [{"module": n, "path": unique[n].path}
+                                               for n in sorted(names - reachable)] if evaluated else []}
     return {
         "schema_version": 1, "preview": "architecture", "complete": not errors,
         "modules": [{"name": n, "path": unique[n].path, "layer": owners[n]} for n in sorted(names)],
-        "edges": [asdict(edge) for edge in sorted(edges)], "cycles": cycles,
+        "edges": [asdict(edge) for edge in ordered_edges], "cycles": cycles,
+        "cycle_witnesses": witnesses, "reachability": reachability,
+        "coupling": _coupling(graph, unique, max_fan_in, max_fan_out),
         "layers_high_to_low": list(layers), "violations": violations,
         "unmapped_paths": sorted(skipped),
         "errors": [asdict(e) for e in sorted(errors, key=lambda e: (e.path, e.message))],

@@ -140,6 +140,8 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
   and configurable direct dependency direction rules.
 - [x] Separate module-scope observations from function-local imports; preserve
   incomplete status for ambiguous modules and unreadable source.
+- [x] Report concrete cycle witnesses, configurable fan-in/fan-out thresholds,
+  and unreachability candidates below explicitly configured roots.
 - [ ] Extend repository policies, dependency boundaries and regression coverage
   across representative projects. Preview does not release dev13.
 
@@ -149,8 +151,10 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
   same-checkout assertion, annotate locations in an existing static report.
 - [x] Keep missing, excluded and unknown observations distinct; leave static
   findings and severity unchanged.
-- [ ] Add robust revision alignment and further workload evidence / supported
-  tracing backends. Preview does not release dev14.
+- [x] Bind explicitly selected, unchanged source files to each evidence artifact
+  and compare observed lines between coverage runs.
+- [ ] Extend alignment and workload evidence beyond selected source snapshots;
+  evaluate supported tracing backends. Preview does not release dev14.
 
 The milestone versions continue to follow the checks above. No later numbered
 milestone is defined by this roadmap.

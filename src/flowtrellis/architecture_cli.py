@@ -14,10 +14,17 @@ def main(args):
     parser.add_argument("--format", choices=("text", "json"), default="text")
     parser.add_argument("--fail-on-cycle", choices=("any", "module-scope"),
                         help="also fail CI on this kind of observed import cycle")
+    parser.add_argument("--root", action="append", default=[], metavar="MODULE",
+                        help="report modules not reached from these explicit roots (repeatable)")
+    parser.add_argument("--max-fan-in", type=int, metavar="N",
+                        help="fail CI if a module is imported by more than N distinct local modules")
+    parser.add_argument("--max-fan-out", type=int, metavar="N",
+                        help="fail CI if a module imports more than N distinct local modules")
     opts = parser.parse_args(args)
     layers = () if opts.layers is None else tuple(x.strip() for x in opts.layers.split(","))
     try:
-        report = architecture_report(opts.path, layers=layers)
+        report = architecture_report(opts.path, layers=layers, roots=opts.root,
+                                     max_fan_in=opts.max_fan_in, max_fan_out=opts.max_fan_out)
     except (ValueError, OSError) as exc:
         # Never echo scanned source text.
         if opts.format == "json":
@@ -31,12 +38,23 @@ def main(args):
     else:
         print(f"Architecture preview: {len(report['modules'])} modules, {len(report['edges'])} import sites, "
               f"{len(report['cycles'])} cyclic components, {len(report['violations'])} layer violations")
-        for cycle in report["cycles"]:
+        for cycle, witness in zip(report["cycles"], report["cycle_witnesses"], strict=True):
             phase = "module-scope" if cycle["contains_module_scope_cycle"] else "requires local import"
             print(f"  Cycle ({phase}): " + ", ".join(cycle["modules"]))
+            for edge in witness["edges"]:
+                print(f"    {edge['source']} -> {edge['target']} at "
+                      f"{json.dumps(edge['path'])}:{edge['line']} ({edge['phase']})")
         for edge in report["violations"]:
             print(f"  Layer violation {json.dumps(edge['path'])}:{edge['line']}: "
                   f"{edge['source']} -> {edge['target']} ({edge['phase']})")
+        for violation in report["coupling"]["violations"]:
+            print(f"  Coupling violation {violation['module']} ({json.dumps(violation['path'])}): "
+                  f"{violation['metric']} {violation['value']} > {violation['limit']}")
+        reach = report["reachability"]
+        if reach["evaluated"]:
+            print("  Explicit roots: " + ", ".join(reach["roots"]))
+            for module in reach["unreachable_candidates"]:
+                print(f"  Not reached by modeled imports: {module['module']} ({json.dumps(module['path'])})")
         for error in report["errors"]:
             print(f"  INCOMPLETE {json.dumps(error['path'])}: {json.dumps(error['message'])}")
         print(report["scope"])
@@ -44,4 +62,4 @@ def main(args):
         return 2
     failed_cycle = opts.fail_on_cycle and any(
         opts.fail_on_cycle == "any" or c["contains_module_scope_cycle"] for c in report["cycles"])
-    return int(bool(report["violations"] or failed_cycle))
+    return int(bool(report["violations"] or report["coupling"]["violations"] or failed_cycle))

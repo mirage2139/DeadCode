@@ -1,10 +1,11 @@
-"""Opt-in, offline line evidence from two explicit, caller-owned JSON exports.
+"""Opt-in, offline line evidence and snapshots for caller-owned JSON exports.
 
-No path *inside* either document is opened. Static findings are never suppressed.
+No path *inside* any document is opened. Static findings are never suppressed.
 """
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterable
 from dataclasses import dataclass
 import hashlib
 import json
@@ -20,6 +21,8 @@ MAX_FILES = 4_096
 MAX_REFS = 200_000         # includes duplicates in all imported line arrays
 MAX_FINDINGS = 25_000
 MAX_LINE = 10_000_000
+MAX_CHANGED_DETAILS = 10_000
+MANIFEST_KIND = "flowtrellis.ghosttrace.source_snapshot"
 
 
 class EvidenceError(ValueError):
@@ -133,31 +136,113 @@ def _annotation(indexed, path, line):
     return "unknown", "line_not_reported"
 
 
-def _annotations(report, indexed):
+def _finding_locations(report):
     findings, complete = report.get("findings"), report.get("complete")
     version = report.get("schema_version")
     if (type(version) is not int or version != 1 or type(complete) is not bool
             or not isinstance(findings, list) or len(findings) > MAX_FINDINGS):
         raise EvidenceError("expected a bounded FlowTrellis schema 1 findings report")
-    rows = []
-    for i, finding in enumerate(findings):
+    locations = []
+    for finding in findings:
         if not isinstance(finding, dict):
             raise EvidenceError("invalid static finding")
         path = _path(finding.get("path"), root=True)
         rule, line = finding.get("rule"), finding.get("line")
         if not isinstance(rule, str) or not re.fullmatch(r"DC[0-9]{3,8}", rule) or not _valid_line(line):
             raise EvidenceError("invalid static finding rule or line")
+        locations.append((path, line, rule))
+    return locations, complete
+
+
+def _annotations(locations, indexed, alignment=None):
+    rows = []
+    for i, (path, line, rule) in enumerate(locations):
         state, reason = _annotation(indexed, path, line)
+        if alignment is not None and path in indexed:
+            source_state = alignment[path]
+            if source_state != "matching_source_bytes":
+                state, reason = "unknown", source_state
         rows.append({"finding_index": i, "rule": rule, "path": path, "line": line,
                      "line_evidence": state, "reason": reason})
-    return rows, complete
+    return rows
+
+
+def _snapshot_path(raw):
+    path = _path(raw)
+    parts = path.split("/")
+    if not path.endswith(".py") or len(parts) > 32 or any(p.startswith(".") for p in parts):
+        raise EvidenceError("expected a non-hidden repository-relative Python source")
+    return path
+
+
+def capture_snapshot(artifact_json: Path, artifact_kind: str, root: Path, sources: Iterable[str]) -> dict:
+    """Bind one trusted artifact digest to a bounded, explicitly selected Python snapshot."""
+    from .ghosttrace_snapshot import SnapshotError, digest_selected_sources
+
+    selected = set()
+    for source in sources:
+        name = _snapshot_path(source)
+        if name in selected or len(selected) >= MAX_FILES:
+            raise EvidenceError("duplicate or excessive source snapshot paths")
+        selected.add(name)
+    if not selected:
+        raise EvidenceError("at least one explicit --source is required for a snapshot")
+    data, artifact_hash = _read(Path(artifact_json))
+    if artifact_kind == "coverage":
+        _coverage(data)
+    elif artifact_kind == "findings":
+        _finding_locations(data)
+    else:
+        raise EvidenceError("invalid snapshot artifact role")
+    del data
+    try:
+        digests = digest_selected_sources(Path(root), tuple(sorted(selected)))
+    except SnapshotError as exc:
+        raise EvidenceError(str(exc)) from exc
+    result = {"schema_version": 1, "kind": MANIFEST_KIND, "artifact_role": artifact_kind,
+              "artifact_sha256": artifact_hash, "source_files": digests}
+    # Leave room for stdout's newline; a generated snapshot must be importable.
+    if len(json.dumps(result, ensure_ascii=True, indent=2)) >= MAX_BYTES:
+        raise EvidenceError("generated source snapshot exceeds artifact byte limit")
+    return result
+
+
+def _load_snapshot(path, role, artifact_hash):
+    data, manifest_hash = _read(Path(path))
+    version, files = data.get("schema_version"), data.get("source_files")
+    if (type(version) is not int or version != 1 or data.get("kind") != MANIFEST_KIND
+            or data.get("artifact_role") != role or data.get("artifact_sha256") != artifact_hash):
+        raise EvidenceError("source snapshot is incompatible with its input artifact")
+    if not isinstance(files, dict) or not 1 <= len(files) <= MAX_FILES:
+        raise EvidenceError("expected a bounded source snapshot file map")
+    for name, digest in files.items():
+        if (_snapshot_path(name) != name or not isinstance(digest, str)
+                or re.fullmatch(r"[a-f0-9]{64}", digest) is None):
+            raise EvidenceError("invalid source snapshot file entry")
+    return files, manifest_hash
+
+
+def _alignment(indexed, left, right):
+    def compare(path):
+        if path not in left or path not in right:
+            return "source_not_snapshotted"
+        if left[path] != right[path]:
+            return "source_bytes_differ"
+        return "matching_source_bytes"
+
+    return {path: compare(path) for path in indexed}
 
 
 def summarize(coverage_json: Path, findings_json: Path | None = None, *,
-              same_checkout: bool = False) -> dict:
-    """Summarize artifacts only; joining requires the caller to confirm their source tree."""
-    if (findings_json is not None) != same_checkout:
-        raise EvidenceError("joining reports requires --findings-json and --same-checkout together")
+              same_checkout: bool = False, coverage_manifest: Path | None = None,
+              findings_manifest: Path | None = None) -> dict:
+    """Summarize artifacts; joins require caller assertion or two bound snapshots."""
+    snapshot_join = coverage_manifest is not None and findings_manifest is not None
+    if ((coverage_manifest is not None or findings_manifest is not None) and not snapshot_join
+            or same_checkout and snapshot_join):
+        raise EvidenceError("use both source snapshots or --same-checkout, not both modes")
+    if (findings_json is not None) != (same_checkout or snapshot_join):
+        raise EvidenceError("joining requires --findings-json and --same-checkout or both source snapshots")
     data, coverage_hash = _read(Path(coverage_json))
     indexed, fmt = _coverage(data)
     del data
@@ -173,26 +258,124 @@ def summarize(coverage_json: Path, findings_json: Path | None = None, *,
     }
     if findings_json is not None:
         findings, static_hash = _read(Path(findings_json))
-        result["annotations"], complete = _annotations(findings, indexed)
-        result["static_report"] = {"sha256": static_hash, "complete": complete,
-                                   "alignment": "caller_asserted_same_checkout"}
+        locations, complete = _finding_locations(findings)
+        del findings
+        alignment = None
+        mode = "caller_asserted_same_checkout"
+        if snapshot_join:
+            left, left_hash = _load_snapshot(coverage_manifest, "coverage", coverage_hash)
+            right, right_hash = _load_snapshot(findings_manifest, "findings", static_hash)
+            alignment = _alignment(indexed, left, right)
+            mode = "paired_source_snapshots"
+            result["source_alignment"] = {
+                "trust": "caller_captured_alongside_artifacts",
+                "coverage_manifest_sha256": left_hash,
+                "findings_manifest_sha256": right_hash,
+                "files": [{"path": p, "status": alignment[p]} for p in sorted(alignment)],
+            }
+        result["annotations"] = _annotations(locations, indexed, alignment)
+        result["static_report"] = {"sha256": static_hash, "complete": complete, "alignment": mode}
     return result
+
+
+def _measure_changes(current, baseline):
+    now = current.executed - current.excluded
+    before = baseline.executed - baseline.excluded
+    gained, lost = (now & baseline.missing), (before & current.missing)
+    still_observed = len(now & before)
+    still_missing = len(baseline.missing & current.missing)
+    all_lines = now | before | current.missing | baseline.missing | current.excluded | baseline.excluded
+    totals = {"newly_observed": len(gained), "no_longer_observed": len(lost),
+              "observed_in_both": still_observed, "missing_in_both": still_missing,
+              "unknown": len(all_lines) - len(gained) - len(lost) - still_observed - still_missing}
+    return totals, gained, lost
+
+
+def compare_runs(coverage_json: Path, baseline_json: Path, *,
+                 coverage_manifest: Path, baseline_manifest: Path) -> dict:
+    """Compare explicit line measurements only for files with matching snapshotted bytes."""
+    current, current_hash = _read(Path(coverage_json))
+    current_index, current_fmt = _coverage(current)
+    del current
+    baseline, baseline_hash = _read(Path(baseline_json))
+    baseline_index, baseline_fmt = _coverage(baseline)
+    del baseline
+    left, left_hash = _load_snapshot(coverage_manifest, "coverage", current_hash)
+    right, right_hash = _load_snapshot(baseline_manifest, "coverage", baseline_hash)
+    alignment = _alignment(current_index.keys() & baseline_index.keys(), left, right)
+    files, details, total_changes = [], [], 0
+    for path in sorted(current_index.keys() | baseline_index.keys()):
+        status = alignment.get(path, "file_not_in_both_runs")
+        row = {"path": path, "status": status, "counts": None}
+        files.append(row)
+        if status != "matching_source_bytes":
+            continue
+        row["counts"], gained, lost = _measure_changes(current_index[path], baseline_index[path])
+        total_changes += len(gained) + len(lost)
+        room = MAX_CHANGED_DETAILS - len(details)
+        if room > 0:
+            details.extend({"path": path, "line": line,
+                            "change": "newly_observed" if line in gained else "no_longer_observed"}
+                           for line in sorted(gained | lost)[:room])
+    return {"schema_version": 1, "kind": "flowtrellis.ghosttrace.run_comparison",
+            "scope": "provided_coverage_runs_only", "source_revision_verified": False,
+            "trust": "caller_captured_alongside_artifacts",
+            "current": {"format": current_fmt, "sha256": current_hash, "manifest_sha256": left_hash},
+            "baseline": {"format": baseline_fmt, "sha256": baseline_hash, "manifest_sha256": right_hash},
+            "files": files, "changed_line_count": total_changes, "changed_lines": details,
+            "detail_truncated": len(details) < total_changes}
 
 
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="flowtrellis ghosttrace",
                                      description="Summarize caller-owned line evidence, offline. Does not run the project.")
-    parser.add_argument("--coverage-json", required=True, type=Path, help="local coverage.py JSON (format 2 or 3)")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--coverage-json", type=Path, help="local coverage.py JSON (format 2 or 3)")
+    mode.add_argument("--snapshot-coverage", type=Path, metavar="FILE", help="capture source bytes for a coverage artifact")
+    mode.add_argument("--snapshot-findings", type=Path, metavar="FILE", help="capture source bytes for a static artifact")
     parser.add_argument("--findings-json", type=Path, help="optional FlowTrellis schema 1 static JSON report")
     parser.add_argument("--same-checkout", action="store_true", help="confirm both inputs describe the same tree and relative root")
+    parser.add_argument("--coverage-manifest", type=Path, metavar="FILE", help="bound source snapshot for the coverage artifact")
+    parser.add_argument("--findings-manifest", type=Path, metavar="FILE", help="bound source snapshot for the static artifact")
+    parser.add_argument("--baseline-coverage", type=Path, metavar="FILE", help="compare another local coverage export")
+    parser.add_argument("--baseline-manifest", type=Path, metavar="FILE", help="bound source snapshot for the baseline export")
+    parser.add_argument("--source-root", type=Path, metavar="ROOT", help="explicit local source root for snapshot mode")
+    parser.add_argument("--source", action="append", metavar="RELATIVE.py", help="explicit source for snapshot mode (repeatable)")
     args = parser.parse_args(argv)
     try:
-        result = summarize(args.coverage_json, args.findings_json, same_checkout=args.same_checkout)
+        result = _from_args(args)
     except EvidenceError as exc:
         print(f"ghosttrace: {exc}", file=sys.stderr)
         return 2
     print(json.dumps(result, ensure_ascii=True, indent=2))
     return 0
+
+
+def _from_args(args):
+    if args.coverage_json is not None:
+        if args.source_root is not None or args.source is not None:
+            raise EvidenceError("source paths are only used in snapshot mode")
+        if args.baseline_coverage is not None or args.baseline_manifest is not None:
+            return _compare_from_args(args)
+        return summarize(args.coverage_json, args.findings_json, same_checkout=args.same_checkout,
+                         coverage_manifest=args.coverage_manifest, findings_manifest=args.findings_manifest)
+    if (args.findings_json or args.same_checkout or args.coverage_manifest or args.findings_manifest
+            or args.baseline_coverage or args.baseline_manifest):
+        raise EvidenceError("report join options cannot be used in snapshot mode")
+    if args.source_root is None or args.source is None:
+        raise EvidenceError("snapshot mode requires --source-root and explicit --source paths")
+    if args.snapshot_coverage is not None:
+        return capture_snapshot(args.snapshot_coverage, "coverage", args.source_root, args.source)
+    return capture_snapshot(args.snapshot_findings, "findings", args.source_root, args.source)
+
+
+def _compare_from_args(args):
+    if args.findings_json or args.findings_manifest or args.same_checkout:
+        raise EvidenceError("run comparison does not accept a static report or --same-checkout")
+    if args.baseline_coverage is None or args.coverage_manifest is None or args.baseline_manifest is None:
+        raise EvidenceError("run comparison requires baseline coverage and both coverage snapshots")
+    return compare_runs(args.coverage_json, args.baseline_coverage,
+                        coverage_manifest=args.coverage_manifest, baseline_manifest=args.baseline_manifest)
 
 
 if __name__ == "__main__":

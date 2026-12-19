@@ -189,3 +189,194 @@ class GhostTraceTests(unittest.TestCase):
             self.skipTest("local filesystem does not support symlinks for this user")
         with self.assertRaises(gt.EvidenceError):
             gt.summarize(link)
+
+
+def snapshot_supported():
+    return os.open in os.supports_dir_fd and hasattr(os, "O_NOFOLLOW") and hasattr(os, "O_DIRECTORY")
+
+
+@unittest.skipUnless(snapshot_supported(), "safe directory-relative opens unavailable")
+class GhostTraceSnapshotTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.cover = self.root / "coverage.json"
+        self.static = self.root / "static.json"
+        self.left = self.root / "left.json"
+        self.right = self.root / "right.json"
+        self.paths = ("app.py", "pkg/worker.py", "unselected.py")
+        (self.root / "pkg").mkdir()
+        for path in self.paths:
+            (self.root / path).write_text("raise RuntimeError('must never be run')\n", encoding="utf-8")
+        self.save(self.cover, {"meta": {"format": 3}, "files": {p: entry([1]) for p in self.paths}})
+        findings = tuple(Finding("DC101", "code", "low", p, 1, "private text", "private advice") for p in self.paths)
+        self.save(self.static, Report(("code",), 3, findings, ()).to_dict())
+
+    def save(self, path, value):
+        path.write_text(json.dumps(value), encoding="utf-8")
+
+    def snapshot(self, role, paths=("app.py", "pkg/worker.py")):
+        artifact, manifest = (self.cover, self.left) if role == "coverage" else (self.static, self.right)
+        result = gt.capture_snapshot(artifact, role, self.root, paths)
+        self.save(manifest, result)
+        return result
+
+    def join(self):
+        return gt.summarize(self.cover, self.static, coverage_manifest=self.left, findings_manifest=self.right)
+
+    def test_selected_source_snapshot_is_deterministic_and_does_not_export_contents(self):
+        result = self.snapshot("coverage")
+        self.assertEqual(list(result["source_files"]), list(self.paths[:2]))
+        self.assertEqual(result["artifact_sha256"], hashlib.sha256(self.cover.read_bytes()).hexdigest())
+        self.assertEqual(result["source_files"]["app.py"], hashlib.sha256((self.root / "app.py").read_bytes()).hexdigest())
+        self.assertEqual(result, self.snapshot("coverage", tuple(reversed(self.paths[:2]))))
+        encoded = json.dumps(result)
+        self.assertNotIn(str(self.root), encoded)
+        self.assertNotIn("must never be run", encoded)
+
+    def test_byte_alignment_checks_files_independently_and_retains_all_findings(self):
+        self.snapshot("coverage")
+        (self.root / "pkg/worker.py").write_text("# shifted source\n", encoding="utf-8")
+        self.snapshot("findings")
+        report = self.join()
+        rows = report["annotations"]
+        self.assertEqual([(r["finding_index"], r["line_evidence"], r["reason"]) for r in rows], [
+            (0, "observed", "executed_line"), (1, "unknown", "source_bytes_differ"),
+            (2, "unknown", "source_not_snapshotted")])
+        self.assertEqual(report["static_report"]["alignment"], "paired_source_snapshots")
+        self.assertEqual(report["source_alignment"]["trust"], "caller_captured_alongside_artifacts")
+        self.assertFalse(report["source_revision_verified"])
+
+    def test_join_never_reopens_source_even_if_checkout_is_gone(self):
+        self.snapshot("coverage", self.paths)
+        self.snapshot("findings", self.paths)
+        for path in self.paths:
+            (self.root / path).unlink()
+        self.assertEqual([r["line_evidence"] for r in self.join()["annotations"]], ["observed"] * 3)
+
+    def test_manifest_digest_binds_exact_artifact_bytes(self):
+        self.snapshot("coverage")
+        self.snapshot("findings")
+        self.cover.write_bytes(self.cover.read_bytes() + b"\n")
+        with self.assertRaisesRegex(gt.EvidenceError, "incompatible"):
+            self.join()
+
+    def test_bad_role_noncanonical_path_and_malformed_content_digest_are_rejected(self):
+        source = self.snapshot("coverage")
+        self.snapshot("findings")
+        for changed in ({"artifact_role": "findings"}, {"schema_version": True},
+                        {"source_files": {r"pkg\worker.py": "a" * 64}},
+                        {"source_files": {"app.py": "0"*63}}, {"source_files": {"../worker.py": "a" * 64}}):
+            with self.subTest(changed=changed):
+                self.save(self.left, {**source, **changed})
+                with self.assertRaises(gt.EvidenceError):
+                    self.join()
+
+    def test_join_modes_do_not_mix_or_fall_back(self):
+        for kwargs in ({"coverage_manifest": self.left},
+                       {"findings_manifest": self.right},
+                       {"coverage_manifest": self.left, "findings_manifest": self.right, "same_checkout": True}):
+            with self.subTest(kwargs=kwargs), self.assertRaises(gt.EvidenceError):
+                gt.summarize(self.cover, self.static, **kwargs)
+
+    def test_source_snapshot_rejects_traversal_absolute_paths_duplicates_and_hidden_files(self):
+        for paths in ([], ["../secret.py"], ["pkg/../../other.py"], [str(self.root / "app.py")],
+                      [".venv/pkg.py"], ["pkg/script.sh"], ["pkg/worker.py", r"pkg\worker.py"]):
+            with self.subTest(paths=paths), self.assertRaises(gt.EvidenceError):
+                self.snapshot("coverage", paths)
+        with self.assertRaises(gt.EvidenceError):
+            gt.capture_snapshot(self.cover, "coverage", self.root / "pkg" / "..", ["app.py"])
+
+    def test_source_snapshots_reject_directory_symlinks_file_symlinks_and_root_aliases(self):
+        # Even links staying within the root must be refused.
+        (self.root / "pkg_link").symlink_to(self.root / "pkg", target_is_directory=True)
+        (self.root / "linked.py").symlink_to(self.root / "app.py")
+        for path in ("pkg_link/worker.py", "linked.py"):
+            with self.subTest(path=path), self.assertRaises(gt.EvidenceError):
+                self.snapshot("coverage", [path])
+        with self.assertRaises(gt.EvidenceError):
+            gt.capture_snapshot(self.cover, "coverage", self.root / "pkg_link", ["worker.py"])
+
+    def test_source_snapshots_reject_fifo_hardlink_and_missing_source(self):
+        candidates = ["missing.py"]
+        if hasattr(os, "mkfifo"):
+            os.mkfifo(self.root / "fifo.py")
+            candidates.append("fifo.py")
+        os.link(self.root / "app.py", self.root / "hardlink.py")
+        for path in (*candidates, "hardlink.py", "app.py"):
+            with self.subTest(path=path), self.assertRaises(gt.EvidenceError):
+                self.snapshot("coverage", [path])
+
+    def test_source_byte_budgets_are_enforced(self):
+        from flowtrellis import ghosttrace_snapshot as snapshot
+        for key in ("MAX_SOURCE_BYTES", "MAX_SNAPSHOT_BYTES"):
+            with self.subTest(key=key), patch.object(snapshot, key, 0), self.assertRaises(gt.EvidenceError):
+                self.snapshot("coverage")
+
+    def test_product_dispatch_captures_manifest_on_stdout_only(self):
+        from flowtrellis.cli import main
+        before = sorted(self.root.iterdir())
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            status = main(["ghosttrace", "--snapshot-coverage", str(self.cover),
+                           "--source-root", str(self.root), "--source", "app.py"])
+        self.assertEqual(status, 0)
+        self.assertEqual(set(json.loads(out.getvalue())["source_files"]), {"app.py"})
+        self.assertEqual(sorted(self.root.iterdir()), before)
+
+    def test_compare_runs_labels_measured_changes_without_treating_unknowns_as_losses(self):
+        baseline = self.root / "baseline.json"
+        baseline_manifest = self.root / "baseline-manifest.json"
+        self.save(baseline, {"meta": {"format": 2}, "files": {
+            "app.py": entry([1, 2, 4, 8], [5, 6, 7], [9]),
+            "pkg/worker.py": entry([3], [], []),
+            "baseline_only.py": entry([1]),
+        }})
+        self.save(baseline_manifest, gt.capture_snapshot(baseline, "coverage", self.root, self.paths[:2]))
+        (self.root / "pkg/worker.py").write_text("# changed since baseline\n", encoding="utf-8")
+        self.save(self.cover, {"meta": {"format": 3}, "files": {
+            "app.py": entry([1, 5, 7, 9], [2, 6, 10], [4, 9]),
+            "pkg/worker.py": entry([4], [3], []),
+            "unselected.py": entry([1]),
+        }})
+        self.snapshot("coverage")
+
+        def compare():
+            return gt.compare_runs(self.cover, baseline, coverage_manifest=self.left,
+                                   baseline_manifest=baseline_manifest)
+        result = compare()
+        self.assertEqual([(r["line"], r["change"]) for r in result["changed_lines"]], [
+            (2, "no_longer_observed"), (5, "newly_observed"), (7, "newly_observed")])
+        self.assertEqual(result["changed_line_count"], 3)
+        self.assertFalse(result["detail_truncated"])
+        self.assertEqual(result["files"], [
+            {"path": "app.py", "status": "matching_source_bytes", "counts": {
+                "newly_observed": 2, "no_longer_observed": 1, "observed_in_both": 1,
+                "missing_in_both": 1, "unknown": 4}},
+            {"path": "baseline_only.py", "status": "file_not_in_both_runs", "counts": None},
+            {"path": "pkg/worker.py", "status": "source_bytes_differ", "counts": None},
+            {"path": "unselected.py", "status": "file_not_in_both_runs", "counts": None}])
+        with patch.object(gt, "MAX_CHANGED_DETAILS", 1):
+            clipped = compare()
+        self.assertEqual(clipped["changed_lines"], result["changed_lines"][:1])
+        self.assertEqual(clipped["changed_line_count"], 3)
+        self.assertEqual(clipped["files"], result["files"])
+        self.assertTrue(clipped["detail_truncated"])
+        with self.assertRaises(gt.EvidenceError):
+            gt.compare_runs(self.cover, baseline, coverage_manifest=baseline_manifest,
+                            baseline_manifest=self.left)
+
+    def test_compare_cli_requires_both_bound_snapshots_and_has_no_static_join_fallback(self):
+        self.snapshot("coverage")
+        args = ["--coverage-json", str(self.cover), "--baseline-coverage", str(self.cover)]
+        for opts in ([], ["--same-checkout"], ["--coverage-manifest", str(self.left)]):
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                self.assertEqual(gt.main([*args, *opts]), 2)
+            self.assertEqual(out.getvalue(), "")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(gt.main([*args, "--coverage-manifest", str(self.left),
+                                      "--baseline-manifest", str(self.left)]), 0)
+        self.assertEqual(json.loads(out.getvalue())["changed_line_count"], 0)

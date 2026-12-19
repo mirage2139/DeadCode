@@ -132,3 +132,90 @@ class ArchitecturePreview(unittest.TestCase):
         self.assertEqual(_components(graph), [])
         graph[str(count)].add(str(count - 1))
         self.assertEqual(_components(graph), [(str(count - 1), str(count))])
+
+
+    def test_cycle_witness_traces_real_sites_and_prefers_eager_subset(self):
+        self.put("a.py", "def connect():\n    import z\n")
+        self.put("z.py", "import y\n")
+        self.put("y.py", "def lazy():\n    import z\nimport z\nimport a\n")
+        report = self.cli()[1]
+        self.assertEqual(report["cycles"], [{"modules": ["a", "y", "z"],
+                                             "contains_module_scope_cycle": True}])
+        self.assertEqual(report["cycle_witnesses"], [{"component_index": 0, "edges": [
+            {"source": "y", "target": "z", "phase": "module-scope", "path": "y.py", "line": 3},
+            {"source": "z", "target": "y", "phase": "module-scope", "path": "z.py", "line": 1},
+        ]}])
+
+    def test_lazy_non_alphabetical_cycle_witness_and_self_loop(self):
+        self.put("a.py", "import z\n")
+        self.put("b.py", "def connect():\n    import a\n")
+        self.put("selfmod.py", "import selfmod\n")
+        self.put("z.py", "import b\n")
+        data = self.cli()[1]
+        witnesses = data["cycle_witnesses"]
+        self.assertEqual([(edge["source"], edge["target"]) for edge in witnesses[0]["edges"]],
+                         [("a", "z"), ("z", "b"), ("b", "a")])
+        self.assertEqual(witnesses[0]["edges"][-1]["phase"], "function-local")
+        self.assertEqual(witnesses[1]["edges"], [{"source": "selfmod", "target": "selfmod",
+                                                 "phase": "module-scope", "path": "selfmod.py", "line": 1}])
+        self.assertEqual(witnesses, self.cli()[1]["cycle_witnesses"])
+
+    def test_coupling_counts_unique_neighbors_not_sites_or_self(self):
+        self.put("app.py", "import leaf as x\nimport leaf as y\nimport app\nimport other\n")
+        self.put("leaf.py")
+        self.put("other.py", "def load():\n    import leaf\n")
+        status, data = self.cli()
+        self.assertEqual(status, 0)
+        self.assertEqual(data["coupling"]["modules"], [
+            {"module": "app", "path": "app.py", "fan_in": 0, "fan_out": 2},
+            {"module": "leaf", "path": "leaf.py", "fan_in": 2, "fan_out": 0},
+            {"module": "other", "path": "other.py", "fan_in": 1, "fan_out": 1},
+        ])
+        self.assertEqual(self.cli("--max-fan-in", "2", "--max-fan-out", "2")[0], 0)
+        status, gated = self.cli("--max-fan-in", "1", "--max-fan-out", "1")
+        self.assertEqual(status, 1)
+        self.assertEqual(gated["coupling"]["violations"], [
+            {"module": "app", "path": "app.py", "metric": "fan_out", "value": 2, "limit": 1},
+            {"module": "leaf", "path": "leaf.py", "metric": "fan_in", "value": 2, "limit": 1},
+        ])
+        self.assertEqual(self.cli("--max-fan-out", "0")[0], 1)
+        self.assertEqual(self.cli("--max-fan-out", "-1")[0], 2)
+
+    def test_explicit_reachability_accounts_for_parents_and_deferred_imports(self):
+        self.put("pkg/__init__.py", "import initialization\n")
+        self.put("pkg/entry.py", "def later():\n    import leaf\n")
+        self.put("init_helpers.py", "import importlib\nimportlib.import_module('only_dynamic')\n")
+        self.put("only_dynamic.py")
+        self.put("initialization.py")
+        self.put("leaf.py")
+        self.assertFalse(self.cli()[1]["reachability"]["evaluated"])
+        status, data = self.cli("--root", "pkg.entry", "--root", "init_helpers", "--root", "pkg.entry")
+        self.assertEqual(status, 0)
+        self.assertEqual(data["reachability"], {"roots": ["init_helpers", "pkg.entry"], "evaluated": True,
+                         "reachable_modules": ["init_helpers", "initialization", "leaf", "pkg", "pkg.entry"],
+                         "unreachable_candidates": [{"module": "only_dynamic", "path": "only_dynamic.py"}]})
+        self.assertNotIn(("pkg.entry", "pkg"), [(e["source"], e["target"]) for e in data["edges"]])
+
+    def test_invalid_or_incomplete_roots_do_not_emit_candidates(self):
+        self.put("entry.py")
+        self.put("unused.py")
+        status, report = self.cli("--root", "wrong")
+        self.assertEqual(status, 2)
+        self.assertFalse(report["reachability"]["evaluated"])
+        self.assertEqual(report["reachability"]["unreachable_candidates"], [])
+        self.put("broken.py", "!bad")
+        status, report = self.cli("--root", "entry")
+        self.assertEqual(status, 2)
+        self.assertFalse(report["reachability"]["evaluated"])
+        self.assertEqual(report["reachability"]["unreachable_candidates"], [])
+        self.assertEqual(self.cli("--root", "")[0], 2)
+
+    def test_architecture_text_displays_actionable_import_site(self):
+        self.put("a.py", "import b\n")
+        self.put("b.py", "import a\n")
+        out = io.StringIO()
+        with redirect_stdout(out):
+            status = main(["architecture-preview", str(self.root), "--root", "a", "--max-fan-in", "0"])
+        self.assertEqual(status, 1)
+        self.assertIn('a -> b at "a.py":1 (module-scope)', out.getvalue())
+        self.assertIn('Coupling violation a ("a.py"): fan_in 1 > 0', out.getvalue())

@@ -38,6 +38,8 @@ NATIVE = {
         strict("run_semantic_matrix", "cases"),
         strict("object_preview"),
         strict("object_matrix", "cases"),
+        Check("independent-values", ("benchmarks/release_oracles.py",),
+              ("calendar_scalar", "calendar_heap", "rank_heap")),
         tests("deadcode-locations", "test_dev12_deadcode_precision.py"),
         tests("scalar-scope-bindings", "test_semantic_scope_bindings.py"),
         tests("inert-scalar-cleanup", "test_semantic_trivial_cleanup.py"),

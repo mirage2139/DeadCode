@@ -18,6 +18,7 @@ class Program:
     edges: dict
     iterable_headers: dict
     break_headers: dict
+    joins: set
 
     @classmethod
     def from_function(cls, fn):
@@ -52,7 +53,12 @@ class Program:
                             find_breaks(handler.body, owner)
 
             find_breaks(fn.node.body)
-        return cls(graph.blocks, edges, iterable_headers, break_headers)
+        seen, joins = set(), set()
+        for _, end, _ in graph.edges:
+            if end in seen and end != 1:
+                joins.add(end)
+            seen.add(end)
+        return cls(graph.blocks, edges, iterable_headers, break_headers, joins)
 
 
 def widen_unknown_iterable(analysis, node, env, heap):
@@ -125,9 +131,19 @@ def run(analysis, program, env, heap, fn, depth):
     pending = [(0, env, heap, {}, None)]
     outcomes = []
     observe = analysis.observe if analysis.flow_edges is not None else None
+    visited = set()
+    uncertain_headers = set()
     while pending:
         block_id, env, heap, loops, error = pending.pop()
         block = program.blocks[block_id]
+        # Equivalent incoming paths need only one transfer. Never merge
+        # different reference identities, field contents or iteration cursors.
+        if (block_id in program.joins and error is None and len(visited) < 256
+                and len(env) <= 64 and len(heap.objects) <= 8 and len(loops) <= 8):
+            state = (block_id, tuple(env.items()), tuple(loops.items()), heap.signature())
+            if state in visited:
+                continue
+            visited.add(state)
         if block_id == 1:  # implicit normal return
             if error is None:
                 analysis.explain("return", "implicit-normal-exit", fn, fn.node, line=block.line)
@@ -201,6 +217,15 @@ def run(analysis, program, env, heap, fn, depth):
         elif isinstance(node, (ast.If, ast.While)):
             cond = truth(heap.scalar(analysis.expr(node.test, env, heap, fn, depth)))
             if isinstance(node, ast.While):
+                if cond is None and len(uncertain_headers) < 64 and len(env) <= 64 and len(heap.objects) <= 8:
+                    # The true branch has already seen this exact abstract
+                    # state. Its false continuation is also on the worklist.
+                    # Exclude only the current while's synthetic visit count.
+                    cursor = tuple((k, v) for k, v in loops.items() if k != block_id)
+                    header = (block_id, tuple(env.items()), cursor, heap.signature())
+                    if header in uncertain_headers:
+                        continue
+                    uncertain_headers.add(header)
                 # Allow the final false test after exactly 32 body executions.
                 seen = loops.get(block_id, 0)
                 if cond is not False and seen >= 32:

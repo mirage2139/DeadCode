@@ -1060,9 +1060,7 @@
       "source_sha256": "1702266f5d3c072c753afa4bd184cd8aa4c62caeb49380893d3674442a52f5bb",
       "scan_limits": {
         "scalar": [],
-        "heap": [
-          "loop-iterations"
-        ]
+        "heap": []
       },
       "resolved_external_probe_calls": {
         "scalar": 32,
@@ -1104,11 +1102,11 @@
             "disagreement": 0
           },
           "heap": {
-            "exact": 0,
+            "exact": 6,
             "abstained": 0,
             "unlisted": 0,
             "limited": 0,
-            "extra-alternatives": 6,
+            "extra-alternatives": 0,
             "lost-alternatives": 0,
             "disagreement": 0
           }
@@ -1829,12 +1827,11 @@
           },
           "heap": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           }
         },
         {
@@ -1860,12 +1857,11 @@
           },
           "heap": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           }
         },
         {
@@ -1895,12 +1891,11 @@
           },
           "heap": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           }
         },
         {
@@ -1930,12 +1925,11 @@
           },
           "heap": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           }
         },
         {
@@ -1964,12 +1958,11 @@
           },
           "heap": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           }
         },
         {
@@ -1998,12 +1991,11 @@
           },
           "heap": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           }
         },
         {

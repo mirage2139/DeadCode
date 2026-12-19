@@ -54,6 +54,20 @@ class HeapFlowTests(unittest.TestCase):
         self.assertTrue({"continue", "break", "return", "true", "false"} <= edges)
         self.assertFalse(report["limited"])
 
+    def test_identical_paths_converge_without_erasing_distinct_fields(self):
+        branches = " if flag:\n  a=1\n else:\n  a=1\n" * 12
+        text = ("def probe(flag):\n box=[0]\n if flag:\n  box[0]='yes'\n"
+                + branches + " return box[0]\n")
+        report, row = analyze(text)
+        self.assertFalse(report["limited"])
+        self.assertEqual(row["return_types"], ["int", "str"])
+
+    def test_unknown_loop_keeps_zero_and_mutated_exits(self):
+        src = "def probe(flag):\n box=[1]\n while flag:\n  box[0]='x'\n return box[0]\n"
+        report, row = analyze(src)
+        self.assertFalse(report["limited"])
+        self.assertEqual(row["return_types"], ["int", "str"])
+
     def test_while_exhaustion_takes_else(self):
         src = "def probe():\n x=[0]\n while False:\n  x[0]=1\n else:\n  x[0]='ok'\n return x[0]\n"
         self.assertEqual(analyze(src)[1]["return_types"], ["str"])

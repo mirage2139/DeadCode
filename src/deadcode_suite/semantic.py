@@ -238,6 +238,14 @@ class Semantic:
             return constant(node.value)
         if isinstance(node, ast.Name):
             return env.get(node.id, UNKNOWN)
+        if isinstance(node, ast.JoinedStr):
+            for part in node.values:
+                if isinstance(part, ast.FormattedValue):
+                    if self.expression(part.value, env, fn, depth) == BOTTOM:
+                        return BOTTOM
+                    if part.format_spec and self.expression(part.format_spec, env, fn, depth) == BOTTOM:
+                        return BOTTOM
+            return known("str")
         if isinstance(node, ast.Tuple):
             if len(node.elts) <= MAX_ITEMS and not any(isinstance(e, ast.Starred) for e in node.elts):
                 return tuple_value([self.expression(e, env, fn, depth) for e in node.elts])

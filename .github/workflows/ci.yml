@@ -44,6 +44,11 @@ jobs:
       - run: flowtrellis --version
       - run: flowtrellis architecture-preview src --policy benchmarks/policies/flowtrellis.toml
       - run: python benchmarks/architecture_external_sample.py
+      - run: python benchmarks/release_oracles.py
+      - run: python -m pip install grimp==3.21 matplotlib==3.10.8
+      - run: python benchmarks/architecture_grimp_sample.py
+      - run: python benchmarks/architecture_grimp_sample.py --exclude-type-checking-imports
+      - run: python benchmarks/architecture_namespace_sample.py
       - run: python benchmarks/milestone_gate.py --require preview
       - run: python -I -m unittest discover -s tests -p test_flowtrellis_package.py
       - run: python -I -c "from pathlib import Path; import subprocess; assert (Path(subprocess.check_output(['flowtrellis', 'skill-path'], text=True).strip()) / 'SKILL.md').is_file()"

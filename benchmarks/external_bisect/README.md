@@ -47,13 +47,13 @@ union is not proof that it resolved the callback or the call.
 ## Baseline and verdict
 
 The Python-definition view reaches **24/24 exact-rank heap witnesses**, and
-**2/24 scalar**. Both analyzers keep additional possibilities on the six
-insertions; in-place list insertion remains unproven here. In the full-module
+**2/24 scalar**. The heap analysis confirms all six insertions including
+alias identity and exact contents. Scalar analysis retains extra alternatives. In the full-module
 view, neither engine proves an exact rank or insertion. Both views keep all
 three possible results for both opaque-key controls. The overall verdict is
-**incomplete**, with no concrete contradiction. The recorded heap loop limit
-in the projected view concerns a broader unconstrained analysis; per-probe
-limits and evidence are reported separately.
+**incomplete**, with no concrete contradiction. Equivalent uncertain loop
+headers now converge in the projected view. Per-probe limits and evidence
+remain separate from module-wide limits.
 
 Both ordinary and strict runs fail if a concrete result conflicts with an
 oracle or excludes a known reachable alternative; refreshing JSON cannot

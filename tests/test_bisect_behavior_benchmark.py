@@ -30,6 +30,7 @@ class BisectBehaviorBenchmark(unittest.TestCase):
         self.assertEqual(full["resolved_external_probe_calls"], {"scalar": 0, "heap": 0})
         self.assertEqual(full["summary"]["rank"]["heap"]["exact"], 0)
         self.assertEqual(reference["summary"]["rank"]["heap"]["exact"], 24)
+        self.assertEqual(reference["summary"]["in-place"]["heap"]["exact"], 6)
         for view in baseline["views"].values():
             self.assertEqual(view["violations"], [])
             for engine in ("scalar", "heap"):

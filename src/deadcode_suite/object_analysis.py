@@ -118,6 +118,11 @@ class Heap:
     def __init__(self):
         self.objects = {}
 
+    def signature(self):
+        return tuple((identity, record.kind, record.precise, tuple(record.fields.items()),
+                      tuple(record.items) if record.items is not None else None)
+                     for identity, record in self.objects.items())
+
     def clone(self):
         other = Heap()
         other.objects = {i:r.clone() for i,r in self.objects.items()}
@@ -829,6 +834,11 @@ class ObjectAnalysis:
         if record and record.precise:
             method=node.func.attr
             if record.kind=="list" and record.items is not None and not kwargs:
+                if method == "insert" and len(args) == 2 and len(record.items) < MAX_FIELDS:
+                    index = self.key(args[0], heap)
+                    if isinstance(index, int) and -(1 << 31) <= index < 1 << 31:
+                        record.items.insert(index, args[1])
+                        return constant(None)
                 if method == "extend" and len(args) == 1 and isinstance(args[0], Ref):
                     other = heap.objects.get(args[0].identity)
                     if (other and other.precise and other.kind in {"list", "tuple"}

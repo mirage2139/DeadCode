@@ -50,12 +50,17 @@ class PinError(ValueError):
 
 def clean_revision(path):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    # Preserve the checkout's effective line-ending policy, without inheriting
+    # global filters, fsmonitor commands or aliases in the verification process.
+    eol = subprocess.run(["git", "-C", str(path), "config", "--get", "core.autocrlf"],
+                         env=env, capture_output=True, timeout=15).stdout.strip().lower()
+    options = ["-c", "core.autocrlf=" + eol.decode("ascii")] if eol in (b"true", b"false", b"input") else []
     env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1",
                GIT_CONFIG_GLOBAL=os.devnull)
 
     def git(*args):
         return subprocess.run(
-            ["git", "-c", "core.fsmonitor=false", "-C", str(path), *args],
+            ["git", *options, "-c", "core.fsmonitor=false", "-C", str(path), *args],
             env=env, capture_output=True, timeout=15, check=True,
         ).stdout
 

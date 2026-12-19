@@ -282,6 +282,20 @@ class Evaluation:
         known = self.truth(test, state)
         if wanted not in known and "?" not in known:
             return None
+        if (isinstance(test, ast.Compare) and len(test.ops) == 1
+                and isinstance(test.ops[0], (ast.Is, ast.IsNot))
+                and isinstance(test.left, ast.Name) and isinstance(test.comparators[0], ast.Name)
+                and (wanted == "T") == isinstance(test.ops[0], ast.Is)):
+            # A positive identity guard relates the same live allocation.
+            # Keep both paths for opaque parameters and summarized call sites.
+            left, right = ("@ref:" + n.id for n in (test.left, test.comparators[0]))
+            a, b = state.get(left, {}), state.get(right, {})
+            if (a and b and max(len(a), len(b)) < MAX_ORIGINS
+                    and all(site_type(r) in {"list", "dict"} and "|context:" not in r
+                            for r in a.keys() | b.keys())):
+                common = a.keys() & b.keys()
+                if common:
+                    return {**state, left: {r: a[r] for r in common}, right: {r: b[r] for r in common}}
         # Track only established Boolean facts; don't infer types from truthiness.
         if isinstance(test, ast.Name) and "?" not in known:
             return dict(state, **{"@truth:" + test.id: {wanted: ()}})
@@ -333,7 +347,9 @@ class Evaluation:
                     branches.append(branch_state)
             for branch_state in branches:
                 state.update(merge_states(state, branch_state))
-            state["@choice:" + str(id(node))] = dict.fromkeys(sorted(possible)[:MAX_ORIGINS], ())
+            if len(possible) > MAX_ORIGINS:
+                raise ValueError("conditional alias budget exceeded")
+            state["@choice:" + str(id(node))] = dict.fromkeys(sorted(possible), ())
             return merge_values(*values)
         if isinstance(node, ast.BoolOp):
             values = []
@@ -423,7 +439,9 @@ class Evaluation:
                         if suffix.startswith("["):
                             values.append(item)
                             elements.update(children)
-                    state["@callref:" + str(id(node))] = dict.fromkeys(elements, ())
+                    if len(elements) > MAX_ORIGINS:
+                        raise ValueError("element alias budget exceeded")
+                    state["@callref:" + str(id(node))] = dict.fromkeys(sorted(elements), ())
                     return merge_values(*values)
                 if node.func.attr == "get" and node.args:
                     probe = ast.Subscript(value=receiver_node, slice=node.args[0], ctx=ast.Load())

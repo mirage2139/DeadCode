@@ -62,6 +62,23 @@ eval(inner[0])
         item, = self.taint()
         self.assertEqual(item.line, 6)
 
+    def test_identity_guard_correlates_recursive_mutation_with_receiver(self):
+        self.write("app.py", """def store(slot, value, again):
+    if again:
+        store(slot, value, False)
+    else:
+        slot.append(value)
+def handle(flag):
+    left = []
+    right = []
+    choice = left if flag else right
+    if choice is left:
+        store(choice, input(), True)
+        eval(right[0])
+        eval(left[0])
+""")
+        self.assertEqual([item.line for item in self.taint()], [13])
+
     def test_constant_choice_does_not_pollute_other_container(self):
         self.write("app.py", """a = []
 b = []

@@ -267,6 +267,41 @@ def analyze(source, resolve):
                 import re
                 if re.search(r"\b(?:select\s+.*\bfrom|delete\s+from|insert\s+into|update\s+.*\bset)\b", node.func.value.value, re.I | re.S):
                     yield issue("DC771", node, "medium", "SQL constructed using string substitution.", "Use parameterized SQL.")  # B608
+            # Additional native variants of Bandit security categories.
+            if name in ("httpx.Client", "httpx.AsyncClient", "httpx.request", "httpx.stream"):
+                verify = kw.get("verify")
+                if isinstance(verify, ast.Constant) and verify.value is False:
+                    yield issue("DC774", node, "high", "HTTPX certificate verification disabled.", "Enable certificate verification.")  # B501 extension
+            if name in ("requests.request", "requests.api.request", "requests.put", "requests.patch", "requests.delete", "requests.head", "requests.options"):
+                verify = kw.get("verify")
+                if isinstance(verify, ast.Constant) and verify.value is False:
+                    yield issue("DC775", node, "high", "HTTP certificate verification disabled.", "Enable certificate verification.")  # B501
+            if name in ("yaml.unsafe_load", "yaml.unsafe_load_all"):
+                yield issue("DC776", node, "medium", "Unsafe YAML deserialization API.", "Use safe_load or safe_load_all.")  # B506 extension
+            if name in ("cryptography.hazmat.decrepit.ciphers.algorithms.ARC4", "cryptography.hazmat.decrepit.ciphers.algorithms.TripleDES", "cryptography.hazmat.decrepit.ciphers.algorithms.Blowfish", "cryptography.hazmat.decrepit.ciphers.algorithms.CAST5", "cryptography.hazmat.decrepit.ciphers.algorithms.IDEA", "cryptography.hazmat.decrepit.ciphers.algorithms.SEED"):
+                yield issue("DC777", node, "high", "Deprecated cipher implementation selected.", "Use modern authenticated encryption.")  # B304 extension
+            if name in ("numpy.load", "numpy.lib.npyio.load"):
+                allow = kw.get("allow_pickle")
+                if isinstance(allow, ast.Constant) and allow.value is True:
+                    yield issue("DC778", node, "medium", "NumPy loading permits pickle deserialization.", "Disable pickle for untrusted arrays.")  # B301 extension
+            if name in ("joblib.load", "joblib.numpy_pickle.load"):
+                yield issue("DC779", node, "medium", "Joblib deserialization requires trusted input.", "Load only authenticated trusted artifacts.")  # B301 extension
+            if name in ("ssl.SSLContext", "ssl._SSLContext"):
+                protocol = arg("protocol", 0)
+                if protocol is not None and resolve(protocol) == "ssl.PROTOCOL_TLSv1":
+                    yield issue("DC780", node, "high", "SSLContext explicitly selects TLS 1.0.", "Use modern TLS.")  # B502 extension
+            if name in ("flask.Flask.run", "flask.app.Flask.run"):
+                debug = kw.get("debug")
+                if isinstance(debug, ast.Constant) and debug.value is True:
+                    yield issue("DC781", node, "high", "Flask debugger explicitly enabled.", "Disable debugging in deployed applications.")  # B201 subset
+            if name in ("lxml.etree.XMLParser", "lxml.etree.ETCompatXMLParser"):
+                entities = kw.get("resolve_entities")
+                if isinstance(entities, ast.Constant) and entities.value is True:
+                    yield issue("DC782", node, "medium", "XML parser explicitly resolves entities.", "Disable entity resolution for untrusted XML.")  # XML blacklist extension
+            if name in ("tarfile.TarFile.extract", "tarfile.TarFile.extractall"):
+                archive_filter = kw.get("filter")
+                if string_literal(archive_filter) and archive_filter.value == "fully_trusted":
+                    yield issue("DC783", node, "high", "Archive extraction explicitly bypasses safety filtering.", "Use the data filter and validate members.")  # B202 extension
             # Adapted from PyCQA/Bandit 1.9.4, B702 (Apache-2.0).
             # Modified to use DeadCode's qualified-name resolver and Finding model.
             if isinstance(name, str) and name.startswith("mako.") and name.endswith(".Template"):

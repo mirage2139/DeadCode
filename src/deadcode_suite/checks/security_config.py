@@ -16,6 +16,12 @@ def analyze(source, resolve):
 
     test_functions = [fn for fn in source.nodes if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and (fn.name.startswith("test_") or fn.name == "self_test")]
     for node in source.nodes:
+        # Adapted from Bandit 1.9.4 B108 (Apache-2.0).
+        # Copyright 2014 Hewlett-Packard Development Company, L.P.
+        # Modified: use path boundaries to avoid matching unrelated names.
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if any(node.value == root or node.value.startswith(root + "/") for root in ("/tmp", "/var/tmp", "/dev/shm")):
+                yield issue("DC709", node, "medium", "Hardcoded shared temporary path requires review.", "Use tempfile APIs and avoid predictable shared temporary filenames.")
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if not node.level else []
             for name in set(names):

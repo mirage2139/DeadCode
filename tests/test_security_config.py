@@ -4,14 +4,15 @@ from types import SimpleNamespace
 from deadcode_suite.checks.security_config import analyze
 
 class SecurityConfigTests(unittest.TestCase):
-    def scan(self, code):
+    def scan(self, code, path='sample.py'):
         def resolve(node):
             if isinstance(node, ast.Name):
                 return node.id
             if isinstance(node, ast.Attribute):
                 return resolve(node.value) + "." + node.attr
             return ""
-        source = SimpleNamespace(nodes=list(ast.walk(ast.parse(code))), path="sample.py")
+        tree = ast.parse(code)
+        source = SimpleNamespace(nodes=list(ast.walk(tree)), tree=tree, path=path)
         return [f.rule for f in analyze(source, resolve)]
 
     def test_signals(self):
@@ -32,3 +33,24 @@ class SecurityConfigTests(unittest.TestCase):
     def test_safe(self):
         for code in ["import json", "requests.get(url, timeout=5)", "logging.basicConfig(level='INFO')", "http.cookiejar.Cookie(secure=True)", "werkzeug.serving.run_simple(host, port, app, use_debugger=False)"]:
             self.assertEqual(self.scan(code), [])
+
+    def test_django_settings(self):
+        for code, expected in [
+            ("DEBUG = True", "DC260"),
+            ("SESSION_COOKIE_SECURE = False", "DC261"),
+            ("CSRF_COOKIE_SECURE = False", "DC262"),
+            ("SESSION_COOKIE_HTTPONLY = False", "DC263"),
+            ("SECURE_SSL_REDIRECT = False", "DC264"),
+            ("SECURE_HSTS_SECONDS = 0", "DC265"),
+            ("ALLOWED_HOSTS = ['*']", "DC266"),
+        ]:
+            with self.subTest(code=code):
+                self.assertEqual(self.scan(code, "app/settings.py"), [expected])
+                self.assertEqual(self.scan(code), [])
+        self.assertEqual(self.scan("DEBUG = False\nALLOWED_HOSTS = ['example.org']", "settings.py"), [])
+
+    def test_crypto_config(self):
+        self.assertEqual(self.scan("urllib.request.urlopen(url, context=ssl._create_unverified_context())"), ["DC267"])
+        self.assertEqual(self.scan("jwt.encode(data, key, algorithm='none')"), ["DC268"])
+        self.assertEqual(self.scan("hashlib.scrypt(data, n=512)"), ["DC269"])
+        self.assertEqual(self.scan("hashlib.scrypt(data, n=32768)"), [])

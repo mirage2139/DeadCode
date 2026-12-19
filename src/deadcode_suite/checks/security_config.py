@@ -43,3 +43,46 @@ def analyze(source, resolve):
             for decorator in node.decorator_list:
                 if resolve(decorator) == "django.views.decorators.csrf.csrf_exempt":
                     yield issue("DC259", decorator, "medium", "CSRF protection explicitly bypassed.", "Review authentication and require CSRF protection where applicable.")
+
+    # Restrict settings checks to conventional Django settings modules.
+    from pathlib import PurePosixPath
+    filename = PurePosixPath(source.path.replace("\\", "/"))
+    is_settings = filename.name == "settings.py" or "settings" in filename.parts[:-1]
+    if is_settings:
+        settings = {
+            "DEBUG": (True, "DC260", "medium", "Django debug mode enabled."),
+            "SESSION_COOKIE_SECURE": (False, "DC261", "medium", "Session cookie secure flag disabled."),
+            "CSRF_COOKIE_SECURE": (False, "DC262", "low", "CSRF cookie secure flag disabled."),
+            "SESSION_COOKIE_HTTPONLY": (False, "DC263", "medium", "Session cookie HttpOnly disabled."),
+            "SECURE_SSL_REDIRECT": (False, "DC264", "low", "Application HTTPS redirect disabled; review proxy configuration."),
+            "SECURE_HSTS_SECONDS": (0, "DC265", "low", "HSTS disabled at application level."),
+        }
+        for node in source.tree.body:
+            if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+                continue
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if not isinstance(target, ast.Name):
+                    continue
+                spec = settings.get(target.id)
+                if spec and isinstance(node.value, ast.Constant):
+                    expected, rule, severity, message = spec
+                    if type(node.value.value) is type(expected) and node.value.value == expected:
+                        yield issue(rule, node, severity, message, "Review production settings and enforce appropriate security controls.")
+                if target.id == "ALLOWED_HOSTS" and isinstance(node.value, (ast.List, ast.Tuple)):
+                    if any(isinstance(item, ast.Constant) and item.value == "*" for item in node.value.elts):
+                        yield issue("DC266", node, "medium", "Django accepts arbitrary Host headers.", "Restrict allowed hosts or enforce validation at a trusted proxy.")
+    for node in source.nodes:
+        if not isinstance(node, ast.Call):
+            continue
+        name = resolve(node.func)
+        kw = {k.arg: k.value for k in node.keywords}
+        if name == "ssl.create_default_context":
+            continue
+        if name == "urllib.request.urlopen" and isinstance(kw.get("context"), ast.Call):
+            if resolve(kw["context"].func) == "ssl._create_unverified_context":
+                yield issue("DC267", node, "high", "URL request uses an unverified TLS context.", "Use verified TLS.")
+        if name == "jwt.encode" and isinstance(kw.get("algorithm"), ast.Constant) and kw["algorithm"].value == "none":
+            yield issue("DC268", node, "medium", "Unsigned JWT explicitly requested.", "Use an appropriate signing algorithm for authentication tokens.")
+        if name == "hashlib.scrypt" and isinstance(kw.get("n"), ast.Constant) and type(kw["n"].value) is int and 0 < kw["n"].value < 1024:
+            yield issue("DC269", node, "medium", "Very low scrypt work factor.", "Select current password hashing parameters for the deployment.")

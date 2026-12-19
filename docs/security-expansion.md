@@ -50,3 +50,7 @@ These are review signals, not proof of vulnerability. Python and library version
 ## Import and configuration checks
 
 DC249 Telnet import; DC250 unsafe serialization imports; DC251 XML-RPC server import; DC252 assertions (review only); DC253 interactive debugger; DC255 disabled timeout; DC257 debug logging; DC258 insecure cookie transport flag; DC259 CSRF exemption. Import findings are intentionally low severity and do not establish unsafe use. DC254 and DC256 are reserved, not implemented. Tests and production code are currently scanned alike.
+
+## Django settings and crypto configuration
+
+DC260 debug, DC261 session Secure, DC262 CSRF Secure, DC263 session HttpOnly, DC264 HTTPS redirect, DC265 HSTS, DC266 wildcard hosts, DC267 unverified urllib context, DC268 unsigned JWT, DC269 very low scrypt work factor. Settings checks inspect explicit top-level literals in conventional settings paths; deployment overrides and reverse proxies are not resolved. DC269 is a conservative floor, not a recommended parameter.

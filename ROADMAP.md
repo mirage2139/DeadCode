@@ -78,11 +78,16 @@ Milestones are proposals, not delivery dates or existing features.
   singleton identity refinement, literal arithmetic, context-specific calls
   through unambiguous module aliases, and explicit unknowns.
 - [x] Read-only SDK/CLI preview, separate Broken Shop semantic labels and CI gate.
-- [ ] Expand transfer functions for loops, exceptions, closures, decorators,
-  containers, async, generators and dynamic dispatch; integrate with the existing
-  points-to, CFG, taint and security analyses.
+- [x] Add bounded builtin numeric operations, immutable tuple shapes, finite
+  loops, coroutine / direct await and generator classification.
+- [ ] Extend exception, closure, decorator, mutable container, yielded type,
+  dynamic dispatch and framework semantics; integrate with existing points-to,
+  CFG, taint and security analyses.
 - [ ] Complete framework-specific semantics and interprocedural data flow tests.
-- [ ] Reach at least 300 automated tests and 300 labeled semantic scenarios.
+- [x] Reach at least 300 automated tests and 300 labeled semantic scenarios
+  (661 tests including 389 rule-labelled matrix cases; not a third-party corpus).
+- [x] Add pinned Pyright 1.1.414 scoped reference inventory, normalized parity
+  matrix, and CI validation of reference differences.
 - [ ] Compare against Pyright, Mypy, Pylint, Semgrep, and CodeQL if available;
   run on real repositories including fin, record memory/time and verify no
   regressions, Bandit coverage, and all CI jobs before the dev12 version bump.

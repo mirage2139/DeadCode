@@ -60,7 +60,7 @@ class SemanticTests(unittest.TestCase):
         self.assertEqual(self.types("def f(x):\n if x: raise ValueError\n return 1"), ["int"])
 
     def test_unsupported_loop(self):
-        self.assertIsNone(self.types("def f():\n for i in []: pass\n return 1"))
+        self.assertIsNone(self.types("def f(items):\n for i in items: pass\n return 1"))
 
     def test_unsupported_try(self):
         self.assertIsNone(self.types("def f():\n try: return 1\n except: return 'x'"))
@@ -193,3 +193,125 @@ class SemanticTests(unittest.TestCase):
         model = analyze(code, budget=150)
         self.assertIsNone(model.report()["functions"][0]["return_types"])
         self.assertTrue(model.limited)
+
+    def test_tuple_index(self):
+        self.assertEqual(self.types("def f(): return (1, 'a')[1]"), ["str"])
+
+    def test_tuple_negative_index(self):
+        self.assertEqual(self.types("def f(): return (1, 'a')[-2]"), ["int"])
+
+    def test_tuple_oob(self):
+        self.assertIsNone(self.types("def f(): return (1,)[4]"))
+
+    def test_tuple_unpack(self):
+        self.assertEqual(self.types("def f():\n a,b=(1,'x')\n return b"), ["str"])
+
+    def test_tuple_nested_unpack(self):
+        self.assertEqual(self.types("def f():\n a,(b,c)=(1,('x',False))\n return c"), ["bool"])
+
+    def test_tuple_mismatch(self):
+        self.assertIsNone(self.types("def f():\n a,b=(1,)\n return a"))
+
+    def test_tuple_concat(self):
+        self.assertEqual(self.types("def f(): return ((1,)+('x',))[1]"), ["str"])
+
+    def test_bytes_index(self):
+        self.assertEqual(self.types("def f(): return b'hi'[0]"), ["int"])
+
+    def test_str_index(self):
+        self.assertEqual(self.types("def f(): return 'hi'[-1]"), ["str"])
+
+    def test_len(self):
+        self.assertEqual(self.types("def f(): return 1 if len((1,2))==2 else 'x'"), ["int"])
+
+    def test_len_shadow(self):
+        self.assertIsNone(self.types("len=external\ndef f(): return len((1,))"))
+
+    def test_len_parameter_shadow(self):
+        self.assertIsNone(self.types("def f(len): return len((1,))"))
+
+    def test_for_range(self):
+        self.assertEqual(self.types("def f():\n total=0\n for i in range(3): total+=i\n return total"), ["int"])
+
+    def test_for_empty(self):
+        self.assertEqual(self.types("def f():\n for i in []: pass\n return 1"), ["int"])
+
+    def test_for_tuple(self):
+        self.assertEqual(self.types("def f():\n for i in (1, 'x'): pass\n return i"), ["str"])
+
+    def test_for_large(self):
+        self.assertIsNone(self.types("def f():\n for i in range(1000): pass\n return i"))
+
+    def test_for_range_shadow(self):
+        self.assertIsNone(self.types("range=external\ndef f():\n for i in range(3): pass\n return i"))
+
+    def test_for_break(self):
+        self.assertIsNone(self.types("def f():\n for i in (1,2): break\n return i"))
+
+    def test_while_bounded(self):
+        self.assertEqual(self.types("def f():\n i=0\n while i<3: i+=1\n return i"), ["int"])
+
+    def test_while_unknown(self):
+        self.assertIsNone(self.types("def f(x):\n while x: pass\n return 1"))
+
+    def test_while_limit(self):
+        m=analyze("def f():\n while True: pass")
+        self.assertIsNone(m.report()["functions"][0]["return_types"])
+        self.assertTrue(m.limited)
+
+    def test_async_call(self):
+        self.assertEqual(self.types("async def g(): return 1\ndef f(): return g()"), ["coroutine"])
+
+    def test_async_await(self):
+        m=analyze("async def g(): return 1\nasync def f(): return await g()")
+        row=next(r for r in m.report()["functions"] if r["function"]=="sample:f")
+        self.assertEqual(row["awaited_return_types"], ["int"])
+
+    def test_generator(self):
+        self.assertEqual(self.types("def f():\n yield 1\n return 'x'"), ["generator"])
+
+    def test_async_generator(self):
+        self.assertEqual(self.types("async def f():\n yield 1"), ["async_generator"])
+
+    def test_unreachable_yield(self):
+        self.assertEqual(self.types("def f():\n return 1\n yield 2"), ["generator"])
+
+    def test_numeric_division(self):
+        self.assertEqual(self.types("def f(): return 1/2"), ["float"])
+
+    def test_divide_zero_unknown(self):
+        self.assertIsNone(self.types("def f(): return 1/0"))
+
+    def test_bitwise_bool(self):
+        self.assertEqual(self.types("def f(): return True & False"), ["bool"])
+
+    def test_float_add(self):
+        self.assertEqual(self.types("def f(): return 1.5+2"), ["float"])
+
+    def test_complex_add(self):
+        self.assertEqual(self.types("def f(): return 1j+2"), ["complex"])
+
+    def test_identity_disjoint(self):
+        self.assertEqual(self.types("def f():\n if () is None: return 'x'\n return 1"), ["int"])
+
+    def test_isinstance_known(self):
+        self.assertEqual(self.types("def f():\n if isinstance(1,int): return 1\n return 'x'"), ["int"])
+
+    def test_isinstance_bool_is_int(self):
+        self.assertEqual(self.types("def f():\n if isinstance(True,int): return 1\n return 'x'"), ["int"])
+
+    def test_isinstance_disjoint(self):
+        self.assertEqual(self.types("def f():\n if isinstance('x',int): return 'x'\n return 1"), ["int"])
+
+    def test_isinstance_tuple(self):
+        self.assertEqual(self.types("def f():\n if isinstance('x',(int,str)): return 1\n return 'x'"), ["int"])
+
+    def test_isinstance_shadow(self):
+        self.assertEqual(self.types("isinstance=external\ndef f():\n if isinstance(1,int): return 1\n return 'x'"), ["int","str"])
+
+    def test_builtin_class_shadow(self):
+        self.assertEqual(self.types("int=external\ndef f():\n if isinstance(1,int): return 1\n return 'x'"), ["int","str"])
+
+    def test_shape_bounded(self):
+        code="def f():\n a=(1,)\n" + " a=(a,a)\n"*12 + " return a"
+        self.assertEqual(self.types(code), ["tuple"])

@@ -62,3 +62,17 @@ Optional tool comparisons:
 
 The low known-summary coverage on self source and the remaining semantic
 limitations are explicit reasons not to raise the version yet.
+
+## Second increment: Pyright reference
+
+The [Pyright reference gate](pyright-parity.md) adds 389 generated, rule-labelled
+scenarios across 15 families; all native labels match. Unit suite: 661 passing
+tests, of which 389 are named matrix cases. The scope differs from general
+type checking and full semantic parity is not claimed.
+
+The newer domain supports finite immutable tuple shapes, selected numeric
+operators, bounded direct finite loops, builtin name shadowing, and async
+function call versus awaited type. Generator classification does not infer
+yielded item types. Unknown inputs, recursion/depth limits, mutation, exceptions,
+dynamic dispatch and arbitrary callable behavior remain important limitations.
+The numeric criteria are reached; the full dev12 functional gate remains open.

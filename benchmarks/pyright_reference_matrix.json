@@ -1,0 +1,2350 @@
+{
+  "version": "1.1.414",
+  "cases": {
+    "numeric-000": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-001": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-002": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-003": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "division-000": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "division-001": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "ordering-000": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-001": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-002": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-003": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-000": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-001": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "bitwise-000": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "bitwise-001": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "bitwise-002": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "numeric-004": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-005": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-006": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-007": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "division-002": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "division-003": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "ordering-004": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-005": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-006": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-007": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-002": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-003": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "bitwise-003": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "bitwise-004": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "bitwise-005": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-008": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-009": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-010": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-011": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "division-004": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "division-005": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "ordering-008": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-009": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-010": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-011": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-004": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-005": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "numeric-012": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-013": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-014": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-015": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "equality-006": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-007": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "numeric-016": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-017": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-018": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-019": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "division-006": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "division-007": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "ordering-012": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-013": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-014": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-015": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-008": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-009": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "bitwise-006": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "bitwise-007": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "bitwise-008": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-020": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-021": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-022": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-023": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "division-008": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "division-009": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "ordering-016": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-017": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-018": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-019": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-010": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-011": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "bitwise-009": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "bitwise-010": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "bitwise-011": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "numeric-024": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-025": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-026": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-027": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "division-010": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "division-011": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "ordering-020": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-021": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-022": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-023": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-012": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-013": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "numeric-028": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-029": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-030": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-031": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "equality-014": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-015": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "numeric-032": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-033": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-034": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-035": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "division-012": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "division-013": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "ordering-024": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-025": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-026": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-027": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-016": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-017": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "numeric-036": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-037": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-038": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-039": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "division-014": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "division-015": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "ordering-028": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-029": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-030": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-031": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-018": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-019": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "numeric-040": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-041": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-042": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "numeric-043": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "division-016": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "division-017": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "ordering-032": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-033": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-034": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "ordering-035": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-020": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-021": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "numeric-044": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-045": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-046": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-047": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "equality-022": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-023": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "numeric-048": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-049": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-050": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-051": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "equality-024": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-025": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "numeric-052": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-053": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-054": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-055": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "equality-026": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-027": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "numeric-056": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-057": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-058": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-059": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "equality-028": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-029": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "numeric-060": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-061": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-062": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "numeric-063": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "equality-030": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "equality-031": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "unary-000": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "unary-001": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "unary-002": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "truth-000": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "unary-003": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "unary-004": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "unary-005": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "truth-001": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "unary-006": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "unary-007": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "truth-002": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "unary-008": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "unary-009": {
+      "types": [
+        "complex"
+      ],
+      "status": "known"
+    },
+    "truth-003": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "tuple-index-000": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "tuple-index-001": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "branch-union-000": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "context-000": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "unpack-000": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "tuple-index-002": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "tuple-index-003": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "branch-union-001": {
+      "types": [
+        "int",
+        "str"
+      ],
+      "status": "known"
+    },
+    "context-001": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "unpack-001": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "tuple-index-004": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "tuple-index-005": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "branch-union-002": {
+      "types": [
+        "bool",
+        "int"
+      ],
+      "status": "known"
+    },
+    "context-002": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "unpack-002": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "tuple-index-006": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "tuple-index-007": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "branch-union-003": {
+      "types": [
+        "NoneType",
+        "int"
+      ],
+      "status": "known"
+    },
+    "context-003": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "unpack-003": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "tuple-index-008": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "tuple-index-009": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "branch-union-004": {
+      "types": [
+        "float",
+        "int"
+      ],
+      "status": "known"
+    },
+    "context-004": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "unpack-004": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "tuple-index-010": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "tuple-index-011": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "branch-union-005": {
+      "types": [
+        "bytes",
+        "int"
+      ],
+      "status": "known"
+    },
+    "context-005": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "unpack-005": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "tuple-index-012": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "tuple-index-013": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "branch-union-006": {
+      "types": [
+        "int",
+        "str"
+      ],
+      "status": "known"
+    },
+    "context-006": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "unpack-006": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "tuple-index-014": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "tuple-index-015": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "branch-union-007": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "context-007": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "unpack-007": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "tuple-index-016": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "tuple-index-017": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "branch-union-008": {
+      "types": [
+        "bool",
+        "str"
+      ],
+      "status": "known"
+    },
+    "context-008": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "unpack-008": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "tuple-index-018": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "tuple-index-019": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "branch-union-009": {
+      "types": [
+        "NoneType",
+        "str"
+      ],
+      "status": "known"
+    },
+    "context-009": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "unpack-009": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "tuple-index-020": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "tuple-index-021": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "branch-union-010": {
+      "types": [
+        "float",
+        "str"
+      ],
+      "status": "known"
+    },
+    "context-010": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "unpack-010": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "tuple-index-022": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "tuple-index-023": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "branch-union-011": {
+      "types": [
+        "bytes",
+        "str"
+      ],
+      "status": "known"
+    },
+    "context-011": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "unpack-011": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "tuple-index-024": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "tuple-index-025": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "branch-union-012": {
+      "types": [
+        "bool",
+        "int"
+      ],
+      "status": "known"
+    },
+    "context-012": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "unpack-012": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "tuple-index-026": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "tuple-index-027": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "branch-union-013": {
+      "types": [
+        "bool",
+        "str"
+      ],
+      "status": "known"
+    },
+    "context-013": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "unpack-013": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "tuple-index-028": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "tuple-index-029": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "branch-union-014": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "context-014": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "unpack-014": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "tuple-index-030": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "tuple-index-031": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "branch-union-015": {
+      "types": [
+        "NoneType",
+        "bool"
+      ],
+      "status": "known"
+    },
+    "context-015": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "unpack-015": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "tuple-index-032": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "tuple-index-033": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "branch-union-016": {
+      "types": [
+        "bool",
+        "float"
+      ],
+      "status": "known"
+    },
+    "context-016": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "unpack-016": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "tuple-index-034": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "tuple-index-035": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "branch-union-017": {
+      "types": [
+        "bool",
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "context-017": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "unpack-017": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "tuple-index-036": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "tuple-index-037": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "branch-union-018": {
+      "types": [
+        "NoneType",
+        "int"
+      ],
+      "status": "known"
+    },
+    "context-018": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "unpack-018": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "tuple-index-038": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "tuple-index-039": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "branch-union-019": {
+      "types": [
+        "NoneType",
+        "str"
+      ],
+      "status": "known"
+    },
+    "context-019": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "unpack-019": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "tuple-index-040": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "tuple-index-041": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "branch-union-020": {
+      "types": [
+        "NoneType",
+        "bool"
+      ],
+      "status": "known"
+    },
+    "context-020": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "unpack-020": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "tuple-index-042": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "tuple-index-043": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "branch-union-021": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "context-021": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "unpack-021": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "tuple-index-044": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "tuple-index-045": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "branch-union-022": {
+      "types": [
+        "NoneType",
+        "float"
+      ],
+      "status": "known"
+    },
+    "context-022": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "unpack-022": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "tuple-index-046": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "tuple-index-047": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "branch-union-023": {
+      "types": [
+        "NoneType",
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "context-023": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "unpack-023": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "tuple-index-048": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "tuple-index-049": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "branch-union-024": {
+      "types": [
+        "float",
+        "int"
+      ],
+      "status": "known"
+    },
+    "context-024": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "unpack-024": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "tuple-index-050": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "tuple-index-051": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "branch-union-025": {
+      "types": [
+        "float",
+        "str"
+      ],
+      "status": "known"
+    },
+    "context-025": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "unpack-025": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "tuple-index-052": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "tuple-index-053": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "branch-union-026": {
+      "types": [
+        "bool",
+        "float"
+      ],
+      "status": "known"
+    },
+    "context-026": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "unpack-026": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "tuple-index-054": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "tuple-index-055": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "branch-union-027": {
+      "types": [
+        "NoneType",
+        "float"
+      ],
+      "status": "known"
+    },
+    "context-027": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "unpack-027": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "tuple-index-056": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "tuple-index-057": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "branch-union-028": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "context-028": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "unpack-028": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "tuple-index-058": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "tuple-index-059": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "branch-union-029": {
+      "types": [
+        "bytes",
+        "float"
+      ],
+      "status": "known"
+    },
+    "context-029": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "unpack-029": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "tuple-index-060": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "tuple-index-061": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "branch-union-030": {
+      "types": [
+        "bytes",
+        "int"
+      ],
+      "status": "known"
+    },
+    "context-030": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "unpack-030": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "tuple-index-062": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "tuple-index-063": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "branch-union-031": {
+      "types": [
+        "bytes",
+        "str"
+      ],
+      "status": "known"
+    },
+    "context-031": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "unpack-031": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "tuple-index-064": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "tuple-index-065": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "branch-union-032": {
+      "types": [
+        "bool",
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "context-032": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "unpack-032": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "tuple-index-066": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "tuple-index-067": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "branch-union-033": {
+      "types": [
+        "NoneType",
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "context-033": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "unpack-033": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "tuple-index-068": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "tuple-index-069": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "branch-union-034": {
+      "types": [
+        "bytes",
+        "float"
+      ],
+      "status": "known"
+    },
+    "context-034": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "unpack-034": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "tuple-index-070": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "tuple-index-071": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "branch-union-035": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "context-035": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "unpack-035": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "defaults-000": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "loop-tuple-000": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "await-000": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "defaults-001": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "loop-tuple-001": {
+      "types": [
+        "int",
+        "str"
+      ],
+      "status": "known"
+    },
+    "await-001": {
+      "types": [
+        "str"
+      ],
+      "status": "known"
+    },
+    "defaults-002": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "loop-tuple-002": {
+      "types": [
+        "bool",
+        "int"
+      ],
+      "status": "known"
+    },
+    "await-002": {
+      "types": [
+        "bool"
+      ],
+      "status": "known"
+    },
+    "defaults-003": {
+      "types": null,
+      "status": "unknown"
+    },
+    "loop-tuple-003": {
+      "types": [
+        "NoneType",
+        "int"
+      ],
+      "status": "known"
+    },
+    "await-003": {
+      "types": [
+        "NoneType"
+      ],
+      "status": "known"
+    },
+    "defaults-004": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "loop-tuple-004": {
+      "types": [
+        "float",
+        "int"
+      ],
+      "status": "known"
+    },
+    "await-004": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "defaults-005": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "loop-tuple-005": {
+      "types": [
+        "bytes",
+        "int"
+      ],
+      "status": "known"
+    },
+    "await-005": {
+      "types": [
+        "bytes"
+      ],
+      "status": "known"
+    },
+    "unknown-000": {
+      "types": null,
+      "status": "unknown"
+    },
+    "unknown-001": {
+      "types": null,
+      "status": "unknown"
+    },
+    "unknown-002": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "unknown-003": {
+      "types": [
+        "float"
+      ],
+      "status": "known"
+    },
+    "unknown-004": {
+      "types": null,
+      "status": "unknown"
+    },
+    "unknown-005": {
+      "types": null,
+      "status": "unknown"
+    },
+    "unknown-006": {
+      "types": null,
+      "status": "unknown"
+    },
+    "unknown-007": {
+      "types": null,
+      "status": "unknown"
+    },
+    "unknown-008": {
+      "types": null,
+      "status": "unknown"
+    },
+    "unknown-009": {
+      "types": null,
+      "status": "unknown"
+    },
+    "unknown-010": {
+      "types": null,
+      "status": "unknown"
+    },
+    "unknown-011": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    },
+    "unknown-012": {
+      "types": null,
+      "status": "unknown"
+    },
+    "unknown-013": {
+      "types": null,
+      "status": "unknown"
+    },
+    "unknown-014": {
+      "types": [
+        "int"
+      ],
+      "status": "known"
+    }
+  }
+}

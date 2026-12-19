@@ -1,0 +1,143 @@
+{
+  "reference": "Pyright",
+  "version": "1.1.414",
+  "cases": 389,
+  "reference_matched": 379,
+  "native_matched": 389,
+  "reference_missing": 0,
+  "reference_unsupported": 0,
+  "reference_diagnostics": {
+    "filesAnalyzed": 389,
+    "errorCount": 15,
+    "warningCount": 0,
+    "informationCount": 389,
+    "timeInSec": 0.881
+  },
+  "differences": [
+    {
+      "id": "loop-tuple-001",
+      "expected": [
+        "str"
+      ],
+      "reference_raw": "Literal[1, 'word']",
+      "reference_types": [
+        "int",
+        "str"
+      ],
+      "reference_status": "known",
+      "reference_match": false,
+      "native_match": true
+    },
+    {
+      "id": "loop-tuple-002",
+      "expected": [
+        "bool"
+      ],
+      "reference_raw": "Literal[1, False]",
+      "reference_types": [
+        "bool",
+        "int"
+      ],
+      "reference_status": "known",
+      "reference_match": false,
+      "native_match": true
+    },
+    {
+      "id": "defaults-003",
+      "expected": [
+        "NoneType"
+      ],
+      "reference_raw": "Unknown | None",
+      "reference_types": null,
+      "reference_status": "unknown",
+      "reference_match": false,
+      "native_match": true
+    },
+    {
+      "id": "loop-tuple-003",
+      "expected": [
+        "NoneType"
+      ],
+      "reference_raw": "Literal[1] | None",
+      "reference_types": [
+        "NoneType",
+        "int"
+      ],
+      "reference_status": "known",
+      "reference_match": false,
+      "native_match": true
+    },
+    {
+      "id": "loop-tuple-004",
+      "expected": [
+        "float"
+      ],
+      "reference_raw": "float | Literal[1]",
+      "reference_types": [
+        "float",
+        "int"
+      ],
+      "reference_status": "known",
+      "reference_match": false,
+      "native_match": true
+    },
+    {
+      "id": "loop-tuple-005",
+      "expected": [
+        "bytes"
+      ],
+      "reference_raw": "Literal[1, b\"x\"]",
+      "reference_types": [
+        "bytes",
+        "int"
+      ],
+      "reference_status": "known",
+      "reference_match": false,
+      "native_match": true
+    },
+    {
+      "id": "unknown-002",
+      "expected": null,
+      "reference_raw": "Literal[1]",
+      "reference_types": [
+        "int"
+      ],
+      "reference_status": "known",
+      "reference_match": false,
+      "native_match": true
+    },
+    {
+      "id": "unknown-003",
+      "expected": null,
+      "reference_raw": "float",
+      "reference_types": [
+        "float"
+      ],
+      "reference_status": "known",
+      "reference_match": false,
+      "native_match": true
+    },
+    {
+      "id": "unknown-011",
+      "expected": null,
+      "reference_raw": "int",
+      "reference_types": [
+        "int"
+      ],
+      "reference_status": "known",
+      "reference_match": false,
+      "native_match": true
+    },
+    {
+      "id": "unknown-014",
+      "expected": null,
+      "reference_raw": "Literal[1]",
+      "reference_types": [
+        "int"
+      ],
+      "reference_status": "known",
+      "reference_match": false,
+      "native_match": true
+    }
+  ]
+}

@@ -9,47 +9,8 @@ from dataclasses import dataclass
 from .resolution import global_bindings, module_name, lexical_nodes
 
 
-@dataclass(frozen=True)
-class Value:
-    types: frozenset[str] | None = None
-    literal: tuple[str, object] | None = None
-
-    def join(self, other):
-        if self.types is None or other.types is None:
-            return UNKNOWN
-        types = self.types | other.types
-        return Value(types, self.literal if self.literal == other.literal else None)
-
-
-UNKNOWN = Value()
-
-
-def known(name):
-    return Value(frozenset({name}))
-
-
-def constant(value):
-    name = type(value).__name__
-    if type(value) in (bool, int, float, str, bytes, type(None)):
-        # Cap literal storage; only small immutable scalar constants are retained.
-        if (type(value) in (str, bytes) and len(value) > 256 or
-                type(value) is int and value.bit_length() > 256):
-            return known(name)
-        return Value(frozenset({name}), (name, value))
-    return UNKNOWN
-
-
-def join_all(values):
-    result = None
-    for value in values:
-        result = value if result is None else result.join(value)
-    return UNKNOWN if result is None else result
-
-
-def truth(value):
-    if value.literal is not None:
-        return bool(value.literal[1])
-    return None
+from .abstract_values import (Value, UNKNOWN, known, constant, join_all, truth,
+                              tuple_value, binary, unary, compare, subscript, MAX_ITEMS)
 
 
 @dataclass
@@ -58,6 +19,8 @@ class Function:
     node: ast.FunctionDef
     bindings: dict
     local_names: set
+    builtin_names: set
+    kind: str
 
 
 class Semantic:
@@ -77,7 +40,7 @@ class Semantic:
             if not name or counts[name] != 1:
                 continue
             candidates = {f"{name}:{n.name}": n for n in source.tree.body
-                          if isinstance(n, ast.FunctionDef) and not n.decorator_list}
+                          if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and not n.decorator_list}
             bindings = global_bindings(name, source, candidates)
             for key, node in candidates.items():
                 if bindings.get(node.name) != f"{name}.{node.name}":
@@ -95,7 +58,28 @@ class Semantic:
                         names.add(child.name)
                     elif isinstance(child, (ast.Import, ast.ImportFrom)):
                         names.update(a.asname or a.name.split(".")[0] for a in child.names)
-                self.functions[key] = Function(source, node, bindings, names)
+                # Symbol-table module bindings prevent treating shadowed builtins
+                # as the real builtin. Wildcard imports disable builtin resolution.
+                builtins = set()
+                if not any(isinstance(n, ast.ImportFrom) and any(a.name == "*" for a in n.names)
+                           for n in lexical_nodes(source.tree.body)):
+                    try:
+                        table = source.lexical_table
+                        for candidate in ("len", "range", "isinstance", "int", "str", "bool", "float", "bytes", "tuple", "list", "set", "dict"):
+                            if candidate in names:
+                                continue
+                            try:
+                                symbol = table.lookup(candidate)
+                            except KeyError:
+                                builtins.add(candidate)
+                            else:
+                                if not (symbol.is_assigned() or symbol.is_imported() or symbol.is_namespace()):
+                                    builtins.add(candidate)
+                    except (SyntaxError, ValueError):
+                        pass
+                generator = any(isinstance(n, (ast.Yield, ast.YieldFrom)) for n in lexical_nodes(node.body))
+                kind = ("async_generator" if generator else "coroutine") if isinstance(node, ast.AsyncFunctionDef) else ("generator" if generator else "function")
+                self.functions[key] = Function(source, node, bindings, names, builtins, kind)
 
     def tick(self):
         self.steps += 1
@@ -103,7 +87,7 @@ class Semantic:
             self.limited = True
             raise BudgetExceeded
 
-    def call(self, key, values, depth=0, keywords=None):
+    def call(self, key, values, depth=0, keywords=None, *, awaited=False):
         if depth >= self.depth:
             self.limited = True
             return UNKNOWN
@@ -132,7 +116,14 @@ class Semantic:
                 # Defaults execute in the defining module: only constants are modeled.
                 default = defaults[name]
                 env[name] = constant(default.value) if isinstance(default, ast.Constant) else UNKNOWN
-        cache_key = (key, tuple(sorted(env.items())))
+        if fn.kind != "function":
+            if not awaited:
+                return known(fn.kind)
+            if fn.kind != "coroutine":
+                return UNKNOWN
+        elif awaited:
+            return UNKNOWN
+        cache_key = (key, tuple(sorted(env.items())), awaited)
         if cache_key in self.memo:
             return self.memo[cache_key]
         if cache_key in self.active:
@@ -158,8 +149,15 @@ class Semantic:
             return constant(node.value)
         if isinstance(node, ast.Name):
             return env.get(node.id, UNKNOWN)
-        if isinstance(node, (ast.List, ast.Dict, ast.Set, ast.Tuple)):
+        if isinstance(node, ast.Tuple):
+            if len(node.elts) <= MAX_ITEMS and not any(isinstance(e, ast.Starred) for e in node.elts):
+                return tuple_value([self.expression(e, env, fn, depth) for e in node.elts])
+            return known("tuple")
+        if isinstance(node, (ast.List, ast.Dict, ast.Set)):
             return known(type(node).__name__.lower())
+        if isinstance(node, ast.Subscript):
+            return subscript(self.expression(node.value, env, fn, depth),
+                             self.expression(node.slice, env, fn, depth))
         if isinstance(node, ast.IfExp):
             condition = truth(self.expression(node.test, env, fn, depth))
             if condition is not None:
@@ -178,41 +176,50 @@ class Semantic:
                     # Unknown short-circuit result may be the previous operand.
                     result = result.join(self.expression(operand, env, fn, depth))
             return result
-        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
-            value = truth(self.expression(node.operand, env, fn, depth))
-            return known("bool") if value is None else constant(not value)
+        if isinstance(node, ast.UnaryOp):
+            return unary(node.op, self.expression(node.operand, env, fn, depth))
         if isinstance(node, ast.Compare) and len(node.ops) == 1:
-            left = self.expression(node.left, env, fn, depth)
-            right = self.expression(node.comparators[0], env, fn, depth)
-            if (left.literal is not None and right.literal is not None
-                    and isinstance(node.ops[0], (ast.Eq, ast.NotEq))):
-                equal = left.literal[1] == right.literal[1]
-                return constant(not equal if isinstance(node.ops[0], ast.NotEq) else equal)
-            if isinstance(node.ops[0], (ast.Is, ast.IsNot)):
-                if left.literal is not None and right.literal is not None:
-                    a, b = left.literal[1], right.literal[1]
-                    if a is None or b is None or type(a) is bool or type(b) is bool:
-                        equal = a is b
-                        return constant(equal if isinstance(node.ops[0], ast.Is) else not equal)
-                return known("bool")
-            # User-defined rich comparison can return a non-boolean value.
-            return UNKNOWN
+            return compare(node.ops[0], self.expression(node.left, env, fn, depth),
+                           self.expression(node.comparators[0], env, fn, depth))
         if isinstance(node, ast.BinOp):
-            left = self.expression(node.left, env, fn, depth)
-            right = self.expression(node.right, env, fn, depth)
-            if left.types == right.types == frozenset({"int"}) and isinstance(
-                    node.op, (ast.Add, ast.Sub, ast.Mult)):
-                if left.literal is not None and right.literal is not None:
-                    a, b = left.literal[1], right.literal[1]
-                    return constant(a+b if isinstance(node.op, ast.Add) else
-                                    a-b if isinstance(node.op, ast.Sub) else a*b)
-                return known("int")
-            if left.types == right.types == frozenset({"str"}) and isinstance(node.op, ast.Add):
-                return known("str")
-            return UNKNOWN
+            return binary(node.op, self.expression(node.left, env, fn, depth),
+                          self.expression(node.right, env, fn, depth))
+        if isinstance(node, ast.Await) and isinstance(node.value, ast.Call):
+            return self.call_expression(node.value, env, fn, depth, awaited=True)
+        if isinstance(node, ast.Call):
+            return self.call_expression(node, env, fn, depth)
+        return UNKNOWN
+
+    def call_expression(self, node, env, fn, depth, *, awaited=False):
         if isinstance(node, ast.Call) and all(k.arg is not None for k in node.keywords) and not any(
                 isinstance(a, ast.Starred) for a in node.args):
             target = node.func
+            if (not awaited and isinstance(target, ast.Name) and target.id in fn.builtin_names
+                    and target.id == "len" and len(node.args) == 1 and not node.keywords):
+                value = self.expression(node.args[0], env, fn, depth)
+                if value.items is not None:
+                    return constant(len(value.items))
+                if value.literal is not None and value.literal[0] in {"str", "bytes"}:
+                    return constant(len(value.literal[1]))
+                if value.types is not None and value.types <= {"tuple", "list", "set", "dict", "str", "bytes"}:
+                    return known("int")
+                return UNKNOWN
+            if (not awaited and isinstance(target, ast.Name) and target.id == "isinstance"
+                    and target.id in fn.builtin_names and len(node.args) == 2 and not node.keywords):
+                value = self.expression(node.args[0], env, fn, depth)
+                classes = node.args[1].elts if isinstance(node.args[1], ast.Tuple) else [node.args[1]]
+                if all(isinstance(c, ast.Name) and c.id in fn.builtin_names
+                       and c.id in {"int","str","bool","float","bytes","tuple","list","set","dict"} for c in classes):
+                    names = {c.id for c in classes}
+                    if "int" in names:
+                        names.add("bool")
+                    if value.types is not None:
+                        if value.types <= names:
+                            return constant(True)
+                        if not value.types & names:
+                            return constant(False)
+                    return known("bool")
+                return UNKNOWN
             parts = []
             while isinstance(target, ast.Attribute):
                 parts.append(target.attr)
@@ -225,7 +232,7 @@ class Semantic:
                 keywords = {kw.arg: self.expression(kw.value, env, fn, depth) for kw in node.keywords}
                 if len(keywords) != len(node.keywords):
                     return UNKNOWN
-                return self.call(f"{module}:{name}", values, depth+1, keywords)
+                return self.call(f"{module}:{name}", values, depth+1, keywords, awaited=awaited)
         return UNKNOWN
 
     @staticmethod
@@ -247,6 +254,39 @@ class Semantic:
                         env[a.id] = Value(types)
         return env
 
+    def bounded_iterable(self, node, env, fn, depth):
+        """Only finite immutable snapshots, direct list literals and builtin range."""
+        if isinstance(node, ast.List) and len(node.elts) <= MAX_ITEMS and not any(
+                isinstance(e, ast.Starred) for e in node.elts):
+            return tuple(self.expression(e, env, fn, depth) for e in node.elts)
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == "range" and "range" in fn.builtin_names
+                and 1 <= len(node.args) <= 3 and not node.keywords):
+            values = [self.expression(a, env, fn, depth) for a in node.args]
+            if all(v.literal is not None and v.literal[0] in {"int", "bool"} for v in values):
+                try:
+                    items = range(*(v.literal[1] for v in values))
+                    if len(items) <= MAX_ITEMS:
+                        return tuple(constant(i) for i in items)
+                except (ValueError, OverflowError):
+                    pass
+            return None
+        value = self.expression(node, env, fn, depth)
+        if value.items is not None:
+            return value.items
+        if value.literal is not None and value.literal[0] in {"str", "bytes"} and len(value.literal[1]) <= MAX_ITEMS:
+            return tuple(constant(i) for i in value.literal[1])
+        return None
+
+    @staticmethod
+    def assign(target, value, env):
+        if isinstance(target, ast.Name):
+            env[target.id] = value
+            return True
+        if isinstance(target, (ast.Tuple, ast.List)) and value.items is not None and len(target.elts) == len(value.items):
+            return all(Semantic.assign(t, v, env) for t, v in zip(target.elts, value.items))
+        return False
+
     def block(self, body, env, fn, depth):
         returns = []
         for index, node in enumerate(body):
@@ -263,11 +303,51 @@ class Semantic:
                 continue
             if isinstance(node, (ast.Assign, ast.AnnAssign)):
                 targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-                if node.value is None or not all(isinstance(t, ast.Name) for t in targets):
+                if node.value is None:
                     return [UNKNOWN], None
                 value = self.expression(node.value, env, fn, depth)
-                for target in targets:
-                    env[target.id] = value
+                if not all(self.assign(target, value, env) for target in targets):
+                    return [UNKNOWN], None
+                continue
+            if isinstance(node, ast.AugAssign) and isinstance(node.target, ast.Name):
+                env[node.target.id] = binary(node.op, env.get(node.target.id, UNKNOWN),
+                                             self.expression(node.value, env, fn, depth))
+                continue
+            if isinstance(node, ast.For):
+                items = self.bounded_iterable(node.iter, env, fn, depth)
+                if items is None:
+                    return [UNKNOWN], None
+                for item in items:
+                    self.tick()
+                    if not self.assign(node.target, item, env):
+                        return [UNKNOWN], None
+                    values, env = self.block(node.body, env, fn, depth)
+                    returns.extend(values)
+                    if env is None:
+                        return returns, None
+                values, env = self.block(node.orelse, env, fn, depth)
+                returns.extend(values)
+                if env is None:
+                    return returns, None
+                continue
+            if isinstance(node, ast.While):
+                for _ in range(MAX_ITEMS + 1):
+                    condition = truth(self.expression(node.test, env, fn, depth))
+                    if condition is False:
+                        break
+                    if condition is None:
+                        return [UNKNOWN], None
+                    values, env = self.block(node.body, env, fn, depth)
+                    returns.extend(values)
+                    if env is None:
+                        return returns, None
+                else:
+                    self.limited = True
+                    return [UNKNOWN], None
+                values, env = self.block(node.orelse, env, fn, depth)
+                returns.extend(values)
+                if env is None:
+                    return returns, None
                 continue
             if isinstance(node, ast.If):
                 condition = truth(self.expression(node.test, env, fn, depth))
@@ -299,8 +379,14 @@ class Semantic:
             args = fn.node.args
             value = self.call(key, [UNKNOWN] * len((*args.posonlyargs, *args.args)),
                               keywords={a.arg: UNKNOWN for a in args.kwonlyargs})
-            rows.append({"function": key, "path": fn.source.path, "line": fn.node.lineno,
-                         "return_types": sorted(value.types) if value.types is not None else None})
+            row = {"function": key, "path": fn.source.path, "line": fn.node.lineno,
+                   "return_types": sorted(value.types) if value.types is not None else None,
+                   "kind": fn.kind}
+            if fn.kind == "coroutine":
+                awaited = self.call(key, [UNKNOWN] * len((*args.posonlyargs, *args.args)),
+                                    keywords={a.arg: UNKNOWN for a in args.kwonlyargs}, awaited=True)
+                row["awaited_return_types"] = sorted(awaited.types) if awaited.types is not None else None
+            rows.append(row)
         return {"functions": rows, "steps": self.steps, "budget_exhausted": self.limited,
                 "experimental": True}
 

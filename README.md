@@ -397,3 +397,7 @@ Representative matches do not establish full semantic, severity, or API parity.
 summaries without executing target code. It is an opt-in preview; the package
 version and default audit behavior remain dev11. See
 [design, limitations and release criteria](docs/dev12-preview.md).
+
+The optional [Pyright semantic reference gate](docs/pyright-parity.md) checks the
+389-case native matrix against a pinned external type checker without making it
+a runtime dependency.

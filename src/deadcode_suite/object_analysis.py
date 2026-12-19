@@ -5,13 +5,14 @@ Python instances of target code. Unknown effects invalidate heap precision.
 """
 import ast
 from dataclasses import dataclass, field
-from collections import Counter
+from collections import Counter, OrderedDict
 from .abstract_values import Value, UNKNOWN, BOTTOM, known, constant, join_all, truth, binary, unary, compare
 from .resolution import module_name, global_bindings, lexical_nodes
 from .points import index_classes, qualified
 from .heap_flow import Program, run as run_cfg
 
 MAX_FIELDS = 32
+MAX_CACHED_CFGS = 64
 
 
 @dataclass(frozen=True)
@@ -139,20 +140,31 @@ class ObjectAnalysis:
         self.current_limits = set()
         self.functions = {}
         self.calls = set()
-        self.programs = {}
+        self.programs = OrderedDict()
         self.flow_edges = set() if include_flow else None
         self.class_index = index_classes(sources)
         counts = Counter(module_name(s.path) for s in sources)
         class_keys = {c.rpartition(".")[0]+":"+c.rpartition(".")[2]: None for c in self.class_index.classes}
         self.classes = set()
         modified = set()
+        modules = {}
         for source in sources:
-            bindings = global_bindings(module_name(source.path),source,class_keys)
-            for node in lexical_nodes(source.tree.body):
-                if isinstance(node,ast.Attribute) and isinstance(node.ctx,(ast.Store,ast.Del)):
+            mod = module_name(source.path)
+            lexical = tuple(lexical_nodes(source.tree.body))
+            bindings = global_bindings(mod, source, class_keys, lexical=lexical)
+            wildcard = False
+            for node in lexical:
+                if isinstance(node, ast.Attribute) and isinstance(node.ctx,(ast.Store,ast.Del)):
                     owner = qualified(node.value,bindings)
                     if owner in self.class_index.classes:
                         modified.add(owner)
+                elif isinstance(node, ast.ImportFrom) and any(a.name == "*" for a in node.names):
+                    wildcard = True
+            if mod and counts[mod] == 1:
+                direct = {f"{mod}:{n.name}": n for n in source.tree.body
+                          if isinstance(n, ast.FunctionDef) and not n.decorator_list}
+                bindings = global_bindings(mod, source, {**direct, **class_keys}, lexical=lexical)
+                modules[source.path] = (mod, direct, bindings, wildcard)
         for cls,(source,node) in self.class_index.classes.items():
             if cls in modified or cls != f"{module_name(source.path)}.{node.name}":
                 continue
@@ -166,32 +178,31 @@ class ObjectAnalysis:
             self.classes.add(cls)
         self.classes = {c for c in self.classes if set(self.class_index.mro[c]) <= self.classes}
         for source in sources:
-            mod=module_name(source.path)
-            if not mod or counts[mod]!=1:
+            if source.path not in modules:
                 continue
-            direct={f"{mod}:{n.name}":n for n in source.tree.body
-                    if isinstance(n,ast.FunctionDef) and not n.decorator_list}
+            mod, direct, bindings, wildcard = modules[source.path]
             methods={k:n for k,(s,n,c) in self.class_index.methods.items()
                      if s is source and c in self.classes and isinstance(n,ast.FunctionDef)}
-            bindings=global_bindings(mod,source,{**direct,**class_keys})
-            wildcard=any(isinstance(n,ast.ImportFrom) and any(a.name=="*" for a in n.names)
-                         for n in lexical_nodes(source.tree.body))
             for key,node in {**direct,**methods}.items():
                 if key not in methods and bindings.get(node.name)!=f"{mod}.{node.name}":
-                    continue
-                if any(isinstance(n,(ast.Yield,ast.YieldFrom,ast.Global,ast.Nonlocal)) for n in lexical_nodes(node.body)):
                     continue
                 args=node.args
                 names={a.arg for a in (*args.posonlyargs,*args.args,*args.kwonlyargs)}
                 if args.vararg: names.add(args.vararg.arg)
                 if args.kwarg: names.add(args.kwarg.arg)
+                unsupported = False
                 for n in lexical_nodes(node.body):
+                    if isinstance(n, (ast.Yield, ast.YieldFrom, ast.Global, ast.Nonlocal)):
+                        unsupported = True
+                        break
                     if isinstance(n,ast.Name) and isinstance(n.ctx,(ast.Store,ast.Del)):
                         names.add(n.id)
                     elif isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):
                         names.add(n.name)
                     elif isinstance(n,(ast.Import,ast.ImportFrom)):
                         names.update(a.asname or a.name.split(".")[0] for a in n.names)
+                if unsupported:
+                    continue
                 builtins=set()
                 if not wildcard:
                     for name in ("len","range"):
@@ -471,12 +482,18 @@ class ObjectAnalysis:
         if caller is not None:
             self.calls.add((caller.key,key,node.lineno))
         try:
-            if key not in self.programs:
+            program = self.programs.get(key)
+            if program is None:
                 try:
-                    self.programs[key] = Program.from_function(fn)
+                    program = Program.from_function(fn)
                 except (ValueError, RecursionError):
                     self.limit("cfg-budget")
-            outcomes = run_cfg(self, self.programs[key], env, heap.clone(), fn, depth)
+                self.programs[key] = program
+                if len(self.programs) > MAX_CACHED_CFGS:
+                    self.programs.popitem(last=False)
+            else:
+                self.programs.move_to_end(key)
+            outcomes = run_cfg(self, program, env, heap.clone(), fn, depth)
         except RecursionError:
             self.limit("python-recursion")
         return heap.merge(outcomes)
@@ -495,12 +512,11 @@ class ObjectAnalysis:
         if not (isinstance(test, ast.Compare) and len(test.ops) == 1
                 and isinstance(test.ops[0], (ast.Is, ast.IsNot))
                 and isinstance(test.left, ast.Name) and isinstance(test.comparators[0], ast.Name)):
-            return env.copy()
+            return env
         left, right = test.left.id, test.comparators[0].id
         a, b = identities(env.get(left)), identities(env.get(right))
-        result = env.copy()
         if not a or not b or not self.distinct_allocations(a | b, heap):
-            return result
+            return env
         equal = taken == isinstance(test.ops[0], ast.Is)
         if equal:
             a = b = a & b
@@ -510,6 +526,7 @@ class ObjectAnalysis:
             a = a - b
         if not a or not b:
             return None
+        result = env.copy()
         for name, ids in ((left, a), (right, b)):
             result[name] = Ref(next(iter(ids))) if len(ids) == 1 else MayRef(ids)
         return result

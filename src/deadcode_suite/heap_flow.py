@@ -29,6 +29,7 @@ def run(analysis, program, env, heap, fn, depth):
     """Maintain distinct env/heap states until a call's return join."""
     pending = [(0, env, heap, {})]
     outcomes = []
+    observe = analysis.observe if analysis.flow_edges is not None else None
     while pending:
         block_id, env, heap, visits = pending.pop()
         block = program.blocks[block_id]
@@ -43,9 +44,10 @@ def run(analysis, program, env, heap, fn, depth):
             pass
         elif isinstance(node, ast.Return):
             result = constant(None) if node.value is None else analysis.expr(node.value, env, heap, fn, depth)
-            for label, dest in edges:
-                if label == "return":
-                    analysis.observe(fn.key, block, program.blocks[dest], label)
+            if observe:
+                for label, dest in edges:
+                    if label == "return":
+                        observe(fn.key, block, program.blocks[dest], label)
             outcomes.append((result, heap))
             continue
         elif isinstance(node, (ast.If, ast.While)):
@@ -60,11 +62,18 @@ def run(analysis, program, env, heap, fn, depth):
                           if label in ("true", "false") and (cond is None or (label == "true") is cond)]
             if len(candidates) > 1:
                 analysis.split()
-            for label, dest in candidates:
+            for index, (label, dest) in enumerate(candidates):
                 narrowed = analysis.edge_env(node.test, label == "true", env, heap)
-                if narrowed is not None:
-                    analysis.observe(fn.key, block, program.blocks[dest], label)
-                    pending.append((dest, narrowed, heap.clone() if len(candidates) > 1 else heap, visits))
+                if narrowed is None:
+                    continue
+                # Paths on the pending stack own their mutable state; one of them
+                # can take ownership of the original without copying it.
+                has_sibling = index != len(candidates) - 1
+                if has_sibling and narrowed is env:
+                    narrowed = env.copy()
+                if observe:
+                    observe(fn.key, block, program.blocks[dest], label)
+                pending.append((dest, narrowed, heap.clone() if has_sibling else heap, visits))
             continue
         elif isinstance(node, (ast.Break, ast.Continue, ast.Pass)):
             pass
@@ -84,6 +93,7 @@ def run(analysis, program, env, heap, fn, depth):
             outcomes.append((analysis.unknown_effect(heap), heap))
             continue
         label, dest = edges[0]
-        analysis.observe(fn.key, block, program.blocks[dest], label)
+        if observe:
+            observe(fn.key, block, program.blocks[dest], label)
         pending.append((dest, env, heap, visits))
     return outcomes

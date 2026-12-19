@@ -3,6 +3,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 from contextlib import redirect_stdout, redirect_stderr
 from io import StringIO
 
@@ -81,6 +82,16 @@ class HeapFlowTests(unittest.TestCase):
         self.assertEqual({e["function"] for e in report["flow_evidence"]}, {"example:change", "example:probe"})
         self.assertEqual(report["observed_calls"], [{"caller":"example:probe","callee":"example:change","line":5}])
         self.assertNotIn("new", json.dumps(report))
+
+    def test_cfg_cache_eviction_does_not_change_interprocedural_evidence(self):
+        src = ("def leaf():\n return 'ok'\ndef update(xs):\n xs[0]=leaf()\n"
+               "def probe(flag):\n xs=[0]\n if flag:\n  update(xs)\n else:\n  xs[0]=b'no'\n"
+               " return xs[0]\n")
+        expected, _ = analyze(src)
+        with patch("deadcode_suite.object_analysis.MAX_CACHED_CFGS", 1):
+            actual, row = analyze(src)
+        self.assertEqual(row["return_types"], ["bytes", "str"])
+        self.assertEqual(actual, expected)
 
     def test_sdk_cli_schema_and_static_input_only(self):
         with tempfile.TemporaryDirectory() as temp:

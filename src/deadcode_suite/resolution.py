@@ -37,13 +37,13 @@ def import_base(name, source, node):
     return ".".join(package[:len(package) - node.level + 1] + ([node.module] if node.module else []))
 
 
-def global_bindings(name, source, functions):
+def global_bindings(name, source, functions, *, lexical=None):
     """Resolve unambiguous direct definitions and imports only."""
     candidates = {}
     counts = Counter()
     direct = {id(node) for node in source.tree.body}
     wildcard = False
-    for node in lexical_nodes(source.tree.body):
+    for node in lexical_nodes(source.tree.body) if lexical is None else lexical:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             counts[node.name] += 1
             if id(node) in direct and f"{name}:{node.name}" in functions:

@@ -48,7 +48,8 @@ flowtrellis ghosttrace --coverage artifacts/coverage.json  # or an LCOV .info fi
 cycles and optionally layered architecture rules. [GhostTrace preview](docs/dev14-ghosttrace-preview.md)
 reads already collected first-party coverage; it never runs the target code,
 hooks a process or treats unobserved lines as dead code. See [milestone verification](docs/milestone-verification.md)
-for local checks and remaining release prerequisites.
+for local checks and remaining release prerequisites. [Optional reference engines](docs/upstream-reuse.md)
+provide separate evidence without changing the audit.
 
 ## Terminal interface
 

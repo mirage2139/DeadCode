@@ -150,3 +150,31 @@ transitive path through `yaml.parser`. The real Click path from
 allowing `click._textwrap` does not hide `click.formatting`'s direct import
 of `click._compat`. These are sample contracts, not claims about the upstream
 projects' own policy or runtime import behaviors.
+
+### Independent Grimp cross-check
+
+The optional differential test reuses [Grimp 3.21's public API](https://grimp.readthedocs.io/en/stable/usage.html)
+to scan the same RECORD-checked inputs independently. Install the three pinned
+sample wheels above, add `grimp==3.21`, and run:
+
+    python benchmarks/architecture_grimp_sample.py
+    python -m unittest discover -s benchmarks -p test_architecture_grimp_sample.py
+
+The worker is isolated from FlowTrellis imports and resolves only prepared copies
+of the three top-level sample packages. It checks that none of the sample
+modules were loaded into Python, and disables Grimp's disk cache. Both tools'
+module names, unique directed import pairs and line-level import sites are
+compared. For the shared all-phase rule scope, the harness also compares
+shortest forbidden chain lengths, with approved gateways removed from the
+reference graph so the upstream traversal checks for unapproved paths. Equal
+length alternatives need not be the same path. Grimp does not expose
+FlowTrellis' per-site import phase, so the phase-restricted rule is explicitly
+excluded from this differential and remains covered by the hand-verified sample.
+
+On the pinned sample, the tools agree on 56 modules, 144 unique import pairs,
+295 located sites and seven shared-scope boundary controls. The harness
+preserves differences and returns a nonzero exit if either tool disagrees.
+These results do not imply general parity on other projects. This opt-in
+benchmark imports Grimp directly; no Grimp code is vendored and FlowTrellis
+does not depend on it at runtime. Grimp is authored by David Seddon and
+distributed under the [BSD 2-Clause license at the release commit](https://github.com/python-grimp/grimp/blob/058037822cd84a2a2ea0cd1fe611348263c30121/LICENSE).

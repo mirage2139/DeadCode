@@ -53,3 +53,30 @@ proven Pyright bugs. No overall competitive ranking is inferred.
 CI pins the external version and verifies the normalized result of every case
 against the reference snapshot, as well as native ground truth. Reference
 differences are explicit; no parity requirement is silently skipped.
+
+## Optional comparison on a new module
+
+Reuse an already installed npm **Pyright 1.1.414** and Node to compare its
+static result shapes with the native object preview:
+
+```sh
+PYTHONPATH=src python benchmarks/pyright_object_probe.py path/to/sample.py \
+  --pyright-package /trusted/path/node_modules/pyright
+```
+
+The optional probe uses the published
+[Pyright MIT-licensed CLI](https://github.com/microsoft/pyright/blob/1.1.414/LICENSE.txt)
+and its [structured output](https://github.com/microsoft/pyright/blob/1.1.414/docs/command-line.md).
+It does not vendor Pyright, install dependencies, or change the scanner.
+Run it against standalone modules: it stages one copy without the surrounding
+package and invokes only trusted tools outside that source directory.
+It adds static `reveal_type` calls to the copy and matches only their exact
+report locations. No analyzed Python code or probes are executed.
+
+The report compares coarse return shapes, not identities, effects, or
+type-system correctness. Pyright can infer from annotations the native
+analysis intentionally does not trust. A Pyright-only observation never
+fills in a native unknown. Missing, ambiguous, and unsupported displays
+remain explicit. The probe caps the module at 64 KiB, checks up to 32 direct
+non-decorated synchronous functions with fixed signatures, and gives the
+external process 30 seconds. This is supplementary evidence, not a release gate.

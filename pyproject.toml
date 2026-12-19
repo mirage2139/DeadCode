@@ -21,6 +21,9 @@ classifiers = [
 Repository = "https://github.com/mirage2139/FlowTrellis"
 Issues = "https://github.com/mirage2139/FlowTrellis/issues"
 
+[project.optional-dependencies]
+vulture-reference = ["vulture==2.16"]
+
 [project.scripts]
 flowtrellis = "flowtrellis.cli:main"
 deadcode-suite = "deadcode_suite.cli:main"

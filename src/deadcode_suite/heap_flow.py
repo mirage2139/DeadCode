@@ -276,6 +276,11 @@ def run(analysis, program, env, heap, fn, depth):
             env[node.name] = UNKNOWN
         elif isinstance(node, ast.Expr):
             analysis.expr(node.value, env, heap, fn, depth)
+        elif isinstance(node, ast.AugAssign):
+            if not analysis.augment_integer_local(node, env, heap, fn, depth):
+                result = analysis.unknown_effect(heap, "opaque-augmented-assignment", fn, node)
+                outcomes.append((result, heap))
+                continue
         elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:
             value = analysis.expr(node.value, env, heap, fn, depth)
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]

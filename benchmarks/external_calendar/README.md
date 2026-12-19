@@ -41,9 +41,10 @@ contradictions independently of the snapshot comparison.
 
 On this snapshot the scalar engine matched 15/19 shapes and 14/19 value
 witnesses. Bounded short-circuit evaluation of proven builtin truthiness
-raises the heap result from 4/19 to 10/19 shapes and from 4/19 to 10/19
-exact value witnesses. All six gains are closed `isleap` cases;
-the remaining nine still abstain. Both engines kept both exits for the
+raised the heap result from 4/19 to 10/19 shapes and exact value witnesses
+on six closed `isleap` cases. Exact immutable integer updates to bound locals
+now raise both results to 14/19, recovering the four `leapdays` intervals.
+The remaining five still abstain. Both engines kept both exits for the
 two open controls. There were no concrete contradictions or module-limit
 flags. These numbers characterize only the
 pinned calls and the modeled output types; they do not establish Python

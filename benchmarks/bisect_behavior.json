@@ -1,0 +1,2086 @@
+{
+  "schema": 1,
+  "source": "https://github.com/python/cpython/blob/0fb18b02c8ad56299d6a2910be0bab8ad601ef24/Lib/bisect.py",
+  "sha256": "f1cf7b85fc36b5da249813fc5ab97d9464f8cc1bc817f7146206fa2713e35999",
+  "budget": 80000,
+  "verdict": "incomplete",
+  "adapter_sha256": "f6ccee95321541e1aa137326ab280958f4cc94e3cb5154488857f4c32d3532ad",
+  "views": {
+    "full-module": {
+      "source_sha256": "f1cf7b85fc36b5da249813fc5ab97d9464f8cc1bc817f7146206fa2713e35999",
+      "scan_limits": {
+        "scalar": [],
+        "heap": []
+      },
+      "resolved_external_probe_calls": {
+        "scalar": 0,
+        "heap": 0
+      },
+      "verdict": "incomplete",
+      "violations": [],
+      "summary": {
+        "rank": {
+          "total": 24,
+          "scalar": {
+            "exact": 0,
+            "abstained": 0,
+            "unlisted": 0,
+            "limited": 0,
+            "extra-alternatives": 24,
+            "lost-alternatives": 0,
+            "disagreement": 0
+          },
+          "heap": {
+            "exact": 0,
+            "abstained": 0,
+            "unlisted": 0,
+            "limited": 0,
+            "extra-alternatives": 24,
+            "lost-alternatives": 0,
+            "disagreement": 0
+          }
+        },
+        "in-place": {
+          "total": 6,
+          "scalar": {
+            "exact": 0,
+            "abstained": 0,
+            "unlisted": 0,
+            "limited": 0,
+            "extra-alternatives": 6,
+            "lost-alternatives": 0,
+            "disagreement": 0
+          },
+          "heap": {
+            "exact": 0,
+            "abstained": 0,
+            "unlisted": 0,
+            "limited": 0,
+            "extra-alternatives": 6,
+            "lost-alternatives": 0,
+            "disagreement": 0
+          }
+        },
+        "alternatives": {
+          "total": 2,
+          "scalar": {
+            "exact": 2,
+            "abstained": 0,
+            "unlisted": 0,
+            "limited": 0,
+            "extra-alternatives": 0,
+            "lost-alternatives": 0,
+            "disagreement": 0
+          },
+          "heap": {
+            "exact": 2,
+            "abstained": 0,
+            "unlisted": 0,
+            "limited": 0,
+            "extra-alternatives": 0,
+            "lost-alternatives": 0,
+            "disagreement": 0
+          }
+        }
+      },
+      "rows": [
+        {
+          "case": "rank:empty-list:left",
+          "probe": "probe_00",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:empty-list:right",
+          "probe": "probe_01",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:empty-tuple:left",
+          "probe": "probe_02",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:empty-tuple:right",
+          "probe": "probe_03",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:one-equal:left",
+          "probe": "probe_04",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:one-equal:right",
+          "probe": "probe_05",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 1
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:all-equal:left",
+          "probe": "probe_06",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:all-equal:right",
+          "probe": "probe_07",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 3
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:duplicates:left",
+          "probe": "probe_08",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 1
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:duplicates:right",
+          "probe": "probe_09",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 3
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:negative-gap:left",
+          "probe": "probe_10",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 1
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:negative-gap:right",
+          "probe": "probe_11",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 1
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:before-range:left",
+          "probe": "probe_12",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:before-range:right",
+          "probe": "probe_13",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:after-range:left",
+          "probe": "probe_14",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 4
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:after-range:right",
+          "probe": "probe_15",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 4
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:empty-subrange:left",
+          "probe": "probe_16",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 2
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:empty-subrange:right",
+          "probe": "probe_17",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 2
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:clipped-subrange:left",
+          "probe": "probe_18",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 2
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:clipped-subrange:right",
+          "probe": "probe_19",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 4
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:default-hi-list:left",
+          "probe": "probe_20",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 1
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:default-hi-list:right",
+          "probe": "probe_21",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 3
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:default-hi-tuple:left",
+          "probe": "probe_22",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 1
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "rank:default-hi-tuple:right",
+          "probe": "probe_23",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 3
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "in-place:empty:left",
+          "probe": "probe_24",
+          "group": "in-place",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "final_list": [
+              1
+            ]
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "in-place:empty:right",
+          "probe": "probe_25",
+          "group": "in-place",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "final_list": [
+              1
+            ]
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "in-place:duplicates:left",
+          "probe": "probe_26",
+          "group": "in-place",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "final_list": [
+              0,
+              2,
+              2,
+              2,
+              4
+            ]
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "in-place:duplicates:right",
+          "probe": "probe_27",
+          "group": "in-place",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "final_list": [
+              0,
+              2,
+              2,
+              2,
+              4
+            ]
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "in-place:middle:left",
+          "probe": "probe_28",
+          "group": "in-place",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "final_list": [
+              -3,
+              -1,
+              0,
+              4
+            ]
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "in-place:middle:right",
+          "probe": "probe_29",
+          "group": "in-place",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "final_list": [
+              -3,
+              -1,
+              0,
+              4
+            ]
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "alternatives:opaque-key:left",
+          "probe": "probe_30",
+          "group": "alternatives",
+          "expected": {
+            "types": [
+              "bytes",
+              "int",
+              "str"
+            ],
+            "possible_indices": [
+              0,
+              1,
+              2
+            ]
+          },
+          "scalar": {
+            "types": [
+              "bytes",
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          },
+          "heap": {
+            "types": [
+              "bytes",
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "alternatives:opaque-key:right",
+          "probe": "probe_31",
+          "group": "alternatives",
+          "expected": {
+            "types": [
+              "bytes",
+              "int",
+              "str"
+            ],
+            "possible_indices": [
+              0,
+              1,
+              2
+            ]
+          },
+          "scalar": {
+            "types": [
+              "bytes",
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          },
+          "heap": {
+            "types": [
+              "bytes",
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        }
+      ]
+    },
+    "python-definitions": {
+      "source_sha256": "1702266f5d3c072c753afa4bd184cd8aa4c62caeb49380893d3674442a52f5bb",
+      "scan_limits": {
+        "scalar": [],
+        "heap": [
+          "loop-iterations"
+        ]
+      },
+      "resolved_external_probe_calls": {
+        "scalar": 32,
+        "heap": 32
+      },
+      "verdict": "incomplete",
+      "violations": [],
+      "summary": {
+        "rank": {
+          "total": 24,
+          "scalar": {
+            "exact": 2,
+            "abstained": 0,
+            "unlisted": 0,
+            "limited": 0,
+            "extra-alternatives": 22,
+            "lost-alternatives": 0,
+            "disagreement": 0
+          },
+          "heap": {
+            "exact": 24,
+            "abstained": 0,
+            "unlisted": 0,
+            "limited": 0,
+            "extra-alternatives": 0,
+            "lost-alternatives": 0,
+            "disagreement": 0
+          }
+        },
+        "in-place": {
+          "total": 6,
+          "scalar": {
+            "exact": 0,
+            "abstained": 0,
+            "unlisted": 0,
+            "limited": 0,
+            "extra-alternatives": 6,
+            "lost-alternatives": 0,
+            "disagreement": 0
+          },
+          "heap": {
+            "exact": 0,
+            "abstained": 0,
+            "unlisted": 0,
+            "limited": 0,
+            "extra-alternatives": 6,
+            "lost-alternatives": 0,
+            "disagreement": 0
+          }
+        },
+        "alternatives": {
+          "total": 2,
+          "scalar": {
+            "exact": 2,
+            "abstained": 0,
+            "unlisted": 0,
+            "limited": 0,
+            "extra-alternatives": 0,
+            "lost-alternatives": 0,
+            "disagreement": 0
+          },
+          "heap": {
+            "exact": 2,
+            "abstained": 0,
+            "unlisted": 0,
+            "limited": 0,
+            "extra-alternatives": 0,
+            "lost-alternatives": 0,
+            "disagreement": 0
+          }
+        }
+      },
+      "rows": [
+        {
+          "case": "rank:empty-list:left",
+          "probe": "probe_00",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:empty-list:right",
+          "probe": "probe_01",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:empty-tuple:left",
+          "probe": "probe_02",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:empty-tuple:right",
+          "probe": "probe_03",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:one-equal:left",
+          "probe": "probe_04",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:one-equal:right",
+          "probe": "probe_05",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 1
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:all-equal:left",
+          "probe": "probe_06",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:all-equal:right",
+          "probe": "probe_07",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 3
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:duplicates:left",
+          "probe": "probe_08",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 1
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:duplicates:right",
+          "probe": "probe_09",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 3
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:negative-gap:left",
+          "probe": "probe_10",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 1
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:negative-gap:right",
+          "probe": "probe_11",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 1
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:before-range:left",
+          "probe": "probe_12",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:before-range:right",
+          "probe": "probe_13",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 0
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:after-range:left",
+          "probe": "probe_14",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 4
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:after-range:right",
+          "probe": "probe_15",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 4
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:empty-subrange:left",
+          "probe": "probe_16",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 2
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:empty-subrange:right",
+          "probe": "probe_17",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 2
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:clipped-subrange:left",
+          "probe": "probe_18",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 2
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:clipped-subrange:right",
+          "probe": "probe_19",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 4
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:default-hi-list:left",
+          "probe": "probe_20",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 1
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:default-hi-list:right",
+          "probe": "probe_21",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 3
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:default-hi-tuple:left",
+          "probe": "probe_22",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 1
+          },
+          "scalar": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "rank:default-hi-tuple:right",
+          "probe": "probe_23",
+          "group": "rank",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "index": 3
+          },
+          "scalar": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          },
+          "heap": {
+            "types": [
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "in-place:empty:left",
+          "probe": "probe_24",
+          "group": "in-place",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "final_list": [
+              1
+            ]
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "in-place:empty:right",
+          "probe": "probe_25",
+          "group": "in-place",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "final_list": [
+              1
+            ]
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "in-place:duplicates:left",
+          "probe": "probe_26",
+          "group": "in-place",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "final_list": [
+              0,
+              2,
+              2,
+              2,
+              4
+            ]
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "in-place:duplicates:right",
+          "probe": "probe_27",
+          "group": "in-place",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "final_list": [
+              0,
+              2,
+              2,
+              2,
+              4
+            ]
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "in-place:middle:left",
+          "probe": "probe_28",
+          "group": "in-place",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "final_list": [
+              -3,
+              -1,
+              0,
+              4
+            ]
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "in-place:middle:right",
+          "probe": "probe_29",
+          "group": "in-place",
+          "expected": {
+            "types": [
+              "str"
+            ],
+            "final_list": [
+              -3,
+              -1,
+              0,
+              4
+            ]
+          },
+          "scalar": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          },
+          "heap": {
+            "types": [
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "extra-alternatives"
+          }
+        },
+        {
+          "case": "alternatives:opaque-key:left",
+          "probe": "probe_30",
+          "group": "alternatives",
+          "expected": {
+            "types": [
+              "bytes",
+              "int",
+              "str"
+            ],
+            "possible_indices": [
+              0,
+              1,
+              2
+            ]
+          },
+          "scalar": {
+            "types": [
+              "bytes",
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          },
+          "heap": {
+            "types": [
+              "bytes",
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        },
+        {
+          "case": "alternatives:opaque-key:right",
+          "probe": "probe_31",
+          "group": "alternatives",
+          "expected": {
+            "types": [
+              "bytes",
+              "int",
+              "str"
+            ],
+            "possible_indices": [
+              0,
+              1,
+              2
+            ]
+          },
+          "scalar": {
+            "types": [
+              "bytes",
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          },
+          "heap": {
+            "types": [
+              "bytes",
+              "int",
+              "str"
+            ],
+            "listed": true,
+            "limits": [],
+            "outcome": "exact"
+          }
+        }
+      ]
+    }
+  }
+}

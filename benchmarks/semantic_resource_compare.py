@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import statistics
 import subprocess
 import sys
@@ -41,6 +42,48 @@ def source_manifest(target):
     if not count:
         raise ValueError("expected bounded Python inputs")
     return {"files": count, "sha256": manifest.hexdigest()}
+
+
+class PinError(ValueError):
+    """Fixed provenance diagnostics; never include target paths or source."""
+
+
+def clean_revision(path):
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1",
+               GIT_CONFIG_GLOBAL=os.devnull)
+
+    def git(*args):
+        return subprocess.run(
+            ["git", "-c", "core.fsmonitor=false", "-C", str(path), *args],
+            env=env, capture_output=True, timeout=15, check=True,
+        ).stdout
+
+    try:
+        top = Path(os.fsdecode(git("rev-parse", "--show-toplevel").rstrip(b"\r\n"))).resolve()
+        if path != top:
+            raise PinError("revision pin requires the Git checkout root")
+        head = git("rev-parse", "--verify", "HEAD^{commit}").strip().decode("ascii")
+        if not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", head):
+            raise PinError("invalid checkout revision")
+        if git("status", "--porcelain=v1", "--untracked-files=normal", "--ignore-submodules=none"):
+            raise PinError("pinned checkout must be clean")
+        flags = git("ls-files", "-v", "-z").split(b"\0")
+        if any(record[:1] == b"S" or record[:1].islower() for record in flags):
+            raise PinError("pinned checkout has skip-worktree or assume-unchanged entries")
+        return head
+    except (OSError, UnicodeError, subprocess.SubprocessError) as exc:
+        raise PinError("could not verify pinned checkout") from exc
+
+
+def check_pins(source, paths, *, expected_input=None, revisions=None):
+    if expected_input is not None and source["sha256"] != expected_input:
+        raise PinError("source fixture does not match the requested SHA-256")
+    if revisions is not None:
+        for kind, path in paths.items():
+            if clean_revision(path) != revisions[kind]:
+                raise PinError(f"{kind} checkout does not match the requested Git revision")
+    return {"input_sha256": expected_input, "revisions": revisions}
 
 
 def sample(worker_dir, checkout, target, tool):
@@ -109,10 +152,22 @@ def main():
     parser.add_argument("--repeats", type=int, choices=(3, 5, 7), default=3)
     parser.add_argument("--max-ratio", type=float, default=1.25)
     parser.add_argument("--require-complete", action="store_true")
+    parser.add_argument("--pin-input-sha256", metavar="SHA256", help="require the expected source manifest")
+    parser.add_argument("--pin-baseline", metavar="COMMIT", help="require this exact clean baseline commit")
+    parser.add_argument("--pin-candidate", metavar="COMMIT", help="require this exact clean candidate commit")
     args = parser.parse_args()
     if sys.platform not in ("linux", "darwin") or not 1 <= args.max_ratio < 10:
         parser.error("Linux/macOS and a ratio in [1, 10) are required")
+    if args.pin_input_sha256 is not None and not re.fullmatch(r"[a-f0-9]{64}", args.pin_input_sha256):
+        parser.error("--pin-input-sha256 takes a complete lowercase SHA-256")
+    revisions = None
+    if args.pin_baseline is not None or args.pin_candidate is not None:
+        if not all(value and re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", value)
+                   for value in (args.pin_baseline, args.pin_candidate)):
+            parser.error("--pin-baseline and --pin-candidate require both complete lowercase commit hashes")
+        revisions = {"baseline": args.pin_baseline, "candidate": args.pin_candidate}
     base, candidate, target = args.baseline.resolve(), args.candidate.resolve(), args.target.resolve()
+    paths = {"baseline": base, "candidate": candidate}
     try:
         if base == candidate or not target.is_dir() or any(
                 not (p / "src/deadcode_suite/__main__.py").is_file() for p in (base, candidate)):
@@ -121,19 +176,24 @@ def main():
                for p in (base, candidate)):
             raise ValueError("use a target outside both analyzer source trees")
         source = source_manifest(target)
+        pins = check_pins(source, paths, expected_input=args.pin_input_sha256, revisions=revisions)
         results = {"baseline": [], "candidate": []}
         with tempfile.TemporaryDirectory(prefix="ft-semantic-profile-") as directory:
             for n in range(args.repeats):
                 order = (("baseline", base), ("candidate", candidate))
                 for kind, implementation in order if n % 2 == 0 else order[::-1]:
                     results[kind].append(sample(directory, implementation, target, args.tool))
-        if source_manifest(target) != source:
-            raise ValueError("target bytes changed between samples")
+        after = source_manifest(target)
+        if after != source:
+            raise PinError("source manifest changed between samples")
+        check_pins(after, paths, expected_input=args.pin_input_sha256, revisions=revisions)
         report = summarize(results, args.max_ratio)
+    except PinError as error:
+        parser.exit(2, f"benchmark unavailable: {error}\n")
     except (OSError, ValueError, ZeroDivisionError, KeyError, subprocess.SubprocessError) as error:
         parser.exit(2, f"benchmark unavailable: {type(error).__name__}\n")
     print(json.dumps({"schema": 2, "tool": args.tool, "input": source, "samples": _public_samples(results),
-                      "repeats": args.repeats, "max_ratio": args.max_ratio, **report}, indent=2))
+                      "repeats": args.repeats, "max_ratio": args.max_ratio, "verified_pins": pins, **report}, indent=2))
     return int(report["gate"] in {"regressed", "needs-review"} or (args.require_complete and report["gate"] != "pass"))
 
 

@@ -51,6 +51,7 @@ NATIVE = {
         tests("toolz-behavior-fixtures", "test_toolz_behavior_benchmark.py"),
         strict("recursive_external", "summary"),
         strict("calendar_numeric_external", "summary", "module_limits"),
+        strict("bisect_behavior", "verdict"),
         tests("external-shape-controls", "test_third_party_shapes.py", "benchmarks"),
     ),
     "dev13": (

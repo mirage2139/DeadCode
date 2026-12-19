@@ -1,6 +1,7 @@
 """Optional, isolated differential test against Grimp's public Python API."""
 import argparse
 from dataclasses import asdict
+from importlib.machinery import PathFinder
 from importlib.metadata import version
 from importlib.util import find_spec
 import json
@@ -8,32 +9,66 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import ModuleType
 
 
 GRIMP_VERSION = "3.21"
 WORKER = "--internal-grimp-worker"
 
 
+def _prepared_package_context(roots):
+    package_parts = {name: tuple(name.split(".")) for name in sorted(roots)}
+    if not package_parts or any(not 1 <= len(parts) <= 2 or not all(p.isidentifier() for p in parts)
+                                for parts in package_parts.values()):
+        raise ValueError("Grimp inputs must name top-level packages or one-level namespace portions")
+    top_levels = {parts[0] for parts in package_parts.values()}
+    if any(name.split(".")[0] in top_levels for name in sys.modules):
+        raise ValueError("Grimp inputs must be unloaded packages")
+    sys.path[:0] = [roots[name] for name in package_parts]
+    namespace_parents = {}
+    for parent in sorted(top_levels):
+        portion_roots = sorted({roots[name] for name, parts in package_parts.items()
+                                if len(parts) == 2 and parts[0] == parent})
+        if not portion_roots:
+            continue
+        if parent in package_parts:
+            raise ValueError("a namespace parent cannot also be a regular package input")
+        spec = PathFinder.find_spec(parent, portion_roots)
+        expected = {Path(anchor, parent).resolve() for anchor in portion_roots}
+        if (spec is None or spec.origin is not None or spec.loader is not None
+                or spec.submodule_search_locations is None
+                or {Path(loc).resolve() for loc in spec.submodule_search_locations} != expected):
+            raise ValueError("expected only prepared implicit namespace parents, not executable initializers")
+        # A dotted find_spec imports its parent if absent. Install a metadata-
+        # only namespace shell with precisely these prepared paths; no external
+        # site-package portion or package initializer can supply this parent.
+        namespace = ModuleType(parent)
+        namespace.__path__ = tuple(sorted(str(path) for path in expected))
+        spec.submodule_search_locations = list(namespace.__path__)
+        namespace.__spec__ = spec
+        sys.modules[parent] = namespace
+        namespace_parents[parent] = namespace
+    for name, parts in package_parts.items():
+        expected = Path(roots[name], *parts, "__init__.py").resolve()
+        spec = find_spec(name)
+        if not spec or not spec.origin or Path(spec.origin).resolve() != expected:
+            raise ValueError("Grimp must analyze the prepared source files, not installed targets")
+    return top_levels, namespace_parents
+
+
 def grimp_reference(job):
-    """Run only in the isolated worker, with exact top-level package roots."""
+    """Run only in the isolated worker, with exact prepared package roots."""
     if version("grimp") != GRIMP_VERSION:
         raise ValueError(f"Grimp {GRIMP_VERSION} is required")
     import grimp
 
     roots = job["roots"]
-    packages = sorted(roots)
-    if not packages or any(not name.isidentifier() or name in sys.modules for name in packages):
-        raise ValueError("Grimp inputs must be unloaded top-level packages")
-    sys.path[:0] = [roots[name] for name in packages]
-    for name in packages:
-        expected = Path(roots[name], name, "__init__.py").resolve()
-        spec = find_spec(name)
-        if not spec or not spec.origin or Path(spec.origin).resolve() != expected:
-            raise ValueError("Grimp must analyze the prepared source files, not installed targets")
-
-    graph = grimp.build_graph(*packages, include_external_packages=False, cache_dir=None,
+    top_levels, namespace_parents = _prepared_package_context(roots)
+    graph = grimp.build_graph(*sorted(roots), include_external_packages=False, cache_dir=None,
                               exclude_type_checking_imports=job.get("exclude_type_checking_imports", False))
-    if any(name.split(".")[0] in roots for name in sys.modules):
+    if any(name.split(".")[0] in top_levels
+           and (name not in namespace_parents or module is not namespace_parents[name])
+           for name, module in sys.modules.items()):
         raise ValueError("unexpected import of reference input code")
     modules = set(graph.modules)
     pairs = sorted((source, target) for source in modules

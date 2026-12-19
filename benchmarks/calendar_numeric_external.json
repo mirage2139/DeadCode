@@ -1,0 +1,1122 @@
+{
+  "schema": 1,
+  "source": "https://github.com/python/cpython/blob/0fb18b02c8ad56299d6a2910be0bab8ad601ef24/Lib/calendar.py",
+  "sha256": "33902e316ef7f4f7e1c686767a124a98b7ac4c7562ae921aa40d5b1a10066a00",
+  "budget": 100000,
+  "summary": {
+    "shape": {
+      "scalar": {
+        "total": 19,
+        "exact": 15,
+        "abstained": 4,
+        "unlisted": 0,
+        "overapproximate": 0,
+        "disagreement": 0,
+        "invalid-witness": 0
+      },
+      "heap": {
+        "total": 19,
+        "exact": 4,
+        "abstained": 15,
+        "unlisted": 0,
+        "overapproximate": 0,
+        "disagreement": 0,
+        "invalid-witness": 0
+      }
+    },
+    "value": {
+      "scalar": {
+        "total": 19,
+        "exact": 14,
+        "abstained": 5,
+        "unlisted": 0,
+        "overapproximate": 0,
+        "disagreement": 0,
+        "invalid-witness": 0
+      },
+      "heap": {
+        "total": 19,
+        "exact": 4,
+        "abstained": 15,
+        "unlisted": 0,
+        "overapproximate": 0,
+        "disagreement": 0,
+        "invalid-witness": 0
+      }
+    },
+    "open-control": {
+      "scalar": {
+        "total": 2,
+        "exact": 2,
+        "abstained": 0,
+        "unlisted": 0,
+        "overapproximate": 0,
+        "disagreement": 0,
+        "invalid-witness": 0
+      },
+      "heap": {
+        "total": 2,
+        "exact": 2,
+        "abstained": 0,
+        "unlisted": 0,
+        "overapproximate": 0,
+        "disagreement": 0,
+        "invalid-witness": 0
+      }
+    }
+  },
+  "module_limits": {
+    "scalar": [],
+    "heap": []
+  },
+  "rows": [
+    {
+      "case": "leap_century_1900",
+      "function": "isleap",
+      "definition": [
+        141,
+        143
+      ],
+      "population": "closed",
+      "inputs": [
+        1900
+      ],
+      "oracle_value": false,
+      "oracle_shape": "bool",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "bool"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "leap_century_2000",
+      "function": "isleap",
+      "definition": [
+        141,
+        143
+      ],
+      "population": "closed",
+      "inputs": [
+        2000
+      ],
+      "oracle_value": true,
+      "oracle_shape": "bool",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "bool"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "leap_ordinary_2024",
+      "function": "isleap",
+      "definition": [
+        141,
+        143
+      ],
+      "population": "closed",
+      "inputs": [
+        2024
+      ],
+      "oracle_value": true,
+      "oracle_shape": "bool",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "bool"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "leap_ordinary_2023",
+      "function": "isleap",
+      "definition": [
+        141,
+        143
+      ],
+      "population": "closed",
+      "inputs": [
+        2023
+      ],
+      "oracle_value": false,
+      "oracle_shape": "bool",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "bool"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "leap_year_zero",
+      "function": "isleap",
+      "definition": [
+        141,
+        143
+      ],
+      "population": "closed",
+      "inputs": [
+        0
+      ],
+      "oracle_value": true,
+      "oracle_shape": "bool",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "bool"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "leap_negative_century",
+      "function": "isleap",
+      "definition": [
+        141,
+        143
+      ],
+      "population": "closed",
+      "inputs": [
+        -100
+      ],
+      "oracle_value": false,
+      "oracle_shape": "bool",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "bool"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "count_around_1900",
+      "function": "leapdays",
+      "definition": [
+        146,
+        151
+      ],
+      "population": "closed",
+      "inputs": [
+        1896,
+        1905
+      ],
+      "oracle_value": 2,
+      "oracle_shape": "int",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "count_around_2000",
+      "function": "leapdays",
+      "definition": [
+        146,
+        151
+      ],
+      "population": "closed",
+      "inputs": [
+        1996,
+        2005
+      ],
+      "oracle_value": 3,
+      "oracle_shape": "int",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "count_empty",
+      "function": "leapdays",
+      "definition": [
+        146,
+        151
+      ],
+      "population": "closed",
+      "inputs": [
+        2000,
+        2000
+      ],
+      "oracle_value": 0,
+      "oracle_shape": "int",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "count_across_year_zero",
+      "function": "leapdays",
+      "definition": [
+        146,
+        151
+      ],
+      "population": "closed",
+      "inputs": [
+        -4,
+        1
+      ],
+      "oracle_value": 2,
+      "oracle_shape": "int",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "next_year",
+      "function": "_nextmonth",
+      "definition": [
+        182,
+        186
+      ],
+      "population": "closed",
+      "inputs": [
+        2023,
+        12
+      ],
+      "oracle_value": [
+        2024,
+        1
+      ],
+      "oracle_shape": "tuple",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "tuple"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "tuple"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      }
+    },
+    {
+      "case": "next_regular",
+      "function": "_nextmonth",
+      "definition": [
+        182,
+        186
+      ],
+      "population": "closed",
+      "inputs": [
+        2024,
+        2
+      ],
+      "oracle_value": [
+        2024,
+        3
+      ],
+      "oracle_shape": "tuple",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "tuple"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "tuple"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      }
+    },
+    {
+      "case": "prev_year",
+      "function": "_prevmonth",
+      "definition": [
+        175,
+        179
+      ],
+      "population": "closed",
+      "inputs": [
+        2024,
+        1
+      ],
+      "oracle_value": [
+        2023,
+        12
+      ],
+      "oracle_shape": "tuple",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "tuple"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "tuple"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      }
+    },
+    {
+      "case": "prev_regular",
+      "function": "_prevmonth",
+      "definition": [
+        175,
+        179
+      ],
+      "population": "closed",
+      "inputs": [
+        2024,
+        3
+      ],
+      "oracle_value": [
+        2024,
+        2
+      ],
+      "oracle_shape": "tuple",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "tuple"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "tuple"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      }
+    },
+    {
+      "case": "february_non_leap_century",
+      "function": "_monthlen",
+      "definition": [
+        171,
+        172
+      ],
+      "population": "closed",
+      "inputs": [
+        1900,
+        2
+      ],
+      "oracle_value": 28,
+      "oracle_shape": "int",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "february_leap_century",
+      "function": "_monthlen",
+      "definition": [
+        171,
+        172
+      ],
+      "population": "closed",
+      "inputs": [
+        2000,
+        2
+      ],
+      "oracle_value": 29,
+      "oracle_shape": "int",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "february_2000_range",
+      "function": "monthrange",
+      "definition": [
+        161,
+        168
+      ],
+      "population": "closed",
+      "inputs": [
+        2000,
+        2
+      ],
+      "oracle_value": [
+        1,
+        29
+      ],
+      "oracle_shape": "tuple",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": [
+            "tuple"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "unix_epoch",
+      "function": "timegm",
+      "definition": [
+        683,
+        690
+      ],
+      "population": "closed",
+      "inputs": [
+        [
+          1970,
+          1,
+          1,
+          0,
+          0,
+          0
+        ]
+      ],
+      "oracle_value": 0,
+      "oracle_shape": "int",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "unix_pre_epoch",
+      "function": "timegm",
+      "definition": [
+        683,
+        690
+      ],
+      "population": "closed",
+      "inputs": [
+        [
+          1969,
+          12,
+          31,
+          23,
+          59,
+          59
+        ]
+      ],
+      "oracle_value": -1,
+      "oracle_shape": "int",
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "abstained"
+        },
+        "shape": {
+          "listed": true,
+          "types": null,
+          "limits": [],
+          "outcome": "abstained"
+        }
+      }
+    },
+    {
+      "case": "open_leap_decision",
+      "function": "isleap",
+      "definition": [
+        141,
+        143
+      ],
+      "population": "open",
+      "inputs": [
+        "year"
+      ],
+      "oracle_value": true,
+      "oracle_shape": null,
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      }
+    },
+    {
+      "case": "open_prev_result",
+      "function": "_prevmonth",
+      "definition": [
+        175,
+        179
+      ],
+      "population": "open",
+      "inputs": [
+        "year",
+        "month"
+      ],
+      "oracle_value": [
+        2023,
+        12
+      ],
+      "oracle_shape": null,
+      "scalar": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      },
+      "heap": {
+        "value": {
+          "listed": true,
+          "types": [
+            "bytes",
+            "int"
+          ],
+          "limits": [],
+          "outcome": "exact"
+        }
+      }
+    }
+  ]
+}

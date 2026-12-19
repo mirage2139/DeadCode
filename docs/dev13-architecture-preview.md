@@ -223,3 +223,33 @@ On this sample both tools retained 56 modules, 139 import pairs and 272
 line-level sites after removing 23 matched type-checking sites. Seven
 shared-scope path controls still agreed. This is measured agreement on
 the sample, not a claim of identical guard-recognition rules in all code.
+
+### Real split-namespace reference
+
+An optional second benchmark uses Matplotlib 3.10.8's actual
+[`mpl_toolkits` implicit namespace](https://matplotlib.org/3.10.8/api/prev_api_changes/api_changes_3.8.0.html)
+and the existing Grimp 3.21 reference. With both wheels available locally:
+
+    python benchmarks/architecture_namespace_sample.py
+    python -m unittest discover -s benchmarks -p 'test_architecture*.py'
+
+The benchmark verifies the installed wheel RECORD for each selected Python
+file, then places the unchanged `axes_grid1` and `axisartist` production
+portions (not their tests) in two different import roots. The reference
+worker only makes a metadata-only parent with those prepared namespace
+paths. It checks that neither portion's initializer nor any member module
+was imported; a regular parent is rejected. This is a representative split
+layout using real source, not a claim that upstream Matplotlib ships the two
+portions in distinct wheels. No upstream source is redistributed in this
+repository. See [Matplotlib's license](https://matplotlib.org/3.10.8/devel/license.html)
+and [Grimp's namespace documentation](https://grimp.readthedocs.io/en/stable/usage.html).
+
+Both tools identify 19 modules, 33 shared directed import pairs and 34
+shared located sites; five independent direct, transitive, gateway and
+absence controls match. The JSON preserves one known difference:
+`axisartist/axislines.py:48` names both `mpl_toolkits.axes_grid1` and its
+child `mpl_axes` in a from-import. FlowTrellis retains the explicit package
+base as an additional possible edge; Grimp retains only the child here.
+The benchmark passes only the recorded difference, not arbitrary divergence,
+and reports `exact_match: false`. These are static dependency observations,
+not runtime reachability proof or general parity across namespaces.

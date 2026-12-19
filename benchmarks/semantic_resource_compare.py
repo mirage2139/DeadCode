@@ -45,10 +45,33 @@ def source_manifest(target):
 
 def sample(worker_dir, checkout, target, tool):
     env = {**os.environ, "PYTHONPATH": str(checkout / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
-    p = subprocess.run([sys.executable, str(WORKER), str(target), "--worker", tool],
+    p = subprocess.run([sys.executable, str(WORKER), str(target), "--worker", tool, "--compare-functions"],
                        cwd=worker_dir, env=env, capture_output=True, text=True,
                        encoding="utf-8", timeout=125, check=True)
     return json.loads(p.stdout)
+
+
+def _observation_delta(rows):
+    observed = {}
+    for kind, samples in rows.items():
+        maps = [sample.get("_observations") for sample in samples]
+        if (any(not isinstance(value, dict) for value in maps) or
+                any(value != maps[0] for value in maps[1:]) or
+                any(len(value) != sample["functions"] or
+                    sum(types is not None for types in value.values()) != sample["known_return_types"]
+                    for value, sample in zip(maps, samples))):
+            return {"status": "incomplete_or_unstable", "lost": None, "changed": None, "gained": None}
+        observed[kind] = maps[0]
+    baseline, candidate = observed["baseline"], observed["candidate"]
+    if baseline.keys() != candidate.keys():
+        return {"status": "different_function_scope", "lost": None, "changed": None, "gained": None}
+    return {
+        "status": "compared",
+        "lost": sum(baseline[key] is not None and candidate[key] is None for key in baseline),
+        "changed": sum(baseline[key] is not None and candidate[key] is not None
+                       and baseline[key] != candidate[key] for key in baseline),
+        "gained": sum(baseline[key] is None and candidate[key] is not None for key in baseline),
+    }
 
 
 def summarize(rows, max_ratio):
@@ -59,15 +82,22 @@ def summarize(rows, max_ratio):
               for k in ("wall_seconds", "peak_rss_kib")}
     incomplete = any(r["exit"] != 0 or r["limited"] or r["errors"]
                      for results in rows.values() for r in results)
-    same_scope = len({r["functions"] for results in rows.values() for r in results}) == 1
+    same_count = len({r["functions"] for results in rows.values() for r in results}) == 1
     candidate_types = min(r["known_return_types"] for r in rows["candidate"])
     baseline_types = max(r["known_return_types"] for r in rows["baseline"])
-    gate = ("incomplete" if incomplete or not same_scope else
-            "pass" if max(ratios.values()) <= max_ratio and candidate_types >= baseline_types else "regressed")
+    delta = _observation_delta(rows)
+    gate = ("incomplete" if incomplete or not same_count or delta["status"] != "compared" else
+            "regressed" if delta["lost"] or max(ratios.values()) > max_ratio else
+            "needs-review" if delta["changed"] else "pass")
     return {"medians": medians, "ratios": {k: round(v, 3) for k, v in ratios.items()},
-            "same_function_count": same_scope,
-            "gate": gate, "known_return_types": {
+            "same_function_count": same_count,
+            "observations": delta, "gate": gate, "known_return_types": {
                 "baseline": baseline_types, "candidate": candidate_types}}
+
+
+def _public_samples(rows):
+    return {kind: [{key: value for key, value in sample.items() if key != "_observations"}
+                   for sample in samples] for kind, samples in rows.items()}
 
 
 def main():
@@ -102,9 +132,9 @@ def main():
         report = summarize(results, args.max_ratio)
     except (OSError, ValueError, ZeroDivisionError, KeyError, subprocess.SubprocessError) as error:
         parser.exit(2, f"benchmark unavailable: {type(error).__name__}\n")
-    print(json.dumps({"schema": 1, "tool": args.tool, "input": source, "samples": results,
+    print(json.dumps({"schema": 2, "tool": args.tool, "input": source, "samples": _public_samples(results),
                       "repeats": args.repeats, "max_ratio": args.max_ratio, **report}, indent=2))
-    return int(report["gate"] == "regressed" or (args.require_complete and report["gate"] != "pass"))
+    return int(report["gate"] in {"regressed", "needs-review"} or (args.require_complete and report["gate"] != "pass"))
 
 
 if __name__ == "__main__":

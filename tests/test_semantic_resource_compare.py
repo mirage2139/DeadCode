@@ -12,8 +12,11 @@ spec.loader.exec_module(bench)
 
 
 def row(**overrides):
-    return {"wall_seconds": 1.0, "peak_rss_kib": 100, "functions": 4,
+    data = {"wall_seconds": 1.0, "peak_rss_kib": 100, "functions": 4,
             "known_return_types": 3, "exit": 0, "limited": False, "errors": 0, **overrides}
+    data.setdefault("_observations", {str(i): ["int"] if i < data["known_return_types"] else None
+                                     for i in range(data["functions"])})
+    return data
 
 
 class ResourceComparisonTests(unittest.TestCase):
@@ -33,6 +36,27 @@ class ResourceComparisonTests(unittest.TestCase):
         self.assertEqual(self.compare(row(functions=3))["gate"], "incomplete")
         self.assertEqual(self.compare(row(known_return_types=2))["gate"], "regressed")
         self.assertEqual(self.compare(row(peak_rss_kib=130))["gate"], "regressed")
+
+    def test_equal_counts_cannot_hide_a_lost_known_result(self):
+        r = self.compare(row(_observations={"0": None, "1": ["int"], "2": ["int"], "3": ["bool"]}))
+        self.assertEqual(r["gate"], "regressed")
+        self.assertEqual(r["observations"], {"status": "compared", "lost": 1, "changed": 0, "gained": 1})
+
+    def test_changed_type_requires_review(self):
+        r = self.compare(row(_observations={"0": ["str"], "1": ["int"], "2": ["int"], "3": None}))
+        self.assertEqual(r["gate"], "needs-review")
+        self.assertEqual(r["observations"]["changed"], 1)
+
+    def test_equal_count_of_different_functions_or_unstable_maps_is_incomplete(self):
+        one = row(_observations={"0": ["int"], "1": ["int"], "2": ["int"], "9": None})
+        self.assertEqual(self.compare(one)["observations"]["status"], "different_function_scope")
+        self.assertEqual(self.compare(row(), one)["observations"]["status"], "incomplete_or_unstable")
+        self.assertEqual(self.compare(row(_observations=None))["gate"], "incomplete")
+
+    def test_public_samples_do_not_include_function_observations(self):
+        published = bench._public_samples({"baseline": [row()], "candidate": [row()]})
+        self.assertNotIn("_observations", published["baseline"][0])
+        self.assertEqual(published["candidate"][0]["known_return_types"], 3)
 
     def test_fingerprint_covers_config_hidden_source_and_source_mutations(self):
         with tempfile.TemporaryDirectory() as d:

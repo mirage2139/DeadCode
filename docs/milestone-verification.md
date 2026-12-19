@@ -78,6 +78,15 @@ other tracing backends. Both inherit the preceding milestone prerequisites.
 All require exact-candidate test evidence on the documented supported scope.
 Follow the roadmap and independent review before publishing a version.
 
+## Independent source samples
+
+The dev12 preview includes [the pinned CPython calendar numeric witnesses](../benchmarks/external_calendar/README.md)
+and separates exact results, abstentions, and contradictory results. For an
+additional dev13 reference, add `--namespace-reference` to the milestone
+command; it needs the pinned Matplotlib and Grimp packages described in the
+[architecture preview](dev13-architecture-preview.md). Neither sample verifies
+a release on its own.
+
 ## Matched resource smoke, without hosted jobs
 
 On Linux or macOS, use two trusted local FlowTrellis worktrees and the same
@@ -90,10 +99,12 @@ python benchmarks/semantic_resource_compare.py ../baseline . ../fixture \
 
 The runner alternates fresh baseline and candidate processes, checks that the
 fixture fingerprint did not change, and reports wall-time and peak RSS ratios.
-It runs the analyzer, never the target. An incomplete analysis cannot pass
-the complete gate, and a matching count of concrete summaries is not proof
-that the inferred types are correct. Verify precision separately against a
-labeled oracle. The platform-specific RSS runner is optional; the ordinary
+It runs the analyzer, never the target. The runner matches exact function
+locations internally and reports only aggregate counts: if one known result
+becomes unknown, a newly known result elsewhere cannot hide the loss. Different
+known types require review; unstable or mismatched functions make the comparison
+incomplete. Equal summaries are not proof of correctness. Verify precision
+separately against a labeled oracle. The platform-specific RSS runner is optional; the ordinary
 local test profile does not require it on Windows.
 
 ### Comparator evidence, scoped to this candidate

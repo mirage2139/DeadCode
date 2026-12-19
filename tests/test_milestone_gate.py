@@ -61,6 +61,14 @@ class MilestoneGateTest(unittest.TestCase):
         extras = [c["check"] for c in report["milestones"]["dev12"]["checks"] if c["status"] == "not-requested"]
         self.assertEqual(extras, ["astroid_cpython_sample"])
 
+    def test_namespace_reference_requires_the_pins(self):
+        for installed in (False, True):
+            with self.subTest(installed=installed), patch.object(gate, "pinned_namespace", return_value=installed):
+                code, report, called = self.invoke("--milestone", "dev13", "--namespace-reference")
+            self.assertEqual(code, 0 if installed else 2)
+            self.assertEqual("namespace-reference" in called, installed)
+            self.assertEqual(report["milestones"]["dev13"]["release"], "blocked")
+
     def test_failure_remains_failure(self):
         code, report, _ = self.invoke("--milestone", "dev14", status="failed")
         self.assertEqual(code, 1)

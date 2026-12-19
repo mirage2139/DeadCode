@@ -12,6 +12,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 ASTROID_PIN = "4.4.1"
+NAMESPACE_PINS = {"matplotlib": "3.10.8", "grimp": "3.21"}
 MILESTONES = ("dev12", "dev13", "dev14")
 
 
@@ -49,6 +50,7 @@ NATIVE = {
         tests("rooted-reference-cycles", "test_object_reference_cycle.py"),
         tests("toolz-behavior-fixtures", "test_toolz_behavior_benchmark.py"),
         strict("recursive_external", "summary"),
+        strict("calendar_numeric_external", "summary", "module_limits"),
         tests("external-shape-controls", "test_third_party_shapes.py", "benchmarks"),
     ),
     "dev13": (
@@ -115,6 +117,14 @@ def pinned_astroid():
         return False
 
 
+
+def pinned_namespace():
+    try:
+        return all(version(package) == expected for package, expected in NAMESPACE_PINS.items())
+    except PackageNotFoundError:
+        return False
+
+
 def execute(check):
     # All executable paths/commands are first-party and fixed above. From optional
     # callers only a digest-authenticated CPython text fixture may reach the parser.
@@ -159,7 +169,7 @@ def checkout():
         return {"revision": None, "working_tree": "unknown"}
 
 
-def evaluate(selected, *, astroid=False, cpython_source=None):
+def evaluate(selected, *, astroid=False, cpython_source=None, namespace_reference=False):
     results = {}
     for milestone in selected:
         checks = [execute(check) for check in NATIVE[milestone]]
@@ -180,6 +190,14 @@ def evaluate(selected, *, astroid=False, cpython_source=None):
             if cpython_source is None:
                 checks.append({"check": "astroid_cpython_sample", "status": "not-requested",
                                "reason": "Supply the pinned local colorsys.py with --cpython-source."})
+        if milestone == "dev13":
+            if namespace_reference and pinned_namespace():
+                checks.append(execute(Check("namespace-reference",
+                                            ("benchmarks/architecture_namespace_sample.py",),
+                                            ("passed", "python_files", "accepted_known_difference"))))
+            elif namespace_reference:
+                checks.append({"check": "namespace-reference", "status": "not-run",
+                               "reason": "Install pinned Matplotlib 3.10.8 and Grimp 3.21 locally."})
         status = ("failed" if any(r["status"] == "failed" for r in checks)
                   else "not-run" if any(r["status"] == "not-run" for r in checks) else "passed-scoped")
         results[milestone] = {
@@ -203,13 +221,18 @@ def main(argv=None):
                         help="also run the full suite and core local checks; never starts hosted jobs")
     parser.add_argument("--astroid", action="store_true", help=f"also run local Astroid {ASTROID_PIN} comparisons")
     parser.add_argument("--cpython-source", type=Path, help="include local pinned CPython v3.12.0 Lib/colorsys.py")
+    parser.add_argument("--namespace-reference", action="store_true",
+                        help="include the pinned local Matplotlib/Grimp dev13 reference")
     parser.add_argument("--require", choices=("preview", "release"), default="preview",
                         help="fail if preview checks fail, or if release prerequisites remain unverified")
     args = parser.parse_args(argv)
     selected = MILESTONES if args.milestone == "all" else (args.milestone,)
     if (args.astroid and "dev12" not in selected) or (args.cpython_source is not None and not args.astroid):
         parser.error("--astroid requires dev12; --cpython-source also needs --astroid")
-    result = evaluate(selected, astroid=args.astroid, cpython_source=args.cpython_source)
+    if args.namespace_reference and "dev13" not in selected:
+        parser.error("--namespace-reference requires dev13")
+    result = evaluate(selected, astroid=args.astroid, cpython_source=args.cpython_source,
+                      namespace_reference=args.namespace_reference)
     result["require"] = args.require
     if args.local_ci:
         result["local_checks"] = [execute(check) for check in LOCAL]

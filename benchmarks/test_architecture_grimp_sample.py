@@ -52,12 +52,14 @@ class GrimpDifferential(unittest.TestCase):
         self.native["complete"] = False
         self.assertFalse(compare(self.native, self.reference)["passed"])
 
-    def test_worker_statically_reads_source_without_executing_target(self):
+    def require_grimp(self):
         try:
             if version("grimp") != GRIMP_VERSION:
                 self.skipTest("pinned Grimp not installed")
         except PackageNotFoundError:
             self.skipTest("optional Grimp not installed")
+    def test_worker_statically_reads_source_without_executing_target(self):
+        self.require_grimp()
         with tempfile.TemporaryDirectory() as tmp:
             package = Path(tmp, "ft_grimp_check")
             package.mkdir()
@@ -73,3 +75,32 @@ class GrimpDifferential(unittest.TestCase):
             ]})
         self.assertEqual(result["lengths"], {"direct": None, "transitive": 2, "sanctioned": None})
         self.assertIn(["ft_grimp_check.consumer", "ft_grimp_check.adapter", 1], result["sites"])
+
+    def test_worker_reads_split_namespace_portions_without_running_initializers(self):
+        self.require_grimp()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            left, right = root / "left", root / "right"
+            left_pkg, right_pkg = left / "ft_split" / "app", right / "ft_split" / "storage"
+            for package in (left_pkg, right_pkg):
+                package.mkdir(parents=True)
+                (package / "__init__.py").write_text("raise RuntimeError('initializer executed')\n", encoding="utf-8")
+            (left_pkg / "consumer.py").write_text("from ft_split.storage.provider import read\n", encoding="utf-8")
+            (right_pkg / "provider.py").write_text("raise RuntimeError('provider executed')\n", encoding="utf-8")
+            base = {"source": "ft_split.app", "target": "ft_split.storage", "phase": "any", "allow_via": []}
+            result = run_worker({"roots": {"ft_split.app": str(left), "ft_split.storage": str(right)},
+                                 "rules": [{**base, "id": "cross", "mode": "direct"}]})
+        self.assertEqual(result["lengths"], {"cross": 1})
+        self.assertIn(["ft_split.app.consumer", "ft_split.storage.provider", 1], result["sites"])
+        self.assertNotIn("ft_split", result["modules"])
+
+    def test_worker_refuses_to_treat_regular_parent_as_an_implicit_namespace(self):
+        self.require_grimp()
+        with tempfile.TemporaryDirectory() as tmp:
+            parent = Path(tmp, "ft_regular_parent")
+            child = parent / "app"
+            child.mkdir(parents=True)
+            (parent / "__init__.py").write_text("raise RuntimeError('parent executed')\n", encoding="utf-8")
+            (child / "__init__.py").write_text("raise RuntimeError('child executed')\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "prepared implicit namespace parents"):
+                run_worker({"roots": {"ft_regular_parent.app": tmp}, "rules": []})

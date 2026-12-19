@@ -40,11 +40,15 @@ EXPECTED = {
 }
 
 
-def prepare(root, dist_name, version, package, prefix):
+def prepare(root, dist_name, version, package, prefix, *, exclude_tests=False):
     dist = distribution(dist_name)
     if dist.version != version:
         raise ValueError(f"{dist_name}=={version} required, found {dist.version}")
-    files = sorted(f for f in (dist.files or ()) if f.parts[:1] == (package,) and f.suffix == ".py")
+    parts = tuple(package.split("."))
+    if not all(part.isidentifier() for part in parts):
+        raise ValueError("expected a dotted Python package name")
+    files = sorted(f for f in (dist.files or ()) if f.parts[:len(parts)] == parts and f.suffix == ".py"
+                   and (not exclude_tests or "tests" not in f.parts[len(parts):-1]))
     if not 1 <= len(files) <= 128:
         raise ValueError("expected bounded external Python source inventory")
     for record in files:

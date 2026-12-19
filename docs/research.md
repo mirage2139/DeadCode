@@ -16,7 +16,7 @@ This is a qualitative landscape, not a measured market-share or benchmark study.
 
 The name `deadcode` is already registered on PyPI. The study originally used
 `deadcode-suite` as a provisional distribution and executable name. The product
-alpha is now **LitoSift** (distribution, CLI and public import: `litosift`);
+alpha is now **FlowTrellis** (distribution, CLI and public import: `flowtrellis`);
 `deadcode-suite` and `deadcode_suite` remain compatibility entry points.
 The alpha is distributed from this repository, not published to PyPI. Registry
 availability and trademark rights are not guaranteed. The repository is not

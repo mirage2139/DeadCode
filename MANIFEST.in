@@ -4,4 +4,4 @@ recursive-include licenses *.txt
 recursive-include benchmarks *.py *.json *.md *.txt
 recursive-include test_broken_project *.py *.json *.md *.toml *.txt Dockerfile .dockerignore .gitignore
 global-exclude *.pyc
-recursive-include src/litosift/skills SKILL.md
+recursive-include src/flowtrellis/skills SKILL.md

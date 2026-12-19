@@ -1,6 +1,6 @@
-# LitoSift
+# FlowTrellis
 
-LitoSift is a local Python repository analyzer. Use it to find candidate unused code, dependency cycles and other issues, without importing or running the application being reviewed. Reports include locations and confidence, not proof that code is unused or vulnerable.
+FlowTrellis is a local Python repository analyzer. Use it to find candidate unused code, dependency cycles and other issues, without importing or running the application being reviewed. Reports include locations and confidence, not proof that code is unused or vulnerable.
 
 **Product alpha: 0.1.0a1.** Install from this repository or its wheel; there is no PyPI release. The product ships the DeadCode engine (0.1.0.dev11) plus features marked preview below. This alpha does **not** release dev12 or change the meaning of its gates, baselines, or historical reports.
 
@@ -10,14 +10,14 @@ Use Python 3.11+ in a fresh virtual environment. From this checkout:
 
 ```sh
 python -m pip install .
-litosift --version
-litosift code . --offline --format json
+flowtrellis --version
+flowtrellis code . --offline --format json
 ```
 
-With a downloaded wheel, replace the install step with `python -m pip install ./litosift-0.1.0a1-py3-none-any.whl`. A tiny SDK example:
+With a downloaded wheel, replace the install step with `python -m pip install ./flowtrellis-0.1.0a1-py3-none-any.whl`. If you installed an earlier alpha, use a fresh environment so that two distributions do not share the legacy command. A tiny SDK example:
 
 ```python
-from litosift import Analyzer
+from flowtrellis import Analyzer
 report = Analyzer(".", checks=["code"]).run()
 print(report.complete, len(report.findings))
 ```
@@ -29,10 +29,10 @@ The existing `deadcode-suite` command, `deadcode_suite` import, and `[tool.deadc
 Install the Python tool in an environment available to Codex, then ask Codex:
 
 ```
-$skill-installer install https://github.com/mirage2139/DeadCode/tree/main/src/litosift/skills/litosift
+$skill-installer install https://github.com/mirage2139/DeadCode/tree/main/src/flowtrellis/skills/flowtrellis
 ```
 
-For a repository-local install without GitHub access, run `litosift skill-path` and copy the displayed directory to `.agents/skills/litosift/` inside the chosen repository (keep any existing skill intact). The wheel includes the same skill; installing the wheel alone does not change Codex settings. If discovery has not refreshed, restart Codex. Try: **`$litosift проверь этот Python-проект на неиспользуемый код и укажи строки`**. See [Codex agent skills](https://developers.openai.com/codex/skills/).
+For a repository-local install without GitHub access, run `flowtrellis skill-path` and copy the displayed directory to `.agents/skills/flowtrellis/` inside the chosen repository (keep any existing skill intact). The wheel includes the same skill; installing the wheel alone does not change Codex settings. If discovery has not refreshed, restart Codex. Try: **`$flowtrellis проверь этот Python-проект на неиспользуемый код и укажи строки`**. See [Codex agent skills](https://developers.openai.com/codex/skills/).
 
 ## Terminal interface
 

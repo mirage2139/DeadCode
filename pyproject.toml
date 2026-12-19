@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "litosift"
+name = "flowtrellis"
 dynamic = ["version"]
 description = "Local static analysis and repository auditing for Python projects"
 readme = "README.md"
@@ -22,17 +22,17 @@ Repository = "https://github.com/mirage2139/DeadCode"
 Issues = "https://github.com/mirage2139/DeadCode/issues"
 
 [project.scripts]
-litosift = "litosift.cli:main"
+flowtrellis = "flowtrellis.cli:main"
 deadcode-suite = "deadcode_suite.cli:main"
 
 [tool.setuptools.dynamic]
-version = {attr = "litosift._version.__version__"}
+version = {attr = "flowtrellis._version.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-litosift = ["skills/litosift/SKILL.md"]
+flowtrellis = ["skills/flowtrellis/SKILL.md"]
 
 [tool.deadcode-suite]
 exclude = ["build", "dist"]

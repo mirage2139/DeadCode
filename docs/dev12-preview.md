@@ -132,8 +132,8 @@ is explored with its own local state; alias sets and heap fields are joined at
 returns. No code in the target is imported or called.
 
 ```sh
-litosift objects . --object-flow --format json
-litosift semantic . --semantic-objects --format json
+flowtrellis objects . --object-flow --format json
+flowtrellis semantic . --semantic-objects --format json
 ```
 
 The Python SDK equivalents are `Analyzer(path).objects(include_flow=True)`

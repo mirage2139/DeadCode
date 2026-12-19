@@ -120,3 +120,7 @@ cold report on the measured snapshot. The lower finding count is consistent
 with changed lexical/architecture heuristics, not a validated accuracy claim.
 Warm timing includes fresh parsing and non-taint checks; no general cross-file
 summary reuse is claimed. Private project measurements remain private.
+
+## Competitive benchmark (dev10)
+
+See [reproducible competitive benchmark](../benchmarks/competitive/README.md) and [measured report](../benchmarks/competitive/REPORT.md). It maps common rules to frozen labeled sites and separates real-source timing from accuracy.

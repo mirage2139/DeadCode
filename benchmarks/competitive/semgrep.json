@@ -1,0 +1,100 @@
+{
+  "rules": [
+    {
+      "id": "eval-call",
+      "languages": [
+        "python"
+      ],
+      "message": "eval-call",
+      "severity": "WARNING",
+      "pattern-either": [
+        {
+          "pattern": "eval(...)"
+        },
+        {
+          "pattern": "builtins.eval(...)"
+        }
+      ]
+    },
+    {
+      "id": "shell-true",
+      "languages": [
+        "python"
+      ],
+      "message": "shell-true",
+      "severity": "WARNING",
+      "pattern-either": [
+        {
+          "pattern": "subprocess.$F(..., shell=True, ...)"
+        }
+      ]
+    },
+    {
+      "id": "pickle-load",
+      "languages": [
+        "python"
+      ],
+      "message": "pickle-load",
+      "severity": "WARNING",
+      "pattern-either": [
+        {
+          "pattern": "pickle.load(...)"
+        },
+        {
+          "pattern": "pickle.loads(...)"
+        }
+      ]
+    },
+    {
+      "id": "weak-hash",
+      "languages": [
+        "python"
+      ],
+      "message": "weak-hash",
+      "severity": "WARNING",
+      "pattern-either": [
+        {
+          "pattern": "hashlib.md5(...)"
+        },
+        {
+          "pattern": "hashlib.sha1(...)"
+        }
+      ]
+    },
+    {
+      "id": "tls-disabled",
+      "languages": [
+        "python"
+      ],
+      "message": "tls-disabled",
+      "severity": "WARNING",
+      "pattern-either": [
+        {
+          "pattern": "requests.$F(..., verify=False, ...)"
+        },
+        {
+          "pattern": "ssl._create_unverified_context(...)"
+        }
+      ]
+    },
+    {
+      "id": "stdin-eval-flow",
+      "languages": [
+        "python"
+      ],
+      "message": "stdin to eval",
+      "severity": "WARNING",
+      "mode": "taint",
+      "pattern-sources": [
+        {
+          "pattern": "input(...)"
+        }
+      ],
+      "pattern-sinks": [
+        {
+          "pattern": "eval(...)"
+        }
+      ]
+    }
+  ]
+}

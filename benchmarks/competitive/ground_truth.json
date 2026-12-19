@@ -1,0 +1,410 @@
+[
+  {
+    "path": "sample_000.py",
+    "line": 1,
+    "category": "unused_import",
+    "positive": true
+  },
+  {
+    "path": "sample_001.py",
+    "line": 1,
+    "category": "unused_import",
+    "positive": true
+  },
+  {
+    "path": "sample_002.py",
+    "line": 1,
+    "category": "unused_import",
+    "positive": true
+  },
+  {
+    "path": "sample_003.py",
+    "line": 1,
+    "category": "unused_import",
+    "positive": false
+  },
+  {
+    "path": "sample_004.py",
+    "line": 1,
+    "category": "unused_import",
+    "positive": false
+  },
+  {
+    "path": "sample_005.py",
+    "line": 1,
+    "category": "unused_import",
+    "positive": false
+  },
+  {
+    "path": "sample_006.py",
+    "line": 1,
+    "category": "unused_import",
+    "positive": false
+  },
+  {
+    "path": "sample_007.py",
+    "line": 2,
+    "category": "unused_local",
+    "positive": true
+  },
+  {
+    "path": "sample_008.py",
+    "line": 2,
+    "category": "unused_local",
+    "positive": true
+  },
+  {
+    "path": "sample_009.py",
+    "line": 2,
+    "category": "unused_local",
+    "positive": true
+  },
+  {
+    "path": "sample_010.py",
+    "line": 2,
+    "category": "unused_local",
+    "positive": false
+  },
+  {
+    "path": "sample_011.py",
+    "line": 2,
+    "category": "unused_local",
+    "positive": false
+  },
+  {
+    "path": "sample_012.py",
+    "line": 2,
+    "category": "unused_local",
+    "positive": false
+  },
+  {
+    "path": "sample_013.py",
+    "line": 3,
+    "category": "unreachable",
+    "positive": true
+  },
+  {
+    "path": "sample_014.py",
+    "line": 3,
+    "category": "unreachable",
+    "positive": true
+  },
+  {
+    "path": "sample_015.py",
+    "line": 4,
+    "category": "unreachable",
+    "positive": true
+  },
+  {
+    "path": "sample_016.py",
+    "line": 4,
+    "category": "unreachable",
+    "positive": true
+  },
+  {
+    "path": "sample_017.py",
+    "line": 4,
+    "category": "unreachable",
+    "positive": false
+  },
+  {
+    "path": "sample_018.py",
+    "line": 4,
+    "category": "unreachable",
+    "positive": false
+  },
+  {
+    "path": "sample_019.py",
+    "line": 5,
+    "category": "unreachable",
+    "positive": false
+  },
+  {
+    "path": "sample_020.py",
+    "line": 2,
+    "category": "eval_call",
+    "positive": true
+  },
+  {
+    "path": "sample_021.py",
+    "line": 3,
+    "category": "eval_call",
+    "positive": true
+  },
+  {
+    "path": "sample_022.py",
+    "line": 2,
+    "category": "eval_call",
+    "positive": true
+  },
+  {
+    "path": "sample_023.py",
+    "line": 3,
+    "category": "eval_call",
+    "positive": false
+  },
+  {
+    "path": "sample_024.py",
+    "line": 2,
+    "category": "eval_call",
+    "positive": false
+  },
+  {
+    "path": "sample_025.py",
+    "line": 2,
+    "category": "eval_call",
+    "positive": false
+  },
+  {
+    "path": "sample_026.py",
+    "line": 3,
+    "category": "shell_true",
+    "positive": true
+  },
+  {
+    "path": "sample_027.py",
+    "line": 3,
+    "category": "shell_true",
+    "positive": true
+  },
+  {
+    "path": "sample_028.py",
+    "line": 3,
+    "category": "shell_true",
+    "positive": true
+  },
+  {
+    "path": "sample_029.py",
+    "line": 3,
+    "category": "shell_true",
+    "positive": false
+  },
+  {
+    "path": "sample_030.py",
+    "line": 3,
+    "category": "shell_true",
+    "positive": false
+  },
+  {
+    "path": "sample_031.py",
+    "line": 2,
+    "category": "shell_true",
+    "positive": false
+  },
+  {
+    "path": "sample_032.py",
+    "line": 3,
+    "category": "pickle_load",
+    "positive": true
+  },
+  {
+    "path": "sample_033.py",
+    "line": 3,
+    "category": "pickle_load",
+    "positive": true
+  },
+  {
+    "path": "sample_034.py",
+    "line": 3,
+    "category": "pickle_load",
+    "positive": true
+  },
+  {
+    "path": "sample_035.py",
+    "line": 3,
+    "category": "pickle_load",
+    "positive": false
+  },
+  {
+    "path": "sample_036.py",
+    "line": 3,
+    "category": "pickle_load",
+    "positive": false
+  },
+  {
+    "path": "sample_037.py",
+    "line": 3,
+    "category": "pickle_load",
+    "positive": false
+  },
+  {
+    "path": "sample_038.py",
+    "line": 3,
+    "category": "weak_hash",
+    "positive": true
+  },
+  {
+    "path": "sample_039.py",
+    "line": 3,
+    "category": "weak_hash",
+    "positive": true
+  },
+  {
+    "path": "sample_040.py",
+    "line": 3,
+    "category": "weak_hash",
+    "positive": true
+  },
+  {
+    "path": "sample_041.py",
+    "line": 3,
+    "category": "weak_hash",
+    "positive": false
+  },
+  {
+    "path": "sample_042.py",
+    "line": 3,
+    "category": "weak_hash",
+    "positive": false
+  },
+  {
+    "path": "sample_043.py",
+    "line": 3,
+    "category": "weak_hash",
+    "positive": false
+  },
+  {
+    "path": "sample_044.py",
+    "line": 3,
+    "category": "tls_disabled",
+    "positive": true
+  },
+  {
+    "path": "sample_045.py",
+    "line": 3,
+    "category": "tls_disabled",
+    "positive": true
+  },
+  {
+    "path": "sample_046.py",
+    "line": 3,
+    "category": "tls_disabled",
+    "positive": true
+  },
+  {
+    "path": "sample_047.py",
+    "line": 3,
+    "category": "tls_disabled",
+    "positive": false
+  },
+  {
+    "path": "sample_048.py",
+    "line": 3,
+    "category": "tls_disabled",
+    "positive": false
+  },
+  {
+    "path": "sample_049.py",
+    "line": 3,
+    "category": "tls_disabled",
+    "positive": false
+  },
+  {
+    "path": "sample_050.py",
+    "line": 3,
+    "category": "bare_except",
+    "positive": true
+  },
+  {
+    "path": "sample_051.py",
+    "line": 4,
+    "category": "bare_except",
+    "positive": true
+  },
+  {
+    "path": "sample_052.py",
+    "line": 3,
+    "category": "bare_except",
+    "positive": true
+  },
+  {
+    "path": "sample_053.py",
+    "line": 3,
+    "category": "bare_except",
+    "positive": false
+  },
+  {
+    "path": "sample_054.py",
+    "line": 3,
+    "category": "bare_except",
+    "positive": false
+  },
+  {
+    "path": "sample_055.py",
+    "line": 3,
+    "category": "bare_except",
+    "positive": false
+  },
+  {
+    "path": "sample_056.py",
+    "line": 1,
+    "category": "stdin_eval_flow",
+    "positive": true
+  },
+  {
+    "path": "sample_057.py",
+    "line": 3,
+    "category": "stdin_eval_flow",
+    "positive": true
+  },
+  {
+    "path": "sample_058.py",
+    "line": 3,
+    "category": "stdin_eval_flow",
+    "positive": true
+  },
+  {
+    "path": "sample_059.py",
+    "line": 2,
+    "category": "stdin_eval_flow",
+    "positive": true
+  },
+  {
+    "path": "sample_060.py",
+    "line": 5,
+    "category": "stdin_eval_flow",
+    "positive": true
+  },
+  {
+    "path": "sample_061.py",
+    "line": 2,
+    "category": "stdin_eval_flow",
+    "positive": true
+  },
+  {
+    "path": "sample_062.py",
+    "line": 3,
+    "category": "stdin_eval_flow",
+    "positive": false
+  },
+  {
+    "path": "sample_063.py",
+    "line": 2,
+    "category": "stdin_eval_flow",
+    "positive": false
+  },
+  {
+    "path": "sample_064.py",
+    "line": 2,
+    "category": "stdin_eval_flow",
+    "positive": false
+  },
+  {
+    "path": "sample_065.py",
+    "line": 2,
+    "category": "stdin_eval_flow",
+    "positive": false
+  },
+  {
+    "path": "sample_066.py",
+    "line": 2,
+    "category": "stdin_eval_flow",
+    "positive": false
+  },
+  {
+    "path": "sample_067.py",
+    "line": 5,
+    "category": "stdin_eval_flow",
+    "positive": false
+  }
+]

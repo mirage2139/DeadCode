@@ -66,7 +66,7 @@ limitations are explicit reasons not to raise the version yet.
 ## Second increment: Pyright reference
 
 The [Pyright reference gate](pyright-parity.md) adds 389 generated, rule-labelled
-scenarios across 15 families; all native labels match. Unit suite: 661 passing
+scenarios across 15 families; all native labels match. Unit suite: 666 passing
 tests, of which 389 are named matrix cases. The scope differs from general
 type checking and full semantic parity is not claimed.
 
@@ -76,3 +76,15 @@ function call versus awaited type. Generator classification does not infer
 yielded item types. Unknown inputs, recursion/depth limits, mutation, exceptions,
 dynamic dispatch and arbitrary callable behavior remain important limitations.
 The numeric criteria are reached; the full dev12 functional gate remains open.
+
+
+CLI limits are configurable without changing the audit default:
+
+```sh
+deadcode-suite semantic . --semantic-budget 100000 --semantic-depth 12 --format json
+```
+
+The report exposes `limit_reasons` (step-budget, call-depth, recursive-context,
+python-recursion or loop-iterations). The historical `budget_exhausted` boolean
+is preserved and still means a limit prevented complete exploration. Recursion
+is not treated as successful coverage.

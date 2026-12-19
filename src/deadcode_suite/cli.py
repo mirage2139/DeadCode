@@ -48,6 +48,10 @@ def parse_args(argv=None):
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument("--checks", help="comma-separated check names or all (audit/scan/profile)")
     parser.add_argument("--workers", type=int, default=1, help="independent benchmark workers (1..8)")
+    parser.add_argument("--semantic-budget", type=int, default=None, metavar="STEPS",
+                        help="semantic evaluation step limit (default 5000)")
+    parser.add_argument("--semantic-depth", type=int, default=None, metavar="DEPTH",
+                        help="semantic call depth limit (default 8)")
     parser.add_argument("--repeat", type=int, default=3, help="timed repetitions for profile")
     parser.add_argument("--format", choices=("text", "json", "sarif"), default="text")
     parser.add_argument("--fail-on", choices=(*SEVERITIES, "never"), default="high")
@@ -71,6 +75,12 @@ def parse_args(argv=None):
     parser.add_argument("--cache-dir", metavar="DIR", help="trusted private cache directory outside scan root")
     parser.add_argument("--offline", action="store_true", help="never refresh the OSV advisory cache over the network")
     args = parser.parse_args(argv)
+    if args.semantic_budget is not None or args.semantic_depth is not None:
+        if args.command != "semantic":
+            parser.error("semantic limits require semantic command")
+        if ((args.semantic_budget is not None and not 1 <= args.semantic_budget <= 1000000)
+                or (args.semantic_depth is not None and not 1 <= args.semantic_depth <= 64)):
+            parser.error("semantic budget must be 1..1000000 and depth 1..64")
     if not 1 <= args.workers <= 8 or (args.workers != 1 and args.command != "benchmark"):
         parser.error("--workers 1..8 is supported for benchmark only")
     if args.checks is not None:
@@ -236,7 +246,8 @@ def main(argv=None) -> int:
             paths = changed_paths(analyzer.root, args.diff)
         if args.command == "semantic":
             from dataclasses import asdict
-            result, errors = analyzer.semantic()
+            result, errors = analyzer.semantic(budget=args.semantic_budget or 5000,
+                                               depth=args.semantic_depth or 8)
             result["errors"] = [asdict(error) for error in errors]
             if args.format == "json":
                 print(json.dumps(result, indent=2, ensure_ascii=True))
@@ -246,7 +257,7 @@ def main(argv=None) -> int:
                     types = row["return_types"]
                     print(f"{row['function']}: {', '.join(types) if types is not None else 'unknown'}")
                 if result["budget_exhausted"]:
-                    print("Analysis budget or recursion limit reached.")
+                    print("Analysis limit reached: " + ", ".join(result["limit_reasons"]))
             return 2 if errors or result["budget_exhausted"] else 0
         if args.command in ("flow", "graph"):
             return run_graph(args, analyzer)

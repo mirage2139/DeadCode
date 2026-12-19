@@ -34,6 +34,7 @@ class Semantic:
         self.active = set()
         self.steps = 0
         self.limited = False
+        self.limit_reasons = set()
         counts = Counter(module_name(s.path) for s in sources)
         for source in sources:
             name = module_name(source.path)
@@ -81,15 +82,19 @@ class Semantic:
                 kind = ("async_generator" if generator else "coroutine") if isinstance(node, ast.AsyncFunctionDef) else ("generator" if generator else "function")
                 self.functions[key] = Function(source, node, bindings, names, builtins, kind)
 
+    def limit(self, reason):
+        self.limited = True
+        self.limit_reasons.add(reason)
+
     def tick(self):
-        self.steps += 1
-        if self.steps > self.budget:
-            self.limited = True
+        if self.steps >= self.budget:
+            self.limit("step-budget")
             raise BudgetExceeded
+        self.steps += 1
 
     def call(self, key, values, depth=0, keywords=None, *, awaited=False):
         if depth >= self.depth:
-            self.limited = True
+            self.limit("call-depth")
             return UNKNOWN
         fn = self.functions.get(key)
         if fn is None:
@@ -127,7 +132,7 @@ class Semantic:
         if cache_key in self.memo:
             return self.memo[cache_key]
         if cache_key in self.active:
-            self.limited = True
+            self.limit("recursive-context")
             return UNKNOWN
         self.active.add(cache_key)
         try:
@@ -135,8 +140,10 @@ class Semantic:
             if pending is not None:
                 returns.append(constant(None))
             result = join_all(returns)
-        except (BudgetExceeded, RecursionError):
-            self.limited = True
+        except BudgetExceeded:
+            result = UNKNOWN
+        except RecursionError:
+            self.limit("python-recursion")
             result = UNKNOWN
         finally:
             self.active.remove(cache_key)
@@ -342,7 +349,7 @@ class Semantic:
                     if env is None:
                         return returns, None
                 else:
-                    self.limited = True
+                    self.limit("loop-iterations")
                     return [UNKNOWN], None
                 values, env = self.block(node.orelse, env, fn, depth)
                 returns.extend(values)
@@ -388,7 +395,7 @@ class Semantic:
                 row["awaited_return_types"] = sorted(awaited.types) if awaited.types is not None else None
             rows.append(row)
         return {"functions": rows, "steps": self.steps, "budget_exhausted": self.limited,
-                "experimental": True}
+                "limit_reasons": sorted(self.limit_reasons), "experimental": True}
 
 
 class BudgetExceeded(Exception):

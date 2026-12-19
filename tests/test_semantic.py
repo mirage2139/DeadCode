@@ -315,3 +315,28 @@ class SemanticTests(unittest.TestCase):
     def test_shape_bounded(self):
         code="def f():\n a=(1,)\n" + " a=(a,a)\n"*12 + " return a"
         self.assertEqual(self.types(code), ["tuple"])
+
+    def test_limit_reason_step(self):
+        report=analyze("def f():\n a=1\n return a",budget=1).report()
+        self.assertEqual(report["limit_reasons"], ["step-budget"])
+        self.assertEqual(report["steps"], 1)
+
+    def test_limit_reason_recursive(self):
+        report=analyze("def f(): return f()").report()
+        self.assertEqual(report["limit_reasons"], ["recursive-context"])
+
+    def test_limit_reason_depth(self):
+        report=analyze("def g(): return 1\ndef f(): return g()",depth=1).report()
+        self.assertIn("call-depth",report["limit_reasons"])
+
+    def test_cli_semantic_limits(self):
+        from deadcode_suite.cli import parse_args
+        args=parse_args(["semantic",".","--semantic-budget","20","--semantic-depth","3"])
+        self.assertEqual(args.semantic_budget,20)
+        self.assertEqual(args.semantic_depth,3)
+
+    def test_cli_semantic_limits_wrong_command(self):
+        from deadcode_suite.cli import parse_args
+        import contextlib,io
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            parse_args(["audit",".","--semantic-budget","20"])

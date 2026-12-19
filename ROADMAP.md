@@ -85,7 +85,7 @@ Milestones are proposals, not delivery dates or existing features.
   CFG, taint and security analyses.
 - [ ] Complete framework-specific semantics and interprocedural data flow tests.
 - [x] Reach at least 300 automated tests and 300 labeled semantic scenarios
-  (661 tests including 389 rule-labelled matrix cases; not a third-party corpus).
+  (666 tests including 389 rule-labelled matrix cases; not a third-party corpus).
 - [x] Add pinned Pyright 1.1.414 scoped reference inventory, normalized parity
   matrix, and CI validation of reference differences.
 - [ ] Compare against Pyright, Mypy, Pylint, Semgrep, and CodeQL if available;

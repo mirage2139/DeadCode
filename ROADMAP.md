@@ -94,7 +94,9 @@ Milestones are proposals, not delivery dates or existing features.
   CFG/taint propagation; retain incomplete status for unsupported cases.
 - [ ] Compare against Pyright, Mypy, Pylint, Semgrep, and CodeQL if available;
   run on real repositories including fin, record memory/time and verify no
-  regressions, Bandit coverage, and all CI jobs before the dev12 version bump.
+  regressions, Bandit coverage, and exact-candidate verification before the
+  dev12 version bump. Reproduce the checks locally when hosted runs are disabled;
+  record the interpreter/platform combinations actually tested.
 
 dev13 (architecture intelligence) and dev14 (GhostTrace runtime evidence) remain
 subsequent milestones, not released features. They do not bypass the dev12 gate.

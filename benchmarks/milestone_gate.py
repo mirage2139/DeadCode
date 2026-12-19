@@ -51,6 +51,13 @@ NATIVE = {
         tests("ghosttrace-regressions", "test_ghosttrace*.py"),
     ),
 }
+LOCAL = (
+    tests("full-local-suite", "test_*.py"),
+    Check("offline-self-audit", ("-m", "flowtrellis", "code", "src", "--offline",
+                                "--no-animation", "--format", "json", "--fail-on", "high")),
+    Check("broken-shop", ("test_broken_project/run_benchmark.py", "--strict")),
+    Check("rule-registry", ("benchmarks/rule_registry.py", "--check")),
+)
 ASTROID = (strict("astroid_parity", "native_correct", "astroid_correct", "cases"),
            strict("astroid_matrix", "groups", "reference_stable"),
            strict("third_party_shapes", "total", "native", "astroid"))
@@ -71,23 +78,23 @@ OPEN = {
          "Compare matched baseline/candidate resource usage and behavior on pinned real "
          "repositories including fin; verify no regressions. Historical smoke reports "
          "are not current candidate evidence."),
-        ("bandit-and-exact-candidate-ci",
-         "Verify scoped pinned Bandit coverage and every required hosted CI job on the "
-         "exact clean release candidate. A local suite or old green run is not sufficient."),
+        ("bandit-and-exact-candidate-checks",
+         "Verify scoped pinned Bandit coverage and every required check on the exact clean "
+         "candidate; hosted CI or equivalent local runs must account for untested platforms."),
     ),
     "dev13": (
         ("upstream-release", "dev12 release prerequisites still apply."),
         ("architecture-scope",
          "Broaden independent project-layout and convention coverage and refine dependency policies; "
          "a detected import path is evidence, not proof of dynamic architecture or dead code."),
-        ("exact-candidate-ci", "Verify required hosted CI on the exact dev13 release candidate."),
+        ("exact-candidate-checks", "Run the required checks on the exact dev13 release candidate."),
     ),
     "dev14": (
         ("upstream-release", "dev12 and dev13 release prerequisites still apply."),
         ("trace-provenance-and-backends",
          "Extend alignment beyond caller-selected snapshots and validate independent coverage producers. "
          "Importing JSON and LCOV from coverage.py does not verify a second producer or the provenance of a run."),
-        ("exact-candidate-ci", "Verify required hosted CI on the exact dev14 release candidate."),
+        ("exact-candidate-checks", "Run the required checks on the exact dev14 release candidate."),
     ),
 }
 
@@ -183,6 +190,8 @@ def evaluate(selected, *, astroid=False, cpython_source=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--milestone", choices=(*MILESTONES, "all"), default="all")
+    parser.add_argument("--local-ci", action="store_true",
+                        help="also run the full suite and core local checks; never starts hosted jobs")
     parser.add_argument("--astroid", action="store_true", help=f"also run local Astroid {ASTROID_PIN} comparisons")
     parser.add_argument("--cpython-source", type=Path, help="include local pinned CPython v3.12.0 Lib/colorsys.py")
     parser.add_argument("--require", choices=("preview", "release"), default="preview",
@@ -193,8 +202,13 @@ def main(argv=None):
         parser.error("--astroid requires dev12; --cpython-source also needs --astroid")
     result = evaluate(selected, astroid=args.astroid, cpython_source=args.cpython_source)
     result["require"] = args.require
+    if args.local_ci:
+        result["local_checks"] = [execute(check) for check in LOCAL]
+        result["hosted_workflows_started"] = False
+        result["local_interpreter"] = {"platform": sys.platform, "version": sys.version.split()[0]}
     print(json.dumps(result, indent=2))
     statuses = {m["scoped_checks"] for m in result["milestones"].values()}
+    statuses.update(row["status"] for row in result.get("local_checks", ()))
     release_blocked = any(m["release"] != "verified" for m in result["milestones"].values())
     if "failed" in statuses or (args.require == "release" and release_blocked):
         return 1

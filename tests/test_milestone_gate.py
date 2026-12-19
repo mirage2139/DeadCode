@@ -66,6 +66,24 @@ class MilestoneGateTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(report["milestones"]["dev14"]["scoped_checks"], "failed")
 
+    def test_local_checks_are_opt_in_and_skip_no_review(self):
+        _, preview, invoked = self.invoke("--milestone", "dev13")
+        self.assertNotIn("full-local-suite", invoked)
+        self.assertNotIn("local_checks", preview)
+        code, report, invoked = self.invoke("--milestone", "dev13", "--local-ci")
+        self.assertEqual(code, 0)
+        self.assertFalse(report["hosted_workflows_started"])
+        self.assertIn("full-local-suite", invoked)
+        self.assertEqual({r["check"] for r in report["local_checks"]},
+                         {c.name for c in gate.LOCAL})
+        self.assertEqual(report["milestones"]["dev13"]["release"], "blocked")
+
+    def test_local_only_failure_is_reported(self):
+        def run(check):
+            return {"check": check.name, "status": "failed" if check.name == "full-local-suite" else "passed"}
+        with patch.object(gate, "execute", side_effect=run), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(gate.main(("--milestone", "dev13", "--local-ci")), 1)
+
     def test_all_skipped_is_not_a_green_test_report(self):
         proc = subprocess.CompletedProcess([], 0, stdout="", stderr=(
             "test_x ... skipped reason\nRan 1 test in 0.000s\n\nOK (skipped=1)\n"

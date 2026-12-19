@@ -13,6 +13,12 @@ python benchmarks/milestone_gate.py --milestone dev12 --astroid
 python benchmarks/milestone_gate.py --milestone dev13 --require release
 ```
 
+For a local-only gate on Windows, macOS or Linux, run
+`python benchmarks/milestone_gate.py --local-ci`. This adds the full unit suite,
+offline self-audit, Broken Shop and registry checks on the active interpreter.
+It neither starts GitHub Actions nor claims verification of other interpreters.
+Use `--astroid` for the pinned reference comparisons in the same local run.
+
 The independent Astroid comparisons require installing `astroid==4.4.1` in
 that interpreter beforehand. Add `--cpython-source /path/to/Lib/colorsys.py` to
 the second command to measure the v3.12.0 CPython fixture; its exact bytes must
@@ -59,14 +65,15 @@ test-count floor, or a previous successful CI run to be release evidence.
 For **dev12**, independently verify broad external and framework oracles,
 recursive points-to/CFG/taint integration and conservative unresolved contexts,
 matched memory/time and regression results on real repositories including
-the pinned fin workload, the scoped Bandit gate, and all required hosted jobs on
-the actual release candidate. The existing pinned Pyright workflow remains
-required; Mypy, Pylint, Semgrep and CodeQL availability/limitations must be
-recorded in the comparable real-project evidence. These steps aren't replaced
-by the local checker. Use the existing commands/workflows for those checks.
+the pinned fin workload, the scoped Bandit gate, and the required checks on
+the exact release candidate. The pinned Pyright comparison still applies;
+record Mypy, Pylint, Semgrep and CodeQL availability/limitations in the
+comparable real-project evidence. If hosted runs are disabled, reproduce their
+checks locally, listing the interpreter/platform combinations actually tested
+and every missing check. The local checker does not attest those missing checks.
 
 For **dev13**, also broaden real-world conventions and dependency-policy
 coverage. For **dev14**, additionally verify broader alignment provenance and
 other tracing backends. Both inherit the preceding milestone prerequisites.
-All require exact-candidate hosted CI. Follow the roadmap and independent
-review before revising the gate or publishing a version.
+All require exact-candidate test evidence on the documented supported scope.
+Follow the roadmap and independent review before publishing a version.

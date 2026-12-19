@@ -9,6 +9,9 @@ from ..model import Finding, ScanError
 
 def inspect_supply_chain(root):
     findings, errors = [], []
+    from .advisories import load_advisories, match_advisories
+    advisories, failures = load_advisories(root)
+    errors.extend(failures)
     def issue(rule, path, message, recommendation, severity="medium"):
         findings.append(Finding(rule, "security", severity, path, 1, message, recommendation, "medium"))
     for filename in ("uv.lock", "poetry.lock"):
@@ -43,7 +46,9 @@ def inspect_supply_chain(root):
                 version = package.get("version")
                 if version is not None:
                     try:
-                        Version(version)
+                        parsed_version = Version(version)
+                        for advisory in match_advisories(advisories, name, parsed_version):
+                            issue("DC703", filename, f"Locked package {name} {parsed_version} matches advisory {advisory}.", "Review the advisory and upgrade to a verified unaffected version.", "medium")
                     except (InvalidVersion, TypeError):
                         errors.append(ScanError(filename, "invalid locked package version"))
         except (OSError, ValueError, UnicodeError, TypeError):

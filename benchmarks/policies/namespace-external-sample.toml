@@ -1,6 +1,20 @@
 version = 1
 
 [[forbid]]
+id = "divider-public-entry"
+source = "mpl_toolkits.axisartist.axes_divider"
+target = "mpl_toolkits.axes_grid1"
+mode = "transitive"
+allow_entry = ["mpl_toolkits.axes_grid1.axes_divider"]
+
+[[forbid]]
+id = "divider-wrong-entry"
+source = "mpl_toolkits.axisartist.axes_divider"
+target = "mpl_toolkits.axes_grid1"
+mode = "transitive"
+allow_entry = ["mpl_toolkits.axes_grid1.mpl_axes"]
+
+[[forbid]]
 id = "axes-grid-does-not-use-axisartist"
 source = "mpl_toolkits.axes_grid1"
 target = "mpl_toolkits.axisartist"

@@ -73,6 +73,8 @@ def main(args):
                   f"{edge['source']} -> {edge['target']} ({edge['phase']})")
         for rule in report["boundary_rules"]:
             via = "; allowed via: " + ", ".join(rule["allow_via"]) if "allow_via" in rule else ""
+            if "allow_entry" in rule:
+                via += "; public entries: " + ", ".join(rule["allow_entry"])
             print(f"  Boundary {rule['id']}: {rule['status']} ({rule['mode']}, {rule['phase']}{via})")
             for edge in rule["witness"]:
                 print(f"    {edge['source']} -> {edge['target']} at "

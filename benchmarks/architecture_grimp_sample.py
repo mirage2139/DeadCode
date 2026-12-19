@@ -83,13 +83,15 @@ def grimp_reference(job):
     for rule in job["rules"]:
         if rule["phase"] != "any":
             continue  # Grimp does not expose FlowTrellis' per-site import phase.
-        gateways = tuple(rule["allow_via"])
+        gateways = tuple(rule["allow_via"]) + tuple(rule.get("allow_entry", ()))
         if set(gateways) - modules:
             raise ValueError("unknown Grimp gateway")
         if gateways not in projections:
             retained = modules - set(gateways)
             projected = grimp.ImportGraph()
-            for name in sorted(retained):
+            # Keep isolated package roots addressable for as_packages=True,
+            # even when the initializer is itself a permitted entry.
+            for name in sorted(modules):
                 projected.add_module(name)
             for source, target in pairs:
                 if source in retained and target in retained:

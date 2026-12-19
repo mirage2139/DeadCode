@@ -23,6 +23,10 @@ PORTIONS = {
 # Independent direct/indirect/allowed/negative controls chosen from the
 # pinned sources, not from either analyzer's graph.
 WITNESSES = {
+    "divider-public-entry": [],
+    "divider-wrong-entry": [
+        ("mpl_toolkits.axisartist.axes_divider", "mpl_toolkits.axes_grid1.axes_divider", 1),
+    ],
     "axes-grid-does-not-use-axisartist": [],
     "axisartist-divider-crosses-portions": [
         ("mpl_toolkits.axisartist.axes_divider", "mpl_toolkits.axes_grid1.axes_divider", 1),

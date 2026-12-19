@@ -41,6 +41,42 @@ class ArchitectureBoundaries(unittest.TestCase):
             status = main(["architecture-preview", str(self.root), "--policy", str(self.policy), "--format", fmt])
         return status, json.loads(stdout.getvalue()) if fmt == "json" else stdout.getvalue()
 
+    def test_public_entry_does_not_authorize_siblings_or_descendants(self):
+        self.put("clinic/domain.py", "import clinic.db.api\nimport clinic.adapter\n")
+        self.put("clinic/db/api/__init__.py", "import clinic.db.private\n")
+        self.put("clinic/db/private.py")
+        self.put("clinic/db/api/internal.py")
+        self.put("clinic/adapter.py", "import clinic.db.api.internal\n")
+        entries = ["clinic.db.api"]
+        self.with_rules(rule("direct", allow_entry=entries),
+                        rule("indirect", mode="transitive", allow_entry=entries))
+        status, report = self.cli()
+        self.assertEqual(status, 1)
+        direct, indirect = report["boundary_rules"]
+        self.assertEqual(direct["status"], "no-observed-path")
+        self.assertEqual(indirect["allow_entry"], entries)
+        self.assertEqual([edge["target"] for edge in indirect["witness"]],
+                         ["clinic.adapter", "clinic.db.api.internal"])
+        self.assertIn("public entries: clinic.db.api", self.cli("text")[1])
+        self.put("clinic/adapter.py", "import clinic.db.api\n")
+        self.assertEqual(self.cli()[0], 0)
+        self.put("clinic/domain.py", "import clinic.db.private\n")
+        self.assertEqual(self.cli()[1]["boundary_rules"][0]["status"], "violation")
+
+    def test_missing_public_entry_is_incomplete(self):
+        self.put("clinic/domain.py")
+        self.put("clinic/db.py")
+        self.with_rules(rule(allow_entry=["clinic.db.missing"]))
+        _, report = self.cli()
+        self.assertFalse(report["complete"])
+        self.assertEqual(report["boundary_rules"][0]["status"], "not-evaluated")
+
+    def test_invalid_public_entries(self):
+        for entries in ([], ["clinic.dba"], ["clinic.db", "clinic.db"], "clinic.db", [42]):
+            with self.subTest(entries=entries), self.assertRaisesRegex(ValueError, "allow_entry"):
+                self.with_rules(rule(allow_entry=entries))
+                read_boundaries(self.policy)
+
     def test_src_service_finds_indirect_import_through_unclassified_adapter(self):
         self.put("src/clinic/domain/models.py", "from .. import adapter\n")
         self.put("src/clinic/adapter.py", "def connect():\n    from clinic.db import session\n")

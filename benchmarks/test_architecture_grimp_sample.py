@@ -72,8 +72,11 @@ class GrimpDifferential(unittest.TestCase):
                 {**base, "id": "direct", "mode": "direct", "allow_via": []},
                 {**base, "id": "transitive", "mode": "transitive", "allow_via": []},
                 {**base, "id": "sanctioned", "mode": "transitive", "allow_via": ["ft_grimp_check.adapter"]},
+                {**base, "id": "public", "mode": "transitive", "allow_via": [],
+                 "allow_entry": ["ft_grimp_check.storage"]},
             ]})
-        self.assertEqual(result["lengths"], {"direct": None, "transitive": 2, "sanctioned": None})
+        self.assertEqual(result["lengths"], {"direct": None, "transitive": 2, "sanctioned": None,
+                                             "public": None})
         self.assertIn(["ft_grimp_check.consumer", "ft_grimp_check.adapter", 1], result["sites"])
 
     def test_worker_reads_split_namespace_portions_without_running_initializers(self):

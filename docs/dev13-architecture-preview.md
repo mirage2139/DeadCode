@@ -118,6 +118,26 @@ gateways fail with exit 2. JSON includes `allow_via` only for rules that
 declare it. The exception changes only that rule, never the underlying graph,
 layer checks, cycle evidence or reachability.
 
+### Public modules inside a protected package
+
+```toml
+version = 1
+[[forbid]]
+id = "domain-uses-public-db-api"
+source = "clinic.domain"
+target = "clinic.db"
+mode = "transitive"
+allow_entry = ["clinic.db.api"]
+```
+
+The rule permits paths through `clinic.db.api` and reports a shortest bypass,
+including imports of `clinic.db.api.internal`. Direct rules also accept
+`allow_entry`. Each list must name 1–16 distinct indexed modules inside the
+target, including the target itself if desired. A missing entry makes the
+rule unevaluable. Transitive rules can also use `allow_via` for outside adapters.
+With `from clinic.db import api`, an indexed `clinic.db` initializer can
+produce a separate edge. List it explicitly only if it too is public.
+
 ### Explicit import directories in a multi-package repository
 
 If the repository contains independent services or packages, name the
@@ -245,7 +265,7 @@ repository. See [Matplotlib's license](https://matplotlib.org/3.10.8/devel/licen
 and [Grimp's namespace documentation](https://grimp.readthedocs.io/en/stable/usage.html).
 
 Both tools identify 19 modules, 33 shared directed import pairs and 34
-shared located sites; five independent direct, transitive, gateway and
+shared located sites; seven independent direct, transitive, gateway, public-entry and
 absence controls match. The JSON preserves one known difference:
 `axisartist/axislines.py:48` names both `mpl_toolkits.axes_grid1` and its
 child `mpl_axes` in a from-import. FlowTrellis retains the explicit package

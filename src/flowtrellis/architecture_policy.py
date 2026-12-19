@@ -23,6 +23,7 @@ class Boundary:
     mode: str
     phase: str
     allow_via: tuple[str, ...] = ()
+    allow_entry: tuple[str, ...] = ()
 
 
 def _prefix(value):
@@ -61,14 +62,19 @@ def read_boundaries(path: str | Path) -> tuple[Boundary, ...]:
         raise ValueError("boundary policy requires between 1 and 64 rules")
     rules = {}
     for spec in specs:
-        if (not isinstance(spec, dict) or set(spec) - {"id", "source", "target", "mode", "phase", "allow_via"}
+        if (not isinstance(spec, dict) or set(spec) - {"id", "source", "target", "mode", "phase",
+                                                       "allow_via", "allow_entry"}
                 or not {"id", "source", "target"} <= set(spec)):
             raise ValueError("invalid or missing boundary rule keys")
-        gates = spec.get("allow_via", [])
-        if "allow_via" in spec and (not isinstance(gates, list) or not 1 <= len(gates) <= MAX_GATEWAYS
-                                   or not all(_prefix(gate) for gate in gates) or len(set(gates)) != len(gates)):
-            raise ValueError("allow_via requires 1 to 16 distinct exact dotted module names")
-        rule = Boundary(**{"mode": "direct", "phase": "any", **spec, "allow_via": tuple(sorted(gates))})
+        options = {}
+        for field in ("allow_via", "allow_entry"):
+            if field in spec:
+                names = spec[field]
+                if (not isinstance(names, list) or not 1 <= len(names) <= MAX_GATEWAYS
+                        or not all(_prefix(name) for name in names) or len(set(names)) != len(names)):
+                    raise ValueError(f"{field} requires 1 to 16 distinct exact dotted module names")
+                options[field] = tuple(sorted(names))
+        rule = Boundary(**{"mode": "direct", "phase": "any", **spec, **options})
         if not isinstance(rule.id, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,63}", rule.id):
             raise ValueError("invalid boundary rule id")
         if rule.id in rules:
@@ -81,6 +87,8 @@ def read_boundaries(path: str | Path) -> tuple[Boundary, ...]:
             raise ValueError("unknown boundary mode or phase")
         if rule.allow_via and rule.mode != "transitive":
             raise ValueError("allow_via requires transitive mode")
+        if any(not _matches(entry, rule.target) for entry in rule.allow_entry):
+            raise ValueError("allow_entry modules must be within the target")
         if any(_matches(gate, endpoint) for gate in rule.allow_via for endpoint in (rule.source, rule.target)):
             raise ValueError("an allow_via gateway cannot also be a source or target")
         rules[rule.id] = rule
@@ -120,23 +128,26 @@ def check_boundaries(rules, graph, module_scope, sites, eager_sites):
         sources = sorted(n for n in graph if _matches(n, rule.source))
         targets = {n for n in graph if _matches(n, rule.target)}
         missing_gateways = sorted(set(rule.allow_via) - graph.keys())
-        if not sources or not targets or missing_gateways:
+        missing_entries = sorted(set(rule.allow_entry) - targets)
+        if not sources or not targets or missing_gateways or missing_entries:
             for field, matches in (("source", sources), ("target", targets)):
                 if not matches:
                     errors.append(f"boundary {rule.id}: no indexed modules match {field}: {getattr(rule, field)}")
             for gate in missing_gateways:
                 errors.append(f"boundary {rule.id}: allow_via gateway is not an unambiguous indexed module: {gate}")
+            for entry in missing_entries:
+                errors.append(f"boundary {rule.id}: allow_entry module is not unambiguously indexed: {entry}")
             witness, status = [], "not-evaluated"
         else:
             witness = _witness(sources, targets, neighbors[rule.phase],
                                eager_sites if rule.phase == "module-scope" else sites,
-                               rule.mode == "transitive", rule.allow_via)
+                               rule.mode == "transitive", rule.allow_via + rule.allow_entry)
             status = "violation" if witness else "no-observed-path"
         row = asdict(rule)
         # Keep schema-1 output unchanged for existing rules without a gateway.
-        row.pop("allow_via")
-        if rule.allow_via:
-            row["allow_via"] = list(rule.allow_via)
+        for field in ("allow_via", "allow_entry"):
+            if names := row.pop(field):
+                row[field] = list(names)
         rows.append({**row, "source_modules": len(sources), "target_modules": len(targets),
                      "status": status, "witness": witness})
     return rows, errors

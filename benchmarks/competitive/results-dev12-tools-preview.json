@@ -1,0 +1,423 @@
+{
+  "environment": {
+    "python": "3.12.16",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "cpu_count": 9,
+    "psutil": "7.2.2"
+  },
+  "versions": {
+    "deadcode": "0.1.0.dev11",
+    "bandit": "1.9.4",
+    "pylint": "4.2.0",
+    "pyright": "1.1.414",
+    "semgrep": "1.190.0"
+  },
+  "repeat": 2,
+  "projects": {
+    "independent": {
+      "manifest": {
+        "files": 68,
+        "lines": 210,
+        "manifest_sha256": "4bed63ab285f7e3cff80dcf14bc658dad8cc48bde97d1c080819a0bf32380079"
+      },
+      "tools": {
+        "deadcode": {
+          "status": "ok",
+          "scoped_findings": 46,
+          "raw_selected_diagnostics": 101,
+          "first_ms": 179.48,
+          "repeat_median_ms": 155.79,
+          "first_peak_rss_mib": 23.16,
+          "repeat_peak_rss_mib": 23.14,
+          "runs": [
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 179.48,
+              "peak_tree_rss_mib": 23.16
+            },
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 155.79,
+              "peak_tree_rss_mib": 23.14
+            }
+          ],
+          "categories": {
+            "bare_except": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "eval_call": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "pickle_load": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "shell_true": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "stdin_eval_flow": {
+              "tp": 6,
+              "fp": 0,
+              "fn": 0,
+              "tn": 6,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "tls_disabled": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "unreachable": {
+              "tp": 4,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "unused_import": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 4,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "unused_local": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "weak_hash": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          },
+          "off_anchor": 12,
+          "scored_sites": 68
+        },
+        "bandit": {
+          "status": "ok",
+          "scoped_findings": 26,
+          "raw_selected_diagnostics": 26,
+          "first_ms": 169.36,
+          "repeat_median_ms": 152.57,
+          "first_peak_rss_mib": 22.93,
+          "repeat_peak_rss_mib": 22.77,
+          "runs": [
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 169.36,
+              "peak_tree_rss_mib": 22.93
+            },
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 152.57,
+              "peak_tree_rss_mib": 22.77
+            }
+          ],
+          "categories": {
+            "eval_call": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 1,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 0.6666666666666666,
+              "f1": 0.8
+            },
+            "pickle_load": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "shell_true": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "tls_disabled": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "weak_hash": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          },
+          "off_anchor": 12,
+          "scored_sites": 30
+        },
+        "pylint": {
+          "status": "ok",
+          "scoped_findings": 26,
+          "raw_selected_diagnostics": 26,
+          "first_ms": 1836.29,
+          "repeat_median_ms": 1659.89,
+          "first_peak_rss_mib": 68.46,
+          "repeat_peak_rss_mib": 68.85,
+          "runs": [
+            {
+              "status": "ok",
+              "exit": 4,
+              "ms": 1836.29,
+              "peak_tree_rss_mib": 68.46
+            },
+            {
+              "status": "ok",
+              "exit": 4,
+              "ms": 1659.89,
+              "peak_tree_rss_mib": 68.85
+            }
+          ],
+          "categories": {
+            "bare_except": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 1,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 0.6666666666666666,
+              "f1": 0.8
+            },
+            "eval_call": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 1,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 0.6666666666666666,
+              "f1": 0.8
+            },
+            "unreachable": {
+              "tp": 4,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "unused_import": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 4,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "unused_local": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          },
+          "off_anchor": 12,
+          "scored_sites": 32
+        },
+        "pyright": {
+          "status": "ok",
+          "scoped_findings": 10,
+          "raw_selected_diagnostics": 10,
+          "first_ms": 1251.13,
+          "repeat_median_ms": 1136.94,
+          "first_peak_rss_mib": 226.79,
+          "repeat_peak_rss_mib": 216.84,
+          "runs": [
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 1251.13,
+              "peak_tree_rss_mib": 226.79
+            },
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 1136.94,
+              "peak_tree_rss_mib": 216.84
+            }
+          ],
+          "categories": {
+            "unreachable": {
+              "tp": 4,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "unused_import": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 4,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "unused_local": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          },
+          "off_anchor": 0,
+          "scored_sites": 20
+        },
+        "semgrep": {
+          "status": "ok",
+          "scoped_findings": 31,
+          "raw_selected_diagnostics": 31,
+          "first_ms": 1454.34,
+          "repeat_median_ms": 1607.04,
+          "first_peak_rss_mib": 306.36,
+          "repeat_peak_rss_mib": 307.45,
+          "runs": [
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 1454.34,
+              "peak_tree_rss_mib": 306.36
+            },
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 1607.04,
+              "peak_tree_rss_mib": 307.45
+            }
+          ],
+          "categories": {
+            "eval_call": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "pickle_load": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "shell_true": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "stdin_eval_flow": {
+              "tp": 3,
+              "fp": 1,
+              "fn": 3,
+              "tn": 5,
+              "precision": 0.75,
+              "recall": 0.5,
+              "f1": 0.6
+            },
+            "tls_disabled": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "weak_hash": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          },
+          "off_anchor": 12,
+          "scored_sites": 42
+        }
+      }
+    }
+  }
+}

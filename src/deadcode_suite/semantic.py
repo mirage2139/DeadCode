@@ -249,7 +249,7 @@ class Semantic:
 
     def block(self, body, env, fn, depth):
         returns = []
-        for node in body:
+        for index, node in enumerate(body):
             self.tick()
             if isinstance(node, ast.Return):
                 returns.append(constant(None) if node.value is None else
@@ -273,18 +273,21 @@ class Semantic:
                 condition = truth(self.expression(node.test, env, fn, depth))
                 branches = [(True, node.body), (False, node.orelse)] if condition is None else [
                     (condition, node.body if condition else node.orelse)]
+                # Continue each feasible branch separately to preserve
+                # correlations between assignments. The shared step budget
+                # prevents exponential expansion from becoming unbounded.
                 pending = []
+                continuation = body[index+1:]
                 for taken, branch in branches:
                     state_in = self.refine(node.test, dict(env), taken)
-                    values, state = self.block(branch, state_in, fn, depth)
+                    values, state = self.block([*branch, *continuation], state_in, fn, depth)
                     returns.extend(values)
                     if state is not None:
                         pending.append(state)
                 if not pending:
                     return returns, None
                 keys = set().union(*(s.keys() for s in pending))
-                env = {k: join_all(s.get(k, UNKNOWN) for s in pending) for k in keys}
-                continue
+                return returns, {k: join_all(s.get(k, UNKNOWN) for s in pending) for k in keys}
             # Loops, mutation, imports, global/nonlocal, exceptions and nested
             # definitions are currently outside the supported transfer functions.
             return [UNKNOWN], None

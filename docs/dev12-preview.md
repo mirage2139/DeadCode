@@ -14,7 +14,7 @@ return type names, or null (unknown). Literal values never appear in reports.
 The CLI returns 2 on discovery errors or exhausted evaluation/recursion limits.
 
 The finite abstract domain tracks bounded scalar literals and type unions.
-It joins branches, prunes known conditions, narrows singleton identity checks,
+It preserves separate branch continuations within its budget, joins results, prunes known conditions, narrows singleton identity checks,
 models a restricted set of integer/string operations and short-circuit
 expressions, and memoizes bounded argument-sensitive calls. Direct imports
 and unambiguous aliases use the existing lexical resolver. Only constant
@@ -31,7 +31,7 @@ Annotations are not treated as runtime proofs. The preview does not suppress
 existing security findings and is not currently connected to taint flow.
 The budget flag includes both depth and step limits.
 
-The 9 manually labeled cases in Broken Shop are separate from the existing
+The 13 manually labeled cases in Broken Shop are separate from the existing
 security score; three are explicit unknown controls. They are small
 self-authored fixtures, not a third-party benchmark. The existing competitive
 corpus remains a separate frozen code/security regression comparison, not
@@ -41,3 +41,24 @@ Release gate remains unchanged: 300+ tests, 300+ independently labeled semantic
 scenarios, no dev11 regression, complete Bandit representative coverage,
 external benchmark comparison, real projects including fin, measured resource
 usage and fully passing CI. The preview is not a dev12 release.
+
+Optional tool comparisons:
+
+- `benchmarks/competitive/results-dev12-tools-preview.json` records successful
+  runs of DeadCode, Bandit, Pylint, Pyright and Semgrep on the existing frozen
+  code/security corpus; this is not a semantic comparison.
+- `python benchmarks/semantic_typecheck.py` runs nine static reveal probes
+  through Mypy and Pyright. Raw results are in
+  `benchmarks/competitive/semantic-typecheck-dev12-preview.json`. Mypy emitted
+  Any for these unannotated return values; Pyright retained literals and
+  reported Unknown in one correlated branch. Both emitted other diagnostics;
+  the different type systems are not scored as a product ranking.
+- A local resource measurement (Python 3.12, tracemalloc enabled, budget 50000):
+  self source: 112 candidate functions, 5 known summaries, a depth/recursion
+  limit reached, no discovery errors, 548 ms and 16.27 MiB peak Python
+  allocations; Broken Shop: 56 candidates, 16 known summaries, no limit or
+  discovery errors, 42 ms and 2.83 MiB. These are single-run exploratory
+  measurements, not process RSS or stable performance guarantees.
+
+The low known-summary coverage on self source and the remaining semantic
+limitations are explicit reasons not to raise the version yet.

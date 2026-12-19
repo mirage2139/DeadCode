@@ -1,0 +1,50 @@
+{
+  "probes": [
+    "select_discount(member)",
+    "receipt_number()",
+    "receipt_text()",
+    "optional_receipt(available)",
+    "calculation()",
+    "default_receipt()",
+    "conditional_pair(member)",
+    "none_fallback(member)",
+    "named_argument()"
+  ],
+  "tools": {
+    "mypy": {
+      "version": "2.5.0",
+      "status": "ok",
+      "exit": 1,
+      "reveals": [
+        "Any",
+        "Any",
+        "Any",
+        "Any",
+        "Any",
+        "Any",
+        "Any",
+        "Any",
+        "Any"
+      ],
+      "other_diagnostics": 3
+    },
+    "pyright": {
+      "version": "1.1.414",
+      "status": "ok",
+      "exit": 1,
+      "reveals": [
+        "Type of \"select_discount(member)\" is \"Literal[15, 'none']\"",
+        "Type of \"receipt_number()\" is \"Literal[16]\"",
+        "Type of \"receipt_text()\" is \"Literal['receipt']\"",
+        "Type of \"optional_receipt(available)\" is \"Literal['receipt'] | None\"",
+        "Type of \"calculation()\" is \"Literal[36]\"",
+        "Type of \"default_receipt()\" is \"str\"",
+        "Type of \"conditional_pair(member)\" is \"Unknown | int | Literal['receipt']\"",
+        "Type of \"none_fallback(member)\" is \"Literal[0] | None\"",
+        "Type of \"named_argument()\" is \"str\""
+      ],
+      "other_diagnostics": 2
+    }
+  },
+  "scope": "raw type-checker reveals; type granularity and diagnostics differ"
+}

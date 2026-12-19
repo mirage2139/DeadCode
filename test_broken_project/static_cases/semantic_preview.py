@@ -41,3 +41,29 @@ def keyword_receipt(*, value="receipt"):
 
 def default_receipt():
     return keyword_receipt()
+
+
+def conditional_pair(member):
+    if member:
+        tag = 1
+        value = "receipt"
+    else:
+        tag = 2
+        value = 10
+    if tag == 1:
+        return value
+    return value + 2
+
+
+def none_fallback(value):
+    if value is None:
+        return value
+    return 0
+
+
+def first_available():
+    return "receipt" or "fallback"
+
+
+def named_argument():
+    return keyword_receipt(value=22)

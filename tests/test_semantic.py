@@ -177,3 +177,19 @@ class SemanticTests(unittest.TestCase):
 
     def test_identity_bool(self):
         self.assertEqual(self.types("def f(x):\n if x is True: return x\n return 'x'"), ["bool","str"])
+
+    def test_path_correlation(self):
+        code = ("def f(x):\n if x:\n  a=1\n  b='text'\n else:\n  a=2\n  b=3\n"
+                " if a==1: return b\n return b+2")
+        self.assertEqual(self.types(code), ["int","str"])
+
+    def test_path_repeated_condition(self):
+        code = ("def f(x):\n if x:\n  a=1\n else:\n  a=2\n"
+                " if a==1: return 7\n return 8")
+        self.assertEqual(self.types(code), ["int"])
+
+    def test_path_explosion_bounded(self):
+        code = "def f(x):\n" + " if x: a=1\n else: a=2\n"*12 + " return a"
+        model = analyze(code, budget=150)
+        self.assertIsNone(model.report()["functions"][0]["return_types"])
+        self.assertTrue(model.limited)

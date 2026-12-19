@@ -28,6 +28,13 @@ BANDIT_CALL_REVIEW = (
     ("DC720", "medium", ["shelve.open", "shelve.DbfilenameShelf", "jsonpickle.decode", "jsonpickle.unpickler.decode", "jsonpickle.unpickler.Unpickler", "pandas.read_pickle"], "Object deserialization requires trusted input."),  # B301 subset
     ("DC721", "medium", ["marshal.load", "marshal.loads"], "Marshal deserialization requires trusted input."),  # B302
     ("DC722", "medium", ["ssl._create_unverified_context"], "TLS context disables certificate verification."),  # B323
+    ("DC723", "medium", ["Crypto.Hash.MD2.new","Crypto.Hash.MD4.new","Crypto.Hash.MD5.new","Crypto.Hash.SHA.new","Cryptodome.Hash.MD2.new","Cryptodome.Hash.MD4.new","Cryptodome.Hash.MD5.new","Cryptodome.Hash.SHA.new","cryptography.hazmat.primitives.hashes.MD5","cryptography.hazmat.primitives.hashes.SHA1"], "Weak cryptographic hash requires review."),  # B303
+    ("DC724", "high", ["Crypto.Cipher.ARC2.new","Crypto.Cipher.ARC4.new","Crypto.Cipher.Blowfish.new","Crypto.Cipher.DES.new","Crypto.Cipher.XOR.new","Cryptodome.Cipher.ARC2.new","Cryptodome.Cipher.ARC4.new","Cryptodome.Cipher.Blowfish.new","Cryptodome.Cipher.DES.new","Cryptodome.Cipher.XOR.new","cryptography.hazmat.primitives.ciphers.algorithms.ARC4","cryptography.hazmat.primitives.ciphers.algorithms.Blowfish","cryptography.hazmat.primitives.ciphers.algorithms.CAST5","cryptography.hazmat.primitives.ciphers.algorithms.IDEA","cryptography.hazmat.primitives.ciphers.algorithms.SEED","cryptography.hazmat.primitives.ciphers.algorithms.TripleDES"], "Legacy cipher requires replacement with modern cryptography."),  # B304
+    ("DC725", "medium", ["cryptography.hazmat.primitives.ciphers.modes.ECB"], "ECB mode exposes repeated plaintext patterns."),  # B305
+    ("DC726", "medium", ["tempfile.mktemp"], "Temporary filename generation is vulnerable to races."),  # B306
+    ("DC727", "medium", ["django.utils.safestring.mark_safe"], "HTML escaping bypass requires review."),  # B308
+    ("DC728", "low", ["random.Random","random.random","random.randrange","random.randint","random.choice","random.choices","random.uniform","random.triangular","random.randbytes","random.sample","random.getrandbits"], "Noncryptographic randomness requires review in security contexts."),  # B311
+    ("DC729", "medium", ["pickle.loads","pickle.load","pickle.Unpickler","dill.loads","dill.load","dill.Unpickler"], "Object deserialization requires trusted input."),  # B301 remaining
 )
 
 def analyze(source, resolve):

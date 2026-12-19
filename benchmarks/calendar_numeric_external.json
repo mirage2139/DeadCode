@@ -16,8 +16,8 @@
       },
       "heap": {
         "total": 19,
-        "exact": 10,
-        "abstained": 9,
+        "exact": 14,
+        "abstained": 5,
         "unlisted": 0,
         "overapproximate": 0,
         "disagreement": 0,
@@ -36,8 +36,8 @@
       },
       "heap": {
         "total": 19,
-        "exact": 10,
-        "abstained": 9,
+        "exact": 14,
+        "abstained": 5,
         "unlisted": 0,
         "overapproximate": 0,
         "disagreement": 0,
@@ -406,17 +406,18 @@
         "value": {
           "listed": true,
           "types": [
-            "bytes",
             "int"
           ],
           "limits": [],
-          "outcome": "abstained"
+          "outcome": "exact"
         },
         "shape": {
           "listed": true,
-          "types": null,
+          "types": [
+            "int"
+          ],
           "limits": [],
-          "outcome": "abstained"
+          "outcome": "exact"
         }
       }
     },
@@ -456,17 +457,18 @@
         "value": {
           "listed": true,
           "types": [
-            "bytes",
             "int"
           ],
           "limits": [],
-          "outcome": "abstained"
+          "outcome": "exact"
         },
         "shape": {
           "listed": true,
-          "types": null,
+          "types": [
+            "int"
+          ],
           "limits": [],
-          "outcome": "abstained"
+          "outcome": "exact"
         }
       }
     },
@@ -506,17 +508,18 @@
         "value": {
           "listed": true,
           "types": [
-            "bytes",
             "int"
           ],
           "limits": [],
-          "outcome": "abstained"
+          "outcome": "exact"
         },
         "shape": {
           "listed": true,
-          "types": null,
+          "types": [
+            "int"
+          ],
           "limits": [],
-          "outcome": "abstained"
+          "outcome": "exact"
         }
       }
     },
@@ -556,17 +559,18 @@
         "value": {
           "listed": true,
           "types": [
-            "bytes",
             "int"
           ],
           "limits": [],
-          "outcome": "abstained"
+          "outcome": "exact"
         },
         "shape": {
           "listed": true,
-          "types": null,
+          "types": [
+            "int"
+          ],
           "limits": [],
-          "outcome": "abstained"
+          "outcome": "exact"
         }
       }
     },

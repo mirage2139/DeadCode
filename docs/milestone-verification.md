@@ -81,7 +81,9 @@ Follow the roadmap and independent review before publishing a version.
 ## Independent source samples
 
 The dev12 preview includes [the pinned CPython calendar numeric witnesses](../benchmarks/external_calendar/README.md)
-and separates exact results, abstentions, and contradictory results. For an
+and separates exact results, abstentions, and contradictory results. It also
+checks the [Python reference implementation of bisect](../benchmarks/external_bisect/README.md)
+against an independent linear rank oracle; this is not a test of the C accelerator. For an
 additional dev13 reference, add `--namespace-reference` to the milestone
 command; it needs the pinned Matplotlib and Grimp packages described in the
 [architecture preview](dev13-architecture-preview.md). Neither sample verifies
@@ -90,7 +92,12 @@ a release on its own.
 ## Matched resource smoke, without hosted jobs
 
 On Linux, macOS or CPython on Windows, use two trusted local FlowTrellis worktrees and the same
-immutable source fixture:
+immutable source fixture. For a reproducible candidate comparison, add
+`--pin-input-sha256` with the source manifest hash and both `--pin-baseline`
+and `--pin-candidate` with the full commit IDs. Pins are checked before and
+after measuring; a working tree with uncommitted changes or hidden tracked
+changes via Git index flags is not accepted. The JSON reports which pins were
+verified. Without these flags the ordinary smoke does not attest provenance:
 
 ```sh
 python benchmarks/semantic_resource_compare.py ../baseline . ../fixture \

@@ -6,7 +6,7 @@ Python instances of target code. Unknown effects invalidate heap precision.
 import ast
 from dataclasses import dataclass, field
 from collections import Counter, OrderedDict
-from .abstract_values import Value, UNKNOWN, BOTTOM, MAX_ITEMS, known, constant, join_all, truth, binary, unary, compare
+from .abstract_values import ARITH, Value, UNKNOWN, BOTTOM, MAX_ITEMS, known, constant, join_all, truth, binary, unary, compare
 from .resolution import (module_name, global_bindings, lexical_nodes, transparent_functions,
                          importable_modules, literal_import)
 from .points import index_classes, qualified
@@ -624,6 +624,33 @@ class ObjectAnalysis:
                         self.explain("uncertainty", "unproven-slot-value", fn, node)
                     return value
         return self.unknown_effect(heap, "opaque-index-read", fn, node)
+
+    def augment_integer_local(self, node, env, heap, fn, depth):
+        """Rebind an exact immutable local, never emulate mutable __iop__."""
+        if not isinstance(node.target, ast.Name) or type(node.op) not in ARITH:
+            return False
+        name = node.target.id
+        # A local read precedes the RHS in Python. Never substitute a
+        # same-named global or evaluate RHS effects for an unbound local.
+        if name not in fn.local_names or name not in env:
+            return False
+
+        def exact_integer(value):
+            return (isinstance(value, Value) and value.literal is not None
+                    and value.literal[0] in {"int", "bool"})
+
+        left = env[name]
+        if not exact_integer(left):
+            return False
+        right = self.expr(node.value, env, heap, fn, depth)
+        if not exact_integer(right):
+            return False
+        result = binary(node.op, left, right)
+        if result == UNKNOWN:
+            return False
+        env[name] = result
+        self.explain("flow", "modeled-local-integer-update", fn, node)
+        return True
 
     def assign(self,target,value,env,heap,fn,depth):
         if isinstance(target,ast.Name):

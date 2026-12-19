@@ -1,8 +1,11 @@
 """Profile comparison does not conflate measurement with analysis completeness."""
 import importlib.util
 from pathlib import Path
+import shutil
+import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 script = Path(__file__).resolve().parents[1] / "benchmarks/semantic_resource_compare.py"
@@ -65,6 +68,36 @@ class ResourceComparisonTests(unittest.TestCase):
         published = bench._public_samples({"baseline": [row()], "candidate": [row()]})
         self.assertNotIn("_observations", published["baseline"][0])
         self.assertEqual(published["candidate"][0]["known_return_types"], 3)
+
+    def test_wrong_input_pin_rejects_before_any_checkout_access(self):
+        with patch.object(bench, "clean_revision", side_effect=AssertionError("unexpected checkout access")):
+            with self.assertRaisesRegex(bench.PinError, "source fixture"):
+                bench.check_pins({"sha256": "a" * 64}, {"baseline": Path("x")},
+                                 expected_input="b" * 64, revisions={"baseline": "c" * 40})
+
+    @unittest.skipUnless(shutil.which("git"), "Git not available")
+    def test_revision_requires_clean_non_sparse_checkout(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve()
+            def git(*args):
+                return subprocess.run(["git", "-C", str(root), *args], capture_output=True, check=True).stdout
+            git("init", "-q")
+            tracked = root / "one.py"
+            tracked.write_text("x = 1\n")
+            git("add", "one.py")
+            git("-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                "-c", "commit.gpgsign=false", "commit", "-qm", "test")
+            expected = git("rev-parse", "HEAD").decode().strip()
+            self.assertEqual(bench.clean_revision(root), expected)
+            with self.assertRaisesRegex(bench.PinError, "does not match"):
+                bench.check_pins({"sha256": "a" * 64}, {"baseline": root},
+                                 revisions={"baseline": "b" * 40})
+            tracked.write_text("x = 2\n")
+            with self.assertRaisesRegex(bench.PinError, "must be clean"):
+                bench.clean_revision(root)
+            git("update-index", "--assume-unchanged", "one.py")
+            with self.assertRaisesRegex(bench.PinError, "assume-unchanged"):
+                bench.clean_revision(root)
 
     def test_fingerprint_covers_config_hidden_source_and_source_mutations(self):
         with tempfile.TemporaryDirectory() as d:

@@ -20,3 +20,12 @@ class SecurityIntegrationTests(unittest.TestCase):
     def test_silent_continue(self):
         self.assertIn("DC707", self.scan("for item in []:\n    try:\n        work(item)\n    except ValueError:\n        continue\n"))
         self.assertNotIn("DC707", self.scan("for item in []:\n    try:\n        work(item)\n    except ValueError:\n        log_error()\n        continue\n"))
+
+    def test_mako_template_review(self):
+        for code in (
+            "from mako.template import Template\nTemplate('hello')\n",
+            "import mako.template as mt\nmt.Template('hello')\n",
+        ):
+            with self.subTest(code=code):
+                self.assertIn("DC708", self.scan(code))
+        self.assertNotIn("DC708", self.scan("from string import Template\nTemplate('hello')\n"))

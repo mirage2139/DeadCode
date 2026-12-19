@@ -292,7 +292,7 @@
       "absent": []
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_0_positive",
       "present": [
         "DC255"
@@ -300,7 +300,7 @@
       "absent": []
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_0_negative",
       "present": [],
       "absent": [
@@ -308,7 +308,7 @@
       ]
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_1_positive",
       "present": [
         "DC235"
@@ -316,7 +316,7 @@
       "absent": []
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_1_negative",
       "present": [],
       "absent": [
@@ -324,7 +324,7 @@
       ]
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_2_positive",
       "present": [
         "DC270"
@@ -332,7 +332,7 @@
       "absent": []
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_2_negative",
       "present": [],
       "absent": [
@@ -340,7 +340,7 @@
       ]
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_3_positive",
       "present": [
         "DC2706"
@@ -348,7 +348,7 @@
       "absent": []
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_3_negative",
       "present": [],
       "absent": [
@@ -356,7 +356,7 @@
       ]
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_4_positive",
       "present": [
         "DC2742"
@@ -364,7 +364,7 @@
       "absent": []
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_4_negative",
       "present": [],
       "absent": [
@@ -372,7 +372,7 @@
       ]
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_5_positive",
       "present": [
         "DC2768"
@@ -380,7 +380,7 @@
       "absent": []
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_5_negative",
       "present": [],
       "absent": [
@@ -388,7 +388,7 @@
       ]
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_6_positive",
       "present": [
         "DC2701"
@@ -396,7 +396,7 @@
       "absent": []
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_6_negative",
       "present": [],
       "absent": [
@@ -404,7 +404,7 @@
       ]
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_7_positive",
       "present": [
         "DC2721"
@@ -412,7 +412,7 @@
       "absent": []
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_7_negative",
       "present": [],
       "absent": [
@@ -420,7 +420,7 @@
       ]
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_8_positive",
       "present": [
         "DC2704"
@@ -428,7 +428,7 @@
       "absent": []
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_8_negative",
       "present": [],
       "absent": [
@@ -436,7 +436,7 @@
       ]
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_9_positive",
       "present": [
         "DC2719"
@@ -444,7 +444,7 @@
       "absent": []
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_9_negative",
       "present": [],
       "absent": [
@@ -452,7 +452,7 @@
       ]
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_10_positive",
       "present": [
         "DC2782"
@@ -460,7 +460,7 @@
       "absent": []
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_10_negative",
       "present": [],
       "absent": [
@@ -468,7 +468,7 @@
       ]
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_11_positive",
       "present": [
         "DC271"
@@ -476,7 +476,7 @@
       "absent": []
     },
     {
-      "path": "test_broken_project/static_cases/security_matrix.py",
+      "path": "static_cases/security_matrix.py",
       "anchor": "security_11_negative",
       "present": [],
       "absent": [

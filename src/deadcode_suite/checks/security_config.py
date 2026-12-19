@@ -29,6 +29,10 @@ def analyze(source, resolve):
         if isinstance(node, ast.Call):
             name = resolve(node.func)
             kw = {k.arg: k.value for k in node.keywords}
+            # Adapted from PyCQA/Bandit 1.9.4, B702 (Apache-2.0).
+            # Modified to use DeadCode's qualified-name resolver and Finding model.
+            if isinstance(name, str) and name.startswith("mako.") and name.endswith(".Template"):
+                yield issue("DC708", node, "medium", "Mako template rendering requires explicit context-appropriate escaping.", "Review template variables and apply appropriate escaping for each output context.")
             def literal(key, expected):
                 value = kw.get(key)
                 return isinstance(value, ast.Constant) and type(value.value) is type(expected) and value.value == expected

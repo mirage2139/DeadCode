@@ -86,3 +86,20 @@ def analyze(source, resolve):
             yield issue("DC268", node, "medium", "Unsigned JWT explicitly requested.", "Use an appropriate signing algorithm for authentication tokens.")
         if name == "hashlib.scrypt" and isinstance(kw.get("n"), ast.Constant) and type(kw["n"].value) is int and 0 < kw["n"].value < 1024:
             yield issue("DC269", node, "medium", "Very low scrypt work factor.", "Select current password hashing parameters for the deployment.")
+
+        # Explicit literal keyword checks; dynamic values remain unknown.
+        for rule, names, key, expected, severity, message, recommendation in (
+            ("DC270", ("numpy.load",), "allow_pickle", True, "high", "NumPy pickle loading explicitly enabled.", "Disable pickle loading for untrusted arrays."),
+            ("DC271", ("httpx.Client", "httpx.AsyncClient",), "verify", False, "high", "HTTP client TLS verification disabled.", "Enable certificate verification."),
+            ("DC272", ("httpx.Client", "httpx.AsyncClient",), "timeout", None, "medium", "HTTP client timeout disabled.", "Configure bounded timeouts."),
+            ("DC273", ("lxml.etree.XMLParser",), "huge_tree", True, "low", "XML parser resource restrictions relaxed.", "Keep parser resource limits for untrusted input."),
+            ("DC274", ("lxml.etree.XMLParser",), "no_network", False, "medium", "XML parser network access enabled.", "Disable external network access for untrusted XML."),
+            ("DC275", ("werkzeug.serving.run_simple",), "use_reloader", True, "low", "Development reloader enabled.", "Disable development features in production."),
+            ("DC276", ("urllib3.PoolManager", "urllib3.ProxyManager",), "cert_reqs", "CERT_NONE", "high", "Certificate verification explicitly disabled.", "Require certificate verification."),
+            ("DC277", ("requests.Session.request", "requests.Session.get", "requests.Session.post",), "verify", False, "high", "Session request TLS verification disabled.", "Enable certificate verification."),
+            ("DC278", ("tarfile.TarFile.extractall", "tarfile.TarFile.extract",), "filter", "fully_trusted", "medium", "Archive extraction explicitly trusts all members.", "Use the data filter and validate archive limits."),
+            ("DC279", ("flask.Flask.run",), "debug", True, "medium", "Flask debug mode explicitly enabled.", "Disable debug mode in production."),
+        ):
+            value = kw.get(key)
+            if name in names and isinstance(value, ast.Constant) and type(value.value) is type(expected) and value.value == expected:
+                yield issue(rule, node, severity, message, recommendation)

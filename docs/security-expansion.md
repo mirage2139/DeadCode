@@ -54,3 +54,18 @@ DC249 Telnet import; DC250 unsafe serialization imports; DC251 XML-RPC server im
 ## Django settings and crypto configuration
 
 DC260 debug, DC261 session Secure, DC262 CSRF Secure, DC263 session HttpOnly, DC264 HTTPS redirect, DC265 HSTS, DC266 wildcard hosts, DC267 unverified urllib context, DC268 unsigned JWT, DC269 very low scrypt work factor. Settings checks inspect explicit top-level literals in conventional settings paths; deployment overrides and reverse proxies are not resolved. DC269 is a conservative floor, not a recommended parameter.
+
+## Explicit API options
+
+- DC270 (high): NumPy pickle loading explicitly enabled.
+- DC271 (high): HTTP client TLS verification disabled.
+- DC272 (medium): HTTP client timeout disabled.
+- DC273 (low): XML parser resource restrictions relaxed.
+- DC274 (medium): XML parser network access enabled.
+- DC275 (low): Development reloader enabled.
+- DC276 (high): Certificate verification explicitly disabled.
+- DC277 (high): Session request TLS verification disabled.
+- DC278 (medium): Archive extraction explicitly trusts all members.
+- DC279 (medium): Flask debug mode explicitly enabled.
+
+Qualified API names only; arbitrary instance aliases and dynamic options are not resolved by these checks.

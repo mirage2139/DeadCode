@@ -54,3 +54,21 @@ class SecurityConfigTests(unittest.TestCase):
         self.assertEqual(self.scan("jwt.encode(data, key, algorithm='none')"), ["DC268"])
         self.assertEqual(self.scan("hashlib.scrypt(data, n=512)"), ["DC269"])
         self.assertEqual(self.scan("hashlib.scrypt(data, n=32768)"), [])
+
+    def test_explicit_security_options(self):
+        for code, expected in [
+            ("numpy.load(allow_pickle=True)", "DC270"),
+            ("httpx.Client(verify=False)", "DC271"),
+            ("httpx.Client(timeout=None)", "DC272"),
+            ("lxml.etree.XMLParser(huge_tree=True)", "DC273"),
+            ("lxml.etree.XMLParser(no_network=False)", "DC274"),
+            ("werkzeug.serving.run_simple(use_reloader=True)", "DC275"),
+            ("urllib3.PoolManager(cert_reqs=\"CERT_NONE\")", "DC276"),
+            ("requests.Session.request(verify=False)", "DC277"),
+            ("tarfile.TarFile.extractall(filter=\"fully_trusted\")", "DC278"),
+            ("flask.Flask.run(debug=True)", "DC279"),
+        ]:
+            with self.subTest(code=code):
+                self.assertEqual(self.scan(code), [expected])
+        for code in ['numpy.load(path, allow_pickle=False)', 'httpx.Client(verify=True)', 'httpx.Client(timeout=10)', 'lxml.etree.XMLParser(huge_tree=False)', 'tarfile.TarFile.extractall(archive, filter="data")']:
+            self.assertEqual(self.scan(code), [])

@@ -69,4 +69,8 @@ def inspect_infrastructure(root):
                     emit("DC715", "medium", "Workflow requests broad write permissions.", "Declare only necessary token permissions.")
                 if re.fullmatch(r"\s*(?:-\s*)?pull_request_target\s*:\s*(?:#.*)?", text):
                     emit("DC716", "low", "Privileged pull request event requires trust-boundary review.", "Avoid executing untrusted pull request code with privileged credentials.")
+    from .infrastructure_yaml import inspect_yaml
+    extra, failures = inspect_yaml(root)
+    findings.extend(extra)
+    errors.extend(failures)
     return findings, errors

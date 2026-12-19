@@ -1,0 +1,665 @@
+{
+  "schema": 1,
+  "wheel": "toolz-1.0.0-py3-none-any.whl",
+  "sha256": "292c8f1c4e7516bf9086f8850935c799a874039c8bcf959d47b600e4c44a6236",
+  "module_pins": {
+    "toolz/dicttoolz.py": {
+      "sha256": "b04f3094634b7b385d9a446a07681073149bc1b3baf9cfb84956d8fb2163ba81",
+      "bytes": 8955
+    },
+    "toolz/functoolz.py": {
+      "sha256": "79c820560c1d9dd22a5dd1c3776f268260709080ec19433a61847a64c2fcc336",
+      "bytes": 29821
+    },
+    "toolz/itertoolz.py": {
+      "sha256": "c67632e16d243e9d2020fe1b2db25176f7f164cade484b70352c54d28ac18e66",
+      "bytes": 27618
+    }
+  },
+  "budget": 80000,
+  "adapter_sha256": "7167d5218da6bc27244f478477eacf1c2e6f2e845681e9bbfe17f494ecbf3b35",
+  "project_limits": {
+    "scalar": [],
+    "heap": []
+  },
+  "summary": {
+    "mapping": {
+      "total": 13,
+      "scalar": {
+        "exact": 0,
+        "abstained": 13,
+        "unlisted": 0,
+        "unsupported_claim": 0,
+        "disagreement": 0,
+        "limited": 0
+      },
+      "heap": {
+        "exact": 0,
+        "abstained": 13,
+        "unlisted": 0,
+        "unsupported_claim": 0,
+        "disagreement": 0,
+        "limited": 0
+      }
+    },
+    "iterator": {
+      "total": 10,
+      "scalar": {
+        "exact": 4,
+        "abstained": 6,
+        "unlisted": 0,
+        "unsupported_claim": 0,
+        "disagreement": 0,
+        "limited": 0
+      },
+      "heap": {
+        "exact": 3,
+        "abstained": 7,
+        "unlisted": 0,
+        "unsupported_claim": 0,
+        "disagreement": 0,
+        "limited": 0
+      }
+    },
+    "effect": {
+      "total": 4,
+      "scalar": {
+        "exact": 0,
+        "abstained": 4,
+        "unlisted": 0,
+        "unsupported_claim": 0,
+        "disagreement": 0,
+        "limited": 0
+      },
+      "heap": {
+        "exact": 1,
+        "abstained": 3,
+        "unlisted": 0,
+        "unsupported_claim": 0,
+        "disagreement": 0,
+        "limited": 0
+      }
+    },
+    "open": {
+      "total": 5,
+      "scalar": {
+        "exact": 0,
+        "abstained": 5,
+        "unlisted": 0,
+        "unsupported_claim": 0,
+        "disagreement": 0,
+        "limited": 0
+      },
+      "heap": {
+        "exact": 0,
+        "abstained": 5,
+        "unlisted": 0,
+        "unsupported_claim": 0,
+        "disagreement": 0,
+        "limited": 0
+      }
+    }
+  },
+  "rows": [
+    {
+      "group": "mapping",
+      "case": "merge",
+      "expected": "dict",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "mapping",
+      "case": "merge_with",
+      "expected": "dict",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "mapping",
+      "case": "valmap",
+      "expected": "dict",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "mapping",
+      "case": "keymap",
+      "expected": "dict",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "mapping",
+      "case": "itemmap",
+      "expected": "dict",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "mapping",
+      "case": "valfilter",
+      "expected": "dict",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "mapping",
+      "case": "keyfilter",
+      "expected": "dict",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "mapping",
+      "case": "itemfilter",
+      "expected": "dict",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "mapping",
+      "case": "assoc",
+      "expected": "dict",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "mapping",
+      "case": "dissoc",
+      "expected": "dict",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "mapping",
+      "case": "assoc_in",
+      "expected": "dict",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "mapping",
+      "case": "update_in",
+      "expected": "dict",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "mapping",
+      "case": "get_in",
+      "expected": "int",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "iterator",
+      "case": "accumulate",
+      "expected": "generator",
+      "scalar": {
+        "types": [
+          "generator"
+        ],
+        "listed": true,
+        "limits": [],
+        "outcome": "exact"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "iterator",
+      "case": "interleave",
+      "expected": "generator",
+      "scalar": {
+        "types": [
+          "generator"
+        ],
+        "listed": true,
+        "limits": [],
+        "outcome": "exact"
+      },
+      "heap": {
+        "types": [
+          "generator"
+        ],
+        "listed": true,
+        "limits": [],
+        "outcome": "exact"
+      }
+    },
+    {
+      "group": "iterator",
+      "case": "unique",
+      "expected": "generator",
+      "scalar": {
+        "types": [
+          "generator"
+        ],
+        "listed": true,
+        "limits": [],
+        "outcome": "exact"
+      },
+      "heap": {
+        "types": [
+          "generator"
+        ],
+        "listed": true,
+        "limits": [],
+        "outcome": "exact"
+      }
+    },
+    {
+      "group": "iterator",
+      "case": "partition_all",
+      "expected": "generator",
+      "scalar": {
+        "types": [
+          "generator"
+        ],
+        "listed": true,
+        "limits": [],
+        "outcome": "exact"
+      },
+      "heap": {
+        "types": [
+          "generator"
+        ],
+        "listed": true,
+        "limits": [],
+        "outcome": "exact"
+      }
+    },
+    {
+      "group": "iterator",
+      "case": "take",
+      "expected": "islice",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "iterator",
+      "case": "isiterable",
+      "expected": "bool",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "iterator",
+      "case": "isdistinct",
+      "expected": "bool",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "iterator",
+      "case": "count",
+      "expected": "int",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "iterator",
+      "case": "groupby",
+      "expected": "dict",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "iterator",
+      "case": "reduceby",
+      "expected": "dict",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "effect",
+      "case": "identity_alias",
+      "expected": "str",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": [
+          "str"
+        ],
+        "listed": true,
+        "limits": [],
+        "outcome": "exact"
+      }
+    },
+    {
+      "group": "effect",
+      "case": "assoc_fresh_original_untouched",
+      "expected": "str",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "effect",
+      "case": "update_nested_original_untouched",
+      "expected": "str",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "effect",
+      "case": "valmap_fresh_original_untouched",
+      "expected": "str",
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "open",
+      "case": "identity_arbitrary_input",
+      "expected": null,
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "open",
+      "case": "pipe_arbitrary_callback",
+      "expected": null,
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "open",
+      "case": "get_in_arbitrary_leaf",
+      "expected": null,
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "open",
+      "case": "first_arbitrary_item",
+      "expected": null,
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    },
+    {
+      "group": "open",
+      "case": "assoc_arbitrary_factory",
+      "expected": null,
+      "scalar": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      },
+      "heap": {
+        "types": null,
+        "listed": true,
+        "limits": [],
+        "outcome": "abstained"
+      }
+    }
+  ]
+}

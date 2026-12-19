@@ -151,6 +151,9 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
 - [x] Compare bounded recursive heap snapshots across a proven literal-store
   footprint; check finite effects, exact aliases, and abstention against
   independent first-party CPython oracles.
+- [x] Preserve exact rooted reference identities in narrowly modeled recursive
+  slot replacements, and independently measure benign Toolz return shapes
+  and mapping effects without executing third-party source.
 
 ## dev13 — Architecture intelligence (preview)
 
@@ -167,6 +170,8 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
 - [x] Support exact sanctioned gateways for transitive rules and detect bypasses;
   exercise independent positive and negative policy witnesses on pinned Click,
   packaging, PyYAML and representative source-root arrangements.
+- [x] Offer an opt-in runtime-oriented view with reported type-only import sites
+  and fail-closed checks for ambiguous or visibly changed typing flags.
 - [ ] Broaden coverage across project conventions and refine dependency policies.
   Preview does not release dev13.
 

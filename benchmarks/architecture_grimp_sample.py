@@ -1,4 +1,5 @@
 """Optional, isolated differential test against Grimp's public Python API."""
+import argparse
 from dataclasses import asdict
 from importlib.metadata import version
 from importlib.util import find_spec
@@ -30,8 +31,8 @@ def grimp_reference(job):
         if not spec or not spec.origin or Path(spec.origin).resolve() != expected:
             raise ValueError("Grimp must analyze the prepared source files, not installed targets")
 
-    graph = grimp.build_graph(*packages, include_external_packages=False,
-                              exclude_type_checking_imports=False, cache_dir=None)
+    graph = grimp.build_graph(*packages, include_external_packages=False, cache_dir=None,
+                              exclude_type_checking_imports=job.get("exclude_type_checking_imports", False))
     if any(name.split(".")[0] in roots for name in sys.modules):
         raise ValueError("unexpected import of reference input code")
     modules = set(graph.modules)
@@ -100,7 +101,7 @@ def _delta(native, reference):
             "grimp_only": sorted(reference - native)}
 
 
-def run(root):
+def run(root, *, exclude_type_checking_imports=False):
     # Load FlowTrellis in the parent only. Its core may already load a package
     # under test, which would otherwise let Grimp find the wrong import root.
     from architecture_external_sample import PACKAGES, POLICY, prepare
@@ -110,10 +111,15 @@ def run(root):
     for row in PACKAGES:
         prepare(root, *row)
     source_roots = tuple(row[3] for row in PACKAGES)
-    native = architecture_report(root, policy_file=POLICY, source_roots=source_roots)
+    native = architecture_report(root, policy_file=POLICY, source_roots=source_roots,
+                                 exclude_type_checking_imports=exclude_type_checking_imports)
     job = {"roots": {name: str(root / prefix) for _, _, name, prefix in PACKAGES},
-           "rules": [asdict(rule) for rule in read_boundaries(POLICY)]}
-    return compare(native, run_worker(job))
+           "rules": [asdict(rule) for rule in read_boundaries(POLICY)],
+           "exclude_type_checking_imports": exclude_type_checking_imports}
+    result = compare(native, run_worker(job))
+    if exclude_type_checking_imports:
+        result["excluded_type_checking_imports"] = native["excluded_type_checking_imports"]
+    return result
 
 
 def run_worker(job):
@@ -135,12 +141,13 @@ def main(argv=None):
             print(str(exc), file=sys.stderr)
             return 2
         return 0
-    if args:
-        print("usage: python benchmarks/architecture_grimp_sample.py", file=sys.stderr)
-        return 2
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--exclude-type-checking-imports", action="store_true",
+                        help="also configure Grimp to exclude type-checking imports in the pinned sample")
+    opts = parser.parse_args(args)
     try:
         with tempfile.TemporaryDirectory(prefix="flowtrellis-grimp-") as tmp:
-            result = run(Path(tmp))
+            result = run(Path(tmp), exclude_type_checking_imports=opts.exclude_type_checking_imports)
     except (ImportError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
         print(str(exc), file=sys.stderr)
         return 2

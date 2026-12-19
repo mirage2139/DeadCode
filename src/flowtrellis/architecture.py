@@ -8,6 +8,7 @@ from itertools import islice
 from pathlib import Path, PurePosixPath
 
 from .architecture_policy import check_boundaries, read_boundaries
+from .architecture_typing import has_type_checking_mutation, type_checking_branches
 
 from deadcode_suite.config import Config
 from deadcode_suite.discovery import Source, discover
@@ -62,6 +63,14 @@ def _source_roots(root, values):
     return selected
 
 
+def _local_typing_at_import_roots(root, declared):
+    # Discovery may exclude or fail to parse a local shadow; a successful
+    # index is not necessary to know that stdlib binding is uncertain.
+    import_roots = (root.joinpath(*parts) for parts in declared) if declared else (root, root / "src")
+    return any(path.exists() or path.is_symlink() for anchor in import_roots
+               for path in (anchor / "typing.py", anchor / "typing" / "__init__.py"))
+
+
 def _masked_ancestor(name, anchor, indexed, anchors):
     parts = name.split(".")
     for end in range(1, len(parts)):
@@ -78,15 +87,16 @@ def _masked_ancestor(name, anchor, indexed, anchors):
     return None
 
 
-def _imports(source: Source):
-    pending = [(source.tree, "module-scope")]
+def _imports(source: Source, typing_branches):
+    pending = [(source.tree, "module-scope", None)]
     while pending:
-        node, phase = pending.pop()
+        node, phase, guard = pending.pop()
+        guard = typing_branches.get(id(node), guard)
         if isinstance(node, (ast.Import, ast.ImportFrom)):
-            yield node, phase
+            yield node, phase, guard
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
             phase = "function-local"
-        pending.extend((child, phase) for child in ast.iter_child_nodes(node))
+        pending.extend((child, phase, guard) for child in ast.iter_child_nodes(node))
 
 
 def _targets(node, package, names, source_name):
@@ -231,14 +241,18 @@ def _coupling(graph, modules, max_fan_in, max_fan_out):
 
 def architecture_report(path: str | Path, *, layers=(), roots=(),
                         max_fan_in: int | None = None, max_fan_out: int | None = None,
-                        policy_file: str | Path | None = None, source_roots=()) -> dict:
+                        policy_file: str | Path | None = None, source_roots=(),
+                        exclude_type_checking_imports: bool = False) -> dict:
     """Return a versioned evidence report; never import or execute the project.
 
     Ordered layer prefixes run high to low. The longest matching prefix wins;
     edges from a lower layer to a higher layer violate the declared order.
     Opt into reachability by naming roots and coupling gates by setting maxima.
     Explicit source roots name disjoint import directories relative to the project.
+    The optional type-checking filter preserves removed import sites separately.
     """
+    if type(exclude_type_checking_imports) is not bool:
+        raise ValueError("exclude_type_checking_imports must be a boolean")
     rules = read_boundaries(policy_file) if policy_file is not None else ()
     layers = _layers(layers)
     roots = _root_modules(roots)
@@ -275,13 +289,27 @@ def architecture_report(path: str | Path, *, layers=(), roots=(),
                 errors.append(ScanError(src.path, f"module may be masked by non-namespace ancestor: {masked}"))
                 del unique[name]
     names = set(unique)
-    edges = set()
+    edges, excluded = set(), set()
+    # Local or ambiguous typing modules are not assumed to be the standard library.
+    typing_skip_reason = None
+    if exclude_type_checking_imports:
+        if (_local_typing_at_import_roots(root, declared)
+                or any(name == "typing" or name.startswith("typing.") for name in indexed)):
+            typing_skip_reason = "typing is local or ambiguous"
+        elif any(has_type_checking_mutation(src.tree) for src in sources):
+            typing_skip_reason = "a source can explicitly mutate TYPE_CHECKING"
+    detect_type_only = exclude_type_checking_imports and typing_skip_reason is None
     for name, src in unique.items():
         parts = name.split(".")
         package = parts if src.path.endswith("/__init__.py") else parts[:-1]
-        for node, phase in _imports(src):
+        typing_branches = type_checking_branches(name, src) if detect_type_only else {}
+        for node, phase, guard in _imports(src, typing_branches):
             for target in _targets(node, package, names, name) & names:
-                edges.add(Edge(name, target, src.path, node.lineno, phase))
+                edge = Edge(name, target, src.path, node.lineno, phase)
+                if guard is None:
+                    edges.add(edge)
+                else:
+                    excluded.add((edge, guard))
     graph, module_scope = ({name: set() for name in names} for _ in range(2))
     owners = {}
     for name in names:
@@ -322,7 +350,7 @@ def architecture_report(path: str | Path, *, layers=(), roots=(),
     reachability = {"roots": roots, "evaluated": evaluated, "reachable_modules": sorted(reachable),
                     "unreachable_candidates": [{"module": n, "path": unique[n].path}
                                                for n in sorted(names - reachable)] if evaluated else []}
-    return {
+    result = {
         "schema_version": 1, "preview": "architecture", "complete": not errors,
         "modules": [{"name": n, "path": unique[n].path, "layer": owners[n]} for n in sorted(names)],
         "edges": [asdict(edge) for edge in ordered_edges], "cycles": cycles,
@@ -335,3 +363,12 @@ def architecture_report(path: str | Path, *, layers=(), roots=(),
         "scope": "Explicit local imports only; dynamic/external imports, runtime conditions and "
                  "implicit package initialization are not modeled. Cycles do not prove runtime failure.",
     }
+
+    if exclude_type_checking_imports:
+        result["excluded_type_checking_imports"] = [
+            {**asdict(edge), "guard_line": guard} for edge, guard in sorted(excluded)]
+        result["scope"] += (
+            " Supported top-level typing.TYPE_CHECKING arms are omitted from this graph "
+            "and listed separately; this is not full runtime resolution."
+            if detect_type_only else f" Type-checking filtering was disabled because {typing_skip_reason}.")
+    return result

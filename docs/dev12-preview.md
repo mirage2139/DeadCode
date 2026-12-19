@@ -297,3 +297,25 @@ finite, first-party runtime oracles compare return types, allocation identities
 and final container contents with static evidence. An intentionally divergent
 fixture is parsed only, never executed. This is still not a general mutable heap
 fixed point or a framework completeness claim.
+
+## Scalar returns through inert cleanup
+
+The scalar preview retains ordinary-return evidence through a `try/finally`
+if the final suite consists only of `pass` and literal expressions.
+Those do not change a pending exception, the value already computed for a
+return, or the branch environment. Effectful cleanup, overriding returns
+and exception handlers in this scalar path still produce unknown.
+
+## Rooted reference values in repeated slots
+
+Exact references passed as parameters can also appear in a narrow tail-cycle
+slot projection. The comparison uses the tracked object identity rather than
+its shape, and verifies that references being overwritten remain rooted by
+exact arguments in the oldest activation, including the transient prefix.
+Unknown lifetimes or ambiguous references still prevent a cut. This does not
+model arbitrary object disposal, user-defined containers or dynamic effects.
+
+The [optional Toolz 1.0.0 corpus](toolz-behavior-benchmark.md) separately
+checks open-input abstention and closed cases. Both engines match four of
+27 closed cases and abstain on all five open controls. This is diagnostic
+evidence of remaining coverage gaps, not general framework parity.

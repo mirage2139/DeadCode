@@ -427,6 +427,18 @@ class Semantic:
                 return returns, None
             if isinstance(node, ast.Pass):
                 continue
+            if isinstance(node, ast.Try) and node.finalbody and not node.handlers and not node.orelse:
+                # An inert cleanup cannot change a pending exception, return,
+                # or environment. Preserve the existing branch continuation
+                # rather than joining paths at the artificial try boundary.
+                for cleanup in node.finalbody:
+                    self.tick()
+                    if not (isinstance(cleanup, ast.Pass) or
+                            isinstance(cleanup, ast.Expr) and isinstance(cleanup.value, ast.Constant)):
+                        return [UNKNOWN], None
+                values, pending = self.block([*node.body, *body[index+1:]], env, fn, depth)
+                returns.extend(values)
+                return returns, pending
             if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
                 continue
             if isinstance(node, (ast.Assign, ast.AnnAssign)):
@@ -509,8 +521,8 @@ class Semantic:
                     return returns, None
                 keys = set().union(*(s.keys() for s in pending))
                 return returns, {k: join_all(s.get(k, UNKNOWN) for s in pending) for k in keys}
-            # Loops, mutation, imports, global/nonlocal, exceptions and nested
-            # definitions are currently outside the supported transfer functions.
+            # General cleanup, exception handling, imports and nested
+            # definitions are outside these scalar transfer functions.
             return [UNKNOWN], None
         return returns, env
 

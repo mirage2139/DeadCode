@@ -24,12 +24,15 @@ def main(args):
                         help="evaluate an explicit versioned TOML file of forbidden import boundaries")
     parser.add_argument("--source-root", action="append", default=[], metavar="DIR",
                         help="repository-relative directory on the modeled import path (repeatable)")
+    parser.add_argument("--exclude-type-checking-imports", action="store_true",
+                        help="omit only recognized top-level typing.TYPE_CHECKING import arms")
     opts = parser.parse_args(args)
     layers = () if opts.layers is None else tuple(x.strip() for x in opts.layers.split(","))
     try:
         report = architecture_report(opts.path, layers=layers, roots=opts.root,
                                      max_fan_in=opts.max_fan_in, max_fan_out=opts.max_fan_out,
-                                     policy_file=opts.policy, source_roots=opts.source_root)
+                                     policy_file=opts.policy, source_roots=opts.source_root,
+                                     exclude_type_checking_imports=opts.exclude_type_checking_imports)
     except (ValueError, OSError) as exc:
         # Never echo scanned source text.
         if opts.format == "json":
@@ -45,6 +48,9 @@ def main(args):
               f"{len(report['cycles'])} cyclic components, {len(report['violations'])} layer violations")
         if report["source_roots"]:
             print("  Source roots: " + ", ".join(json.dumps(path) for path in report["source_roots"]))
+        for edge in report.get("excluded_type_checking_imports", ()):
+            print(f"  Type-checking only {json.dumps(edge['path'])}:{edge['line']}: "
+                  f"{edge['source']} -> {edge['target']} (guard at line {edge['guard_line']})")
         for cycle, witness in zip(report["cycles"], report["cycle_witnesses"], strict=True):
             phase = "module-scope" if cycle["contains_module_scope_cycle"] else "requires local import"
             print(f"  Cycle ({phase}): " + ", ".join(cycle["modules"]))

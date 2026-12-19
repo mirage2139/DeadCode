@@ -178,3 +178,41 @@ These results do not imply general parity on other projects. This opt-in
 benchmark imports Grimp directly; no Grimp code is vendored and FlowTrellis
 does not depend on it at runtime. Grimp is authored by David Seddon and
 distributed under the [BSD 2-Clause license at the release commit](https://github.com/python-grimp/grimp/blob/058037822cd84a2a2ea0cd1fe611348263c30121/LICENSE).
+
+### Runtime-oriented view of type-checking imports
+
+By default architecture preview includes all observed imports, including
+imports inside a type-checking guard. To avoid counting these as runtime
+dependencies in a cycle or policy check, opt in explicitly:
+
+    flowtrellis architecture-preview . --exclude-type-checking-imports --policy boundaries.toml
+
+The SDK keyword is `exclude_type_checking_imports=True`. The filtered graph
+omits supported branches guarded by the standard library's
+[`typing.TYPE_CHECKING`](https://docs.python.org/3/library/typing.html#typing.TYPE_CHECKING).
+The report retains each omitted local import in `excluded_type_checking_imports`,
+including its file, import line, phase and guard line. Boundaries, coupling,
+cycles and reachability all use the same filtered graph. The original
+unfiltered graph and schema-1 output are unchanged without the flag.
+An import repeated outside the guard remains in the graph.
+
+FlowTrellis recognizes a top-level `if` after a direct `from typing import
+TYPE_CHECKING` or `import typing`, including aliases, and the unreachable
+`else` of a simple `if not` of the same symbol. It does not infer a type-only
+guard from an unknown boolean, an ambiguous or rebound alias, a wildcard
+import, a local `typing` module, or an arbitrary expression. Obvious stores
+or deletions of a `TYPE_CHECKING` attribute and literal `setattr`/`delattr`
+calls targeting that name disable filtering across the analyzed sources.
+Nested guards, other dynamic rebinding, unknown import hooks and general
+runtime conditions are outside this approximation. An unreachable candidate in a filtered graph
+is no more a dead-code proof than in an unfiltered graph.
+
+Compare the opt-in behavior with the established Grimp reference using the
+same pinned external sample:
+
+    python benchmarks/architecture_grimp_sample.py --exclude-type-checking-imports
+
+On this sample both tools retained 56 modules, 139 import pairs and 272
+line-level sites after removing 23 matched type-checking sites. Seven
+shared-scope path controls still agreed. This is measured agreement on
+the sample, not a claim of identical guard-recognition rules in all code.

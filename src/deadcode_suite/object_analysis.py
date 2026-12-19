@@ -604,8 +604,28 @@ class ObjectAnalysis:
             self.tail_plans[fn.key] = direct_tail_plan(self, fn)
         return self.tail_plans[fn.key]
 
+    def rooted_tail_refs(self, frame):
+        roots = set()
+        for value in frame.env.values():
+            self.tick()
+            if isinstance(value, Ref):
+                roots.add(value.identity)
+        return roots
+
     def proven_tail_site(self, fn, node):
-        return fn is not None and node is not None and id(node) in self.tail_plan(fn).calls
+        if fn is None or node is None:
+            return False
+        plan = self.tail_plan(fn)
+        if id(node) not in plan.calls:
+            return False
+        if not any(store.argument is not None for store in plan.stores):
+            return True
+        # A forwarding caller is not necessarily in the cut cycle. Its own
+        # reference writes still need a liveness proof before dropping a path.
+        if not self.frames or self.frames[-1].fn is not fn:
+            return False
+        roots = self.rooted_tail_refs(self.frames[-1])
+        return self.tail_footprint(len(self.frames) - 1, node, roots) is not None
 
     @staticmethod
     def tail_slot(frame, store):
@@ -624,7 +644,15 @@ class ObjectAnalysis:
         return None
 
     @staticmethod
-    def projected_tail_value(heap, location):
+    def projected_tail_ref(heap, value, roots):
+        if not isinstance(value, Ref) or value.identity not in roots:
+            return None
+        record = heap.objects.get(value.identity)
+        if record is None or not record.precise:
+            return None
+        return ("ref", value.identity)
+
+    def projected_tail_value(self, heap, location, roots=None):
         ident, kind, key = location
         record = heap.objects.get(ident)
         if record is None or not record.precise or record.kind != kind:
@@ -635,43 +663,66 @@ class ObjectAnalysis:
             value = record.items[key]
         else:
             return None
-        # This is scalar state equality, not Python object identity. Ref and
-        # MayRef never enter the projection; scalar `is` in the ordinary
-        # evaluator only decides singleton or disjoint-exact-type cases.
+        # Equal scalar state is not Python identity. Exact, separately rooted
+        # references use their allocation ID and never mix with scalar labels.
         if isinstance(value, Value) and value.literal is not None and value.literal[0] in SLOT_LITERAL_TYPES:
             return value.literal
-        return None
+        return self.projected_tail_ref(heap, value, roots) if roots is not None else None
+
+    def tail_footprint(self, start, node, roots=None):
+        slots = {}
+        ref_store = False
+        for index in range(start, len(self.frames)):
+            self.tick()
+            frame = self.frames[index]
+            site = self.frames[index + 1].site if index + 1 < len(self.frames) else node
+            plan = self.tail_plan(frame.fn)
+            if id(site) not in plan.calls:
+                return None
+            for store in plan.stores:
+                self.tick()
+                location = self.tail_slot(frame, store)
+                if location is None:
+                    return None
+                if roots is not None:
+                    if self.projected_tail_value(frame.entry_heap, location, roots) is None:
+                        return None
+                    if (store.argument is not None and self.projected_tail_ref(
+                            frame.entry_heap, frame.env[store.argument], roots) is None):
+                        return None
+                ref_store |= store.argument is not None
+                slots[location] = None
+                if len(slots) > MAX_RECURSIVE_HEAP_SLOTS:
+                    self.limit("recursive-heap-slots")
+        return slots, ref_store
 
     def tail_cycle(self, key, env, heap, node):
-        # The corridor grammar allows no heap effect outside its explicit slot
-        # footprint. An exact receiver makes the address stable even if two
-        # names must alias. We compare all affected locations at the endpoints,
-        # not just the current frame's stores or the slot types.
-        for start in reversed(self.active_frames.get(key, ())):
+        # Compare the entire explicit slot footprint; literal-only corridors
+        # retain their existing narrower guard.
+        active = self.active_frames.get(key, ())
+        for start in reversed(active):
             self.tick()
             first = self.frames[start]
             if first.env != env:
                 continue
-            slots = {}
-            for index in range(start, len(self.frames)):
-                self.tick()
-                frame = self.frames[index]
-                site = self.frames[index + 1].site if index + 1 < len(self.frames) else node
-                plan = self.tail_plan(frame.fn)
-                if id(site) not in plan.calls:
+            footprint = self.tail_footprint(start, node)
+            if footprint is None:
+                return False
+            slots, ref_store = footprint
+            roots = None
+            if ref_store:
+                oldest = active[0]
+                roots = self.rooted_tail_refs(self.frames[oldest])
+                # The oldest activation stays on the modeled Python stack and
+                # its parameters are never rebound. Check its transient prefix
+                # too: overwriting unknown/unrooted old contents may have
+                # released an object, even if a later entry appears to repeat.
+                if self.tail_footprint(oldest, node, roots) is None:
                     return False
-                for store in plan.stores:
-                    self.tick()
-                    location = self.tail_slot(frame, store)
-                    if location is None:
-                        return False
-                    slots[location] = None
-                    if len(slots) > MAX_RECURSIVE_HEAP_SLOTS:
-                        self.limit("recursive-heap-slots")
             for location in slots:
                 self.tick()
-                before = self.projected_tail_value(first.entry_heap, location)
-                if before is None or before != self.projected_tail_value(heap, location):
+                before = self.projected_tail_value(first.entry_heap, location, roots)
+                if before is None or before != self.projected_tail_value(heap, location, roots):
                     break
             else:
                 return True

@@ -33,7 +33,7 @@ class VultureReferenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             p = Path(directory)
             raw = "import os\n_unused = 1\nraise RuntimeError('must never execute')\n"
-            (p / "example.py").write_text(raw, encoding="utf-8")
+            (p / "example.py").write_bytes(raw.encode("utf-8"))
             before = Analyzer(p, checks=("code",)).run().to_dict()
             peer = Reference()
             with patch.object(ref, "vulture_engine", return_value=peer):

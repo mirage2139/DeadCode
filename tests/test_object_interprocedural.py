@@ -16,6 +16,86 @@ def analyze(**modules):
 
 
 class ObjectInterproceduralTests(unittest.TestCase):
+    def test_local_closure_reads_current_path_and_writes_captured_slot(self):
+        row, _ = analyze(sample="""
+def probe(flag):
+    box = [0]
+    def set_value(value):
+        box[0] = value
+    def read():
+        return box[0]
+    alias = set_value
+    box = [False]
+    if flag:
+        alias('ok')
+    return read()
+""")
+        self.assertEqual(row["return_types"], ["bool", "str"])
+
+    def test_escaped_closure_cannot_capture_caller_locals(self):
+        row, _ = analyze(sample="""
+def factory():
+    value = 42
+    def read():
+        return value
+    return read
+def probe():
+    value = 'wrong'
+    read = factory()
+    return read()
+""")
+        self.assertIsNone(row["return_types"])
+
+    def test_bound_callback_keeps_original_receiver_after_rebinding(self):
+        row, report = analyze(sample="""
+class Box:
+    def store(self, value):
+        self.item = value
+def forward(callback):
+    callback('ok')
+def probe():
+    box = Box()
+    box.item = 0
+    original = box
+    save = box.store
+    box = Box()
+    forward(save)
+    return original.item
+""")
+        self.assertEqual(row["return_types"], ["str"])
+        self.assertTrue(any(c["caller"] == "sample:forward" and c["callee"].endswith("store")
+                            for c in report["observed_calls"]))
+
+    def test_shadowed_callback_is_opaque(self):
+        row, _ = analyze(sample="""
+class Box:
+    def store(self):
+        return 1
+def probe(external):
+    box = Box()
+    box.store = external
+    callback = box.store
+    return callback()
+""")
+        self.assertIsNone(row["return_types"])
+
+    def test_extend_and_indexed_pop_preserve_nested_aliases(self):
+        row, _ = analyze(sample="""
+def probe():
+    slot = [0]
+    items = [1]
+    items.extend((slot,))
+    items.extend(items)
+    alias = items.pop(-3)
+    alias[0] = 'ok'
+    return items[2][0]
+""")
+        self.assertEqual(row["return_types"], ["str"])
+
+    def test_opaque_extend_invalidates_previous_slots(self):
+        row, _ = analyze(sample="def probe(xs):\n a=[1]\n a.extend(xs)\n return a[0]")
+        self.assertIsNone(row["return_types"])
+
     def test_import_alias_forwarded_to_update_while_preserving_loop_paths(self):
         row, report = analyze(
             helpers="def store(slot, value):\n slot[0] = value\n"

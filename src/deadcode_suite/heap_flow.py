@@ -99,12 +99,11 @@ def widen_unknown_iterable(analysis, node, env, heap):
     return True
 
 
-def opaque_local_definition(analysis, node):
+def simple_local_definition(analysis, node):
     """Binding a simple nested function does not execute its body.
 
     Do not model definition-time code or retain caller bindings which would
-    become rewritable closure cells. The resulting callable is opaque: a call
-    through it still invalidates heap contents.
+    become rewritable closure cells. The object domain checks the body separately.
     """
     args = node.args
     if (node.decorator_list or node.returns or getattr(node, 'type_params', ())
@@ -272,8 +271,8 @@ def run(analysis, program, env, heap, fn, depth):
                 del loops[header]
         elif isinstance(node, (ast.Continue, ast.Pass)):
             pass
-        elif isinstance(node, ast.FunctionDef) and opaque_local_definition(analysis, node):
-            env[node.name] = UNKNOWN
+        elif isinstance(node, ast.FunctionDef) and simple_local_definition(analysis, node):
+            env[node.name] = analysis.local_function(node)
         elif isinstance(node, ast.Expr):
             analysis.expr(node.value, env, heap, fn, depth)
         elif isinstance(node, (ast.Assign, ast.AnnAssign)) and node.value is not None:

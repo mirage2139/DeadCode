@@ -52,8 +52,15 @@ class MayRef:
 
 @dataclass(frozen=True)
 class CallableRef:
-    """A statically resolved plain project function, not a Python callable."""
+    """Resolved function and optional receiver captured at attribute lookup."""
     key: str
+    receiver: Ref | None = None
+
+
+@dataclass(frozen=True)
+class LocalFunction:
+    node: ast.FunctionDef
+    owner: object
 
 
 def identities(value):
@@ -112,8 +119,10 @@ class Heap:
             record.precise = False
 
     def scalar(self, value):
-        if isinstance(value, CallableRef):
+        if isinstance(value, LocalFunction):
             return known("function")
+        if isinstance(value, CallableRef):
+            return known("method" if value.receiver is not None else "function")
         if isinstance(value, Ref):
             record = self.objects.get(value.identity)
             return known(record.kind) if record is not None else UNKNOWN
@@ -174,6 +183,7 @@ class TailFrame:
     site: ast.Call | None
     # run_cfg operates on a clone, leaving the input heap stable until return.
     entry_heap: Heap
+    token: object = field(default_factory=object)
 
 
 class Limit(Exception):
@@ -530,6 +540,10 @@ class ObjectAnalysis:
             return heap.merge(outcomes)
         record=heap.objects.get(ref.identity) if isinstance(ref,Ref) else None
         if record and record.precise and record.kind in self.classes:
+            if name not in record.fields:
+                target = self.class_index.method(record.kind, name)
+                if target in self.functions:
+                    return CallableRef(target, ref)
             value = record.fields.get(name,UNKNOWN)
             if value == UNKNOWN:
                 self.explain("uncertainty", "unproven-field-value", fn, node)
@@ -601,6 +615,47 @@ class ObjectAnalysis:
         self.unknown_effect(heap, "opaque-slot-write", fn, node)
         return False
 
+    def local_function(self, node):
+        """Only straight-line reads and slot updates, without local rebinding."""
+        args = node.args
+        if (args.vararg or args.kwarg or args.kwonlyargs or args.defaults
+                or len(node.body) > MAX_FIELDS):
+            return UNKNOWN
+        for stmt in node.body:
+            if isinstance(stmt, ast.Assign):
+                if len(stmt.targets) != 1 or not isinstance(stmt.targets[0], (ast.Attribute, ast.Subscript)):
+                    return UNKNOWN
+            elif not isinstance(stmt, ast.Return):
+                return UNKNOWN
+            for part in ast.walk(stmt):
+                self.tick()
+                if not isinstance(part, (ast.Assign, ast.Return, ast.Name, ast.Load, ast.Store,
+                                         ast.Constant, ast.Attribute, ast.Subscript, ast.List, ast.Tuple,
+                                         ast.Dict, ast.BinOp, ast.operator, ast.UnaryOp, ast.unaryop)):
+                    return UNKNOWN
+        return LocalFunction(node, self.frames[-1].token)
+
+    def invoke_local(self, alias, args, kwargs, env, heap, fn, depth, node):
+        # Read cells from the current CFG path. An escaped function must never
+        # capture a different invocation's locals, even at the same stack depth.
+        definition = alias.node
+        params = (*definition.args.posonlyargs, *definition.args.args)
+        if alias.owner is not self.frames[-1].token or kwargs or len(params) != len(args):
+            return self.unknown_effect(heap, "unresolved-call", fn, node)
+        if depth + 1 >= self.depth:
+            self.limit("call-depth")
+        local = env.copy()
+        local.update((param.arg, arg) for param, arg in zip(params, args))
+        for stmt in definition.body:
+            self.tick()
+            value = (self.expr(stmt.value, local, heap, fn, depth + 1)
+                     if stmt.value is not None else constant(None))
+            if isinstance(stmt, ast.Return):
+                return value
+            if not self.assign(stmt.targets[0], value, local, heap, fn, depth + 1):
+                return UNKNOWN
+        return constant(None)
+
     def invoke(self,node,env,heap,fn,depth):
         if any(isinstance(a,ast.Starred) for a in node.args) or any(k.arg is None for k in node.keywords):
             return self.unknown_effect(heap, "unsupported-call-arguments", fn, node)
@@ -617,7 +672,11 @@ class ObjectAnalysis:
             return self.invoke_method(receiver,node,args,kwargs,heap,fn,depth)
         if isinstance(node.func, ast.Name):
             alias = env.get(node.func.id)
+            if isinstance(alias, LocalFunction):
+                return self.invoke_local(alias, args, kwargs, env, heap, fn, depth, node)
             if isinstance(alias, CallableRef):
+                if alias.receiver is not None:
+                    args = [alias.receiver, *args]
                 return self.call(alias.key, args, kwargs, heap, depth+1, fn, node)
         # A builtin tuple made from a generator has a known outer kind, but
         # consuming it can call arbitrary code: do not infer elements or retain
@@ -670,6 +729,16 @@ class ObjectAnalysis:
         if record and record.precise:
             method=node.func.attr
             if record.kind=="list" and record.items is not None and not kwargs:
+                if method == "extend" and len(args) == 1 and isinstance(args[0], Ref):
+                    other = heap.objects.get(args[0].identity)
+                    if (other and other.precise and other.kind in {"list", "tuple"}
+                            and other.items is not None and len(record.items) + len(other.items) <= MAX_FIELDS):
+                        record.items.extend(other.items)
+                        return constant(None)
+                if method == "pop" and len(args) == 1:
+                    index = self.key(args[0], heap)
+                    if isinstance(index, int) and -len(record.items) <= index < len(record.items):
+                        return record.items.pop(index)
                 if method=="append" and len(args)==1 and len(record.items)<MAX_FIELDS:
                     self.explain("heap", "modeled-list-append", fn, node)
                     record.items.append(args[0]); return constant(None)

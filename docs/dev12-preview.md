@@ -319,3 +319,17 @@ The [optional Toolz 1.0.0 corpus](toolz-behavior-benchmark.md) separately
 checks open-input abstention and closed cases. Both engines match four of
 27 closed cases and abstain on all five open controls. This is diagnostic
 evidence of remaining coverage gaps, not general framework parity.
+
+## Object callbacks and captured slots
+
+The object analyzer keeps the original receiver of a resolved plain method
+when a caller passes it to a helper. An instance field shadows a method of
+the same name. The list model also supports indexed `pop` and bounded
+`extend` from precise lists and tuples, preserving nested object identities.
+
+Simple nested functions can read current bindings and update captured
+attributes or slots on the same CFG path. This covers positional calls,
+straight-line assignments to slots and returns using basic expressions.
+Escaped closures, calls inside these bodies, decorators, nonlocal rebinding
+and unsupported signatures stay opaque. These transfers apply to the
+object preview and do not certify taint propagation.

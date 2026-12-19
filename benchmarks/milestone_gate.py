@@ -42,6 +42,7 @@ NATIVE = {
         tests("scalar-scope-bindings", "test_semantic_scope_bindings.py"),
         tests("inert-scalar-cleanup", "test_semantic_trivial_cleanup.py"),
         tests("object-exception-exits", "test_object_exceptions.py"),
+        tests("object-callbacks", "test_object_interprocedural.py"),
         tests("object-tail-cycles", "test_object_recursion.py"),
         tests("recursive-singleton-slots", "test_object_slot_recursion.py"),
         tests("recursive-heap-controls", "test_recursive_heap_adversarial.py"),

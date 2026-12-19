@@ -166,14 +166,31 @@ def execute(check):
 
 
 def checkout():
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1",
+               GIT_CONFIG_GLOBAL=os.devnull)
+
+    def git(*args):
+        return subprocess.run(
+            ["git", "-c", "core.fsmonitor=false", *args], cwd=ROOT, env=env,
+            check=True, capture_output=True, timeout=10,
+        ).stdout
+
     try:
-        revision = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, check=True,
-                                  capture_output=True, text=True, timeout=5).stdout.strip()
-        status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=normal"],
-                                cwd=ROOT, check=True, capture_output=True, text=True, timeout=5)
-        return {"revision": revision, "working_tree": "modified" if status.stdout else "clean"}
-    except (OSError, subprocess.SubprocessError):
+        top = Path(os.fsdecode(git("rev-parse", "--show-toplevel").rstrip(b"\r\n"))).resolve()
+        revision = git("rev-parse", "--verify", "HEAD^{commit}").strip().decode("ascii")
+        if top != ROOT or not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", revision):
+            return {"revision": None, "working_tree": "unknown"}
+        status = git("status", "--porcelain=v1", "--untracked-files=normal", "--ignore-submodules=none")
+        flags = git("ls-files", "-v", "-z").split(b"\0")
+        hidden = any(row[:1] == b"S" or row[:1].islower() for row in flags)
+        return {"revision": revision, "working_tree": "modified" if status else "unverified" if hidden else "clean"}
+    except (OSError, UnicodeError, subprocess.SubprocessError):
         return {"revision": None, "working_tree": "unknown"}
+
+
+def matches_candidate(state, candidate):
+    return state.get("revision") == candidate and state.get("working_tree") == "clean"
 
 
 def evaluate(selected, *, astroid=False, cpython_source=None, namespace_reference=False):
@@ -230,6 +247,8 @@ def main(argv=None):
     parser.add_argument("--cpython-source", type=Path, help="include local pinned CPython v3.12.0 Lib/colorsys.py")
     parser.add_argument("--namespace-reference", action="store_true",
                         help="include the pinned local Matplotlib/Grimp dev13 reference")
+    parser.add_argument("--candidate", metavar="COMMIT",
+                        help="require the exact clean candidate at start and finish")
     parser.add_argument("--require", choices=("preview", "release"), default="preview",
                         help="fail if preview checks fail, or if release prerequisites remain unverified")
     args = parser.parse_args(argv)
@@ -238,6 +257,15 @@ def main(argv=None):
         parser.error("--astroid requires dev12; --cpython-source also needs --astroid")
     if args.namespace_reference and "dev13" not in selected:
         parser.error("--namespace-reference requires dev13")
+    if args.candidate is not None:
+        if not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", args.candidate):
+            parser.error("--candidate expects a full lowercase commit hash")
+        before = checkout()
+        if not matches_candidate(before, args.candidate):
+            print(json.dumps({"schema": 1, "checkout": before, "milestones": {},
+                              "candidate": {"expected": args.candidate, "status": "not-verified",
+                                            "reason": "exact clean candidate required before checking"}}, indent=2))
+            return 2
     result = evaluate(selected, astroid=args.astroid, cpython_source=args.cpython_source,
                       namespace_reference=args.namespace_reference)
     result["require"] = args.require
@@ -245,6 +273,15 @@ def main(argv=None):
         result["local_checks"] = [execute(check) for check in LOCAL]
         result["hosted_workflows_started"] = False
         result["local_interpreter"] = {"platform": sys.platform, "version": sys.version.split()[0]}
+    if args.candidate is not None:
+        after = checkout()
+        match = matches_candidate(after, args.candidate)
+        result["checkout"] = after
+        result["candidate"] = {"expected": args.candidate, "status": "verified" if match else "not-verified"}
+        if not match:
+            result["candidate"]["reason"] = "checkout changed or could not be verified after checking"
+            print(json.dumps(result, indent=2))
+            return 2
     print(json.dumps(result, indent=2))
     statuses = {m["scoped_checks"] for m in result["milestones"].values()}
     statuses.update(row["status"] for row in result.get("local_checks", ()))

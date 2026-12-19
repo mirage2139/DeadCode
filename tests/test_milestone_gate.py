@@ -69,6 +69,31 @@ class MilestoneGateTest(unittest.TestCase):
             self.assertEqual("namespace-reference" in called, installed)
             self.assertEqual(report["milestones"]["dev13"]["release"], "blocked")
 
+    def test_dirty_or_wrong_candidate_never_runs_checks(self):
+        expected = "a" * 40
+        for wrong in ({"revision": expected, "working_tree": "unverified"},
+                      {"revision": "b" * 40, "working_tree": "clean"}):
+            with self.subTest(state=wrong), patch.object(gate, "checkout", return_value=wrong), \
+                    patch.object(gate, "execute") as run, contextlib.redirect_stdout(io.StringIO()) as out:
+                code = gate.main(("--milestone", "dev13", "--candidate", expected))
+                run.assert_not_called()
+            self.assertEqual(code, 2)
+            self.assertEqual(json.loads(out.getvalue())["candidate"]["status"], "not-verified")
+
+    def test_candidate_pin_rejects_checkout_drift_without_approving_release(self):
+        expected = "a" * 40
+        clean = {"revision": expected, "working_tree": "clean"}
+        for final_clean in (True, False):
+            last = clean if final_clean else {**clean, "working_tree": "modified"}
+            with self.subTest(final_clean=final_clean), patch.object(gate, "checkout", side_effect=[clean, clean, last]), \
+                    patch.object(gate, "execute", side_effect=lambda c: {"check": c.name, "status": "passed"}), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                code = gate.main(("--milestone", "dev13", "--candidate", expected))
+            data = json.loads(out.getvalue())
+            self.assertEqual(code, 0 if final_clean else 2)
+            self.assertEqual(data["candidate"]["status"], "verified" if final_clean else "not-verified")
+            self.assertEqual(data["milestones"]["dev13"]["release"], "blocked")
+
     def test_failure_remains_failure(self):
         code, report, _ = self.invoke("--milestone", "dev14", status="failed")
         self.assertEqual(code, 1)

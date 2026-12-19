@@ -124,9 +124,23 @@ layer checks, cycle evidence or reachability.
 module belongs to its longest matching prefix. Fan-in and fan-out count
 distinct other layers. Repeated import sites contribute to site counts only.
 Unassigned modules are counted separately and cannot connect two layers.
-Each cyclic component includes located import examples. The edges can come
-from different modules in the same layer, so a layer cycle does not imply
-a module cycle. Existing direction checks still determine the exit status.
+Each cyclic component includes located import examples. The aggregate
+`witness` can join edges from different modules within a layer and does not
+imply a closed module chain. `module_cycle` separately locates a closed
+cross-layer chain of actual graph edges, if one is observed within assigned
+modules of the component. It prefers a chain composed entirely of
+module-scope imports; otherwise the phase is `requires-function-local-import`.
+Its `layers` may be a strict subset of the aggregate component. A missing
+chain is `not-observed` (or `incomplete` on an incomplete scan), not evidence
+of runtime absence. A chain through an unassigned module does not
+corroborate the aggregate projection. Existing direction checks still
+determine the exit status.
+
+The optional wheel-pinned test `test_architecture_layers_sample.py` checks
+this distinction on Click 8.4.2. In its unchanged modules, `click.core`
+imports `click.decorators` locally at line 1170, and the return edge
+is a module-scope import at `decorators.py:8`. The two-module chain is
+reported without treating the local import as an import-time edge.
 
 ### Public modules inside a protected package
 

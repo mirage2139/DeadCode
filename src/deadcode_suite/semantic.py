@@ -397,10 +397,14 @@ class Semantic:
                 positive = taken == isinstance(test.ops[0], ast.Is)
                 if positive:
                     env[a.id] = constant(b.value)
-                elif b.value is None and env[a.id].types is not None:
-                    types = env[a.id].types - {"NoneType"}
-                    if types:
-                        env[a.id] = Value(types)
+                elif b.value is None:
+                    value = env[a.id]
+                    # If None is already excluded, keep the exact literal or
+                    # tuple shape instead of reconstructing a type-only value.
+                    if value.types is not None and "NoneType" in value.types:
+                        types = value.types - {"NoneType"}
+                        if types:
+                            env[a.id] = Value(types)
         return env
 
     def bounded_iterable(self, node, env, fn, depth):

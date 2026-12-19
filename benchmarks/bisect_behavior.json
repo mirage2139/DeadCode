@@ -1072,11 +1072,11 @@
         "rank": {
           "total": 24,
           "scalar": {
-            "exact": 2,
+            "exact": 16,
             "abstained": 0,
             "unlisted": 0,
             "limited": 0,
-            "extra-alternatives": 22,
+            "extra-alternatives": 8,
             "lost-alternatives": 0,
             "disagreement": 0
           },
@@ -1146,12 +1146,11 @@
           },
           "scalar": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           },
           "heap": {
             "types": [
@@ -1174,12 +1173,11 @@
           },
           "scalar": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           },
           "heap": {
             "types": [
@@ -1202,12 +1200,11 @@
           },
           "scalar": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           },
           "heap": {
             "types": [
@@ -1230,12 +1227,11 @@
           },
           "scalar": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           },
           "heap": {
             "types": [
@@ -1314,12 +1310,11 @@
           },
           "scalar": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           },
           "heap": {
             "types": [
@@ -1342,12 +1337,11 @@
           },
           "scalar": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           },
           "heap": {
             "types": [
@@ -1426,12 +1420,11 @@
           },
           "scalar": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           },
           "heap": {
             "types": [
@@ -1454,12 +1447,11 @@
           },
           "scalar": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           },
           "heap": {
             "types": [
@@ -1538,12 +1530,11 @@
           },
           "scalar": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           },
           "heap": {
             "types": [
@@ -1566,12 +1557,11 @@
           },
           "scalar": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           },
           "heap": {
             "types": [
@@ -1594,12 +1584,11 @@
           },
           "scalar": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           },
           "heap": {
             "types": [
@@ -1622,12 +1611,11 @@
           },
           "scalar": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           },
           "heap": {
             "types": [
@@ -1650,12 +1638,11 @@
           },
           "scalar": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           },
           "heap": {
             "types": [
@@ -1678,12 +1665,11 @@
           },
           "scalar": {
             "types": [
-              "int",
               "str"
             ],
             "listed": true,
             "limits": [],
-            "outcome": "extra-alternatives"
+            "outcome": "exact"
           },
           "heap": {
             "types": [

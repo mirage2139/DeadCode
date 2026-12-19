@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import ast
-from collections import Counter, defaultdict, deque
+from collections import defaultdict
 from dataclasses import asdict, dataclass
 from itertools import islice
 from pathlib import Path, PurePosixPath
 
 from .architecture_imports import import_evidence, targets
+from .architecture_layers import layer_graph
 from .architecture_policy import check_boundaries, read_boundaries
 from .architecture_typing import has_type_checking_mutation, type_checking_branches
 
@@ -113,32 +114,6 @@ def _layers(layers):
 
 def _cycle_witness(component, graph, sites):
     return [asdict(sites[pair]) for pair in cycle_pairs(component, graph)]
-
-
-def _layer_graph(layers, owners, edges):
-    """Project located imports onto declared owners, retaining one site per pair."""
-    graph = {layer: set() for layer in layers}
-    incoming, sizes = Counter(), Counter(owners.values())
-    counts, sites = Counter(), {}
-    for edge in edges:
-        source, target = owners[edge.source], owners[edge.target]
-        if source is None or target is None or source == target:
-            continue
-        pair = source, target
-        if not counts[pair]:
-            incoming[target] += 1
-            graph[source].add(target)
-            sites[pair] = edge
-        counts[pair] += 1
-    return {
-        "unassigned_modules": sizes[None],
-        "layers": [{"name": name, "modules": sizes[name], "fan_in": incoming[name],
-                    "fan_out": len(graph[name])} for name in layers],
-        "dependencies": [{"source": a, "target": b, "import_sites": counts[a, b],
-                          "example": asdict(sites[a, b])} for a, b in sorted(counts)],
-        "cycles": [{"layers": list(group), "witness": _cycle_witness(group, graph, sites)}
-                   for group in _components(graph)],
-    }
 
 
 def _root_modules(roots):
@@ -326,7 +301,7 @@ def architecture_report(path: str | Path, *, layers=(), roots=(),
     }
 
     if layers:
-        result["layer_graph"] = _layer_graph(layers, owners, ordered_edges)
+        result["layer_graph"] = layer_graph(layers, owners, ordered_edges, complete=not errors)
     if exclude_type_checking_imports:
         result["excluded_type_checking_imports"] = [
             {**asdict(edge), "guard_line": guard} for edge, guard in sorted(excluded)]

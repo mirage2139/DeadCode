@@ -57,6 +57,11 @@ not pass.
 
 ## Release prerequisites remain separate
 
+For evidence tied to a specific checkout, add `--candidate <full-commit-id>`.
+The command stops if the worktree is dirty, on a different commit, or has
+Git index flags that can hide tracked changes. It verifies the checkout again
+after the requested checks; this still does not approve any release.
+
 Release mode is deliberately fail-closed while the current roadmap
 prerequisites remain unverified. It has no self-approval flag or waiver. The
 report does not consider a committed baseline (even a fresh baseline), a

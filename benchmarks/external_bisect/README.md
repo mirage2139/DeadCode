@@ -46,9 +46,12 @@ union is not proof that it resolved the callback or the call.
 
 ## Baseline and verdict
 
-The Python-definition view reaches **24/24 exact-rank heap witnesses**, and
-**2/24 scalar**. The heap analysis confirms all six insertions including
-alias identity and exact contents. Scalar analysis retains extra alternatives. In the full-module
+The Python-definition view reaches **24/24 exact-rank heap witnesses** and
+**16/24 scalar** (up from 2/24). Excluding `None` from an already non-None
+explicit bound now preserves its integer literal. The scalar engine still
+retains extra alternatives where it lacks list item or mutation precision.
+The heap analysis confirms all six insertions including alias identity and
+exact contents. In the full-module
 view, neither engine proves an exact rank or insertion. Both views keep all
 three possible results for both opaque-key controls. The overall verdict is
 **incomplete**, with no concrete contradiction. Equivalent uncertain loop

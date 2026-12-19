@@ -78,10 +78,20 @@ def main(args):
                 print(f"    {dependency['source']} -> {dependency['target']} "
                       f"({dependency['import_sites']} sites)")
             for cycle in layers["cycles"]:
-                print("  Layer cycle: " + ", ".join(cycle["layers"]))
+                print("  Layer cycle (aggregated imports): " + ", ".join(cycle["layers"]))
                 for edge in cycle["witness"]:
                     print(f"    {edge['source']} -> {edge['target']} at "
                           f"{json.dumps(edge['path'])}:{edge['line']}")
+                corroboration = cycle["module_cycle"]
+                if corroboration["status"] == "observed":
+                    print(f"    Observed closed module chain ({corroboration['phase']}):")
+                    for edge in corroboration["witness"]:
+                        print(f"      {edge['source']} -> {edge['target']} at "
+                              f"{json.dumps(edge['path'])}:{edge['line']} ({edge['phase']})")
+                elif corroboration["status"] == "incomplete":
+                    print("    Module corroboration is incomplete.")
+                else:
+                    print("    No closed module chain observed within these layers.")
         for edge in report["violations"]:
             print(f"  Layer violation {json.dumps(edge['path'])}:{edge['line']}: "
                   f"{edge['source']} -> {edge['target']} ({edge['phase']})")

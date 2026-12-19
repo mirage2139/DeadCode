@@ -23,6 +23,11 @@ BANDIT_CALL_REVIEW = (
     ("DC717", "medium", ["xml.dom.minidom.parse","xml.dom.minidom.parseString"], "XML parser requires review for untrusted input."),  # B318
     ("DC718", "medium", ["xml.dom.pulldom.parse","xml.dom.pulldom.parseString"], "XML parser requires review for untrusted input."),  # B319
     ("DC719", "high", ["ftplib.FTP"], "FTP connection may transmit credentials without encryption."),  # B321
+    # Copyright 2016 Hewlett-Packard Development Company, L.P.
+    # Adapted from Bandit 1.9.4 (Apache-2.0).
+    ("DC720", "medium", ["shelve.open", "shelve.DbfilenameShelf", "jsonpickle.decode", "jsonpickle.unpickler.decode", "jsonpickle.unpickler.Unpickler", "pandas.read_pickle"], "Object deserialization requires trusted input."),  # B301 subset
+    ("DC721", "medium", ["marshal.load", "marshal.loads"], "Marshal deserialization requires trusted input."),  # B302
+    ("DC722", "medium", ["ssl._create_unverified_context"], "TLS context disables certificate verification."),  # B323
 )
 
 def analyze(source, resolve):

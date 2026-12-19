@@ -1,21 +1,23 @@
-"""Recognize tail-only recursive corridors that cannot change the heap."""
+"""Recognize tail-only corridors with a finite, explicit slot footprint."""
 import ast
 from dataclasses import dataclass
 
-from .abstract_values import Value, constant
+from .abstract_values import constant
+
+
+SLOT_LITERAL_TYPES = frozenset({"int", "bool", "str", "bytes", "NoneType"})
 
 
 @dataclass(frozen=True)
-class SingletonStore:
+class LiteralStore:
     receiver: str
     key: int | bool | str | bytes | None
-    value: Value
 
 
 @dataclass(frozen=True)
 class TailPlan:
     calls: frozenset[int] = frozenset()
-    stores: tuple[SingletonStore, ...] = ()
+    stores: tuple[LiteralStore, ...] = ()
 
 
 def direct_tail_plan(analysis, fn):
@@ -23,8 +25,8 @@ def direct_tail_plan(analysis, fn):
 
     No allocations, user truthiness, overloaded operators, cleanup, unknown
     argument evaluation, or work on the result of a recursive call. The
-    runtime abstract frame must additionally establish that every candidate
-    store is an identity-preserving no-op before a tail cycle can be cut.
+    runtime frames must establish exact builtin receiver identities and
+    equal abstract state on the entire affected slot footprint to cut a cycle.
     """
     args = fn.node.args
     parameters = {n.arg for n in (*args.posonlyargs, *args.args, *args.kwonlyargs)}
@@ -35,6 +37,18 @@ def direct_tail_plan(analysis, fn):
         analysis.tick()
         return (isinstance(expr, ast.Constant)
                 or isinstance(expr, ast.Name) and expr.id in parameters)
+
+    def literal(node):
+        analysis.tick()
+        if isinstance(node, ast.Constant):
+            value = constant(node.value)
+        elif (isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub)
+              and isinstance(node.operand, ast.Constant) and type(node.operand.value) is int
+              and node.operand.value.bit_length() <= 256):
+            value = constant(-node.operand.value)
+        else:
+            return None
+        return value.literal if value.literal is not None and value.literal[0] in SLOT_LITERAL_TYPES else None
 
     todo = list(fn.node.body)
     while todo:
@@ -61,15 +75,13 @@ def direct_tail_plan(analysis, fn):
             sites.add(id(expr))
         elif isinstance(stmt, ast.Assign) and len(stmt.targets) == 1:
             target = stmt.targets[0]
-            value = stmt.value
             if not (isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name)
-                    and target.value.id in parameters and isinstance(target.slice, ast.Constant)
-                    and isinstance(value, ast.Constant) and (value.value is None or type(value.value) is bool)):
+                    and target.value.id in parameters and literal(stmt.value) is not None):
                 return TailPlan()
-            key = constant(target.slice.value)
-            if key.literal is None or key.literal[0] not in {"int", "bool", "str", "bytes", "NoneType"}:
+            key = literal(target.slice)
+            if key is None:
                 return TailPlan()
-            stores.append(SingletonStore(target.value.id, key.literal[1], constant(value.value)))
+            stores.append(LiteralStore(target.value.id, key[1]))
         elif not (isinstance(stmt, ast.Pass) or isinstance(stmt, ast.Expr)
                   and isinstance(stmt.value, ast.Constant)):
             return TailPlan()

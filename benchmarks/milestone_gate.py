@@ -43,6 +43,8 @@ NATIVE = {
         tests("object-tail-cycles", "test_object_recursion.py"),
         tests("recursive-singleton-slots", "test_object_slot_recursion.py"),
         tests("recursive-heap-controls", "test_recursive_heap_adversarial.py"),
+        tests("mutating-cycle-snapshots", "test_object_mutative_cycle.py"),
+        tests("recursive-heap-runtime-oracle", "test_recursive_heap_differential.py"),
         strict("recursive_external", "summary"),
         tests("external-shape-controls", "test_third_party_shapes.py", "benchmarks"),
     ),

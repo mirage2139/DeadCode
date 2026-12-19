@@ -95,3 +95,15 @@ the complete gate, and a matching count of concrete summaries is not proof
 that the inferred types are correct. Verify precision separately against a
 labeled oracle. The platform-specific RSS runner is optional; the ordinary
 local test profile does not require it on Windows.
+
+### Comparator evidence, scoped to this candidate
+
+The pinned Pyright 1.1.414 strict reference matrix reproduced 397 native
+matches and 383 Pyright matches out of 397, with three missing Pyright
+observations. Mypy 2.5.0 and Pyright 1.1.414 each returned nine observations
+on the existing reveal probes; both had other diagnostics. Their return-type
+granularity is not directly comparable. Pylint 4.2.0 (unused-variable and
+unreachable checks only) and Semgrep 1.190.0 (the existing local ruleset, no
+network metrics) found no findings on the single benign recursive heap oracle
+fixture. That negative check is not positive coverage or cross-tool parity.
+CodeQL was not installed in the verification environment.

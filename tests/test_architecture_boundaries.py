@@ -160,6 +160,100 @@ class ArchitectureBoundaries(unittest.TestCase):
         self.assertIn("logging.handlers", source_line)
         self.assertEqual(negative["status"], "no-observed-path")
 
+    def test_explicit_gateway_allows_only_path_through_its_exact_module(self):
+        self.put("clinic/domain.py", "import clinic.api\n")
+        self.put("clinic/api/__init__.py", "import clinic.db\n")
+        self.put("clinic/db.py")
+        transparent = rule("without-gateway", mode="transitive")
+        allow = rule("with-gateway", mode="transitive", allow_via=["clinic.api"])
+        self.with_rules(transparent, allow)
+        status, report = self.cli()
+        self.assertEqual(status, 1)
+        allowed, forbidden = report["boundary_rules"]
+        self.assertEqual(allowed["status"], "no-observed-path")
+        self.assertEqual(allowed["allow_via"], ["clinic.api"])
+        self.assertEqual([(e["source"], e["target"]) for e in forbidden["witness"]],
+                         [("clinic.domain", "clinic.api"), ("clinic.api", "clinic.db")])
+        self.assertNotIn("allow_via", forbidden)
+        self.with_rules(allow)
+        self.assertEqual(self.cli()[0], 0)
+        self.assertIn("allowed via: clinic.api", self.cli("text")[1])
+
+    def test_bypass_longer_than_allowed_path_is_reported_with_locations(self):
+        self.put("clinic/domain.py", "import clinic.api\nimport clinic.entry\n")
+        self.put("clinic/api.py", "import clinic.db\n")
+        self.put("clinic/entry.py", "def connect():\n    import clinic.helper\n")
+        self.put("clinic/helper.py", "import clinic.entry\nimport clinic.db\n")
+        self.put("clinic/db.py")
+        self.with_rules(rule("eager", mode="transitive", phase="module-scope", allow_via=["clinic.api"]),
+                        rule("lazy-too", mode="transitive", allow_via=["clinic.api"]))
+        status, report = self.cli()
+        self.assertEqual(status, 1)
+        eager, lazy = report["boundary_rules"]
+        self.assertEqual(eager["status"], "no-observed-path")
+        self.assertEqual(lazy["status"], "violation")
+        self.assertEqual([(e["source"], e["target"], e["line"], e["phase"]) for e in lazy["witness"]],
+                         [("clinic.domain", "clinic.entry", 2, "module-scope"),
+                          ("clinic.entry", "clinic.helper", 2, "function-local"),
+                          ("clinic.helper", "clinic.db", 2, "module-scope")])
+
+    def test_allowed_gateway_does_not_allow_its_submodule_or_direct_dependency(self):
+        self.put("clinic/domain.py", "import clinic.api.private\nimport clinic.db\n")
+        self.put("clinic/api/__init__.py")
+        self.put("clinic/api/private.py", "import clinic.db\n")
+        self.put("clinic/db.py")
+        self.with_rules(rule(mode="transitive", allow_via=["clinic.api"]))
+        status, data = self.cli()
+        self.assertEqual(status, 1)
+        self.assertEqual([edge["target"] for edge in data["boundary_rules"][0]["witness"]], ["clinic.db"])
+        self.put("clinic/domain.py", "import clinic.api.private\n")
+        status, data = self.cli()
+        self.assertEqual(status, 1)
+        self.assertEqual([edge["target"] for edge in data["boundary_rules"][0]["witness"]],
+                         ["clinic.api.private", "clinic.db"])
+
+    def test_any_one_listed_gateway_suffices_and_other_diagnostics_unchanged(self):
+        self.put("clinic/domain.py", "import clinic.primary\nimport clinic.secondary\n")
+        self.put("clinic/primary.py", "import clinic.db\n")
+        self.put("clinic/secondary.py", "import clinic.db\n")
+        self.put("clinic/db.py", "def local():\n    import clinic.domain\n")
+        default = architecture_report(self.root)
+        self.with_rules(rule(mode="transitive", allow_via=["clinic.secondary", "clinic.primary"]))
+        status, report = self.cli()
+        self.assertEqual(status, 0)
+        self.assertEqual(report["boundary_rules"][0]["allow_via"], ["clinic.primary", "clinic.secondary"])
+        self.assertEqual(report["boundary_rules"][0]["status"], "no-observed-path")
+        for key in ("edges", "cycles", "coupling", "reachability"):
+            self.assertEqual(report[key], default[key])
+
+    def test_missing_or_ambiguous_gateway_is_not_silently_waived(self):
+        self.put("clinic/domain.py", "import clinic.db\n")
+        self.put("clinic/db.py")
+        self.with_rules(rule(mode="transitive", allow_via=["clinic.api"]))
+        for duplicate in (False, True):
+            with self.subTest(duplicate=duplicate):
+                if duplicate:
+                    self.put("clinic/api.py")
+                    self.put("src/clinic/api.py")
+                status, report = self.cli()
+                self.assertEqual(status, 2)
+                self.assertFalse(report["complete"])
+                self.assertEqual(report["boundary_rules"][0]["status"], "not-evaluated")
+                self.assertTrue(any("allow_via gateway" in e["message"] for e in report["errors"]))
+
+    def test_gateway_requires_transitive_and_disjoint_exact_names(self):
+        for kwargs in ({"allow_via": ["clinic.api"]},
+                       {"mode": "transitive", "allow_via": "clinic.api"},
+                       {"mode": "transitive", "allow_via": []},
+                       {"mode": "transitive", "allow_via": ["clinic.api", "clinic.api"]},
+                       {"mode": "transitive", "allow_via": ["clinic.*"]},
+                       {"mode": "transitive", "allow_via": ["clinic.db"]},
+                       {"mode": "transitive", "allow_via": ["clinic.domain.child"]},
+                       {"mode": "transitive", "allow_via": [f"clinic.g{i}" for i in range(17)]}):
+            with self.subTest(kwargs=kwargs):
+                self.with_rules(rule(**kwargs))
+                self.assertEqual(self.cli()[0], 2)
+
     def test_regular_bounded_policy_only(self):
         self.policy.write_bytes(b"#" * (MAX_BYTES + 1))
         with self.assertRaisesRegex(ValueError, "exceeds"):

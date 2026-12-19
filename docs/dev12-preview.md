@@ -280,3 +280,20 @@ four concrete summaries, without parsing errors or exploration limits. Both
 wall time (roughly 0.21 s vs 0.17 s) and RSS (23.2 vs 23.4 MiB) stayed inside
 the matched smoke threshold. This small, noisy resource sample does not
 establish a speedup or a precision result on the whole application.
+
+## Bounded snapshots for cycles with changing stores
+
+For a statically recognized tail corridor, the object preview can compare the
+abstract values in at most 32 existing list/dict slots at two occurrences of the
+same call context. The intervening writes can change values. The proof checks
+the entire affected footprint before cutting; two definite aliases share one
+slot identity rather than pretending to be independent objects. A cut does
+not add a return edge or assert that the call terminates. The modeled writes
+use bounded builtin literals only. An ambiguous reference, unknown key,
+unmodeled effect or unmatched snapshot prevents a cut.
+
+Non-singleton literal contents do not prove Python object identity. Separate
+finite, first-party runtime oracles compare return types, allocation identities
+and final container contents with static evidence. An intentionally divergent
+fixture is parsed only, never executed. This is still not a general mutable heap
+fixed point or a framework completeness claim.

@@ -66,7 +66,7 @@ class ObjectSlotRecursionTests(unittest.TestCase):
         self.assertEqual(rows["probe"]["return_types"], ["bool"])
         self.assertEqual(rows["probe"]["limit_reasons"], [])
 
-    def test_alternating_writes_are_not_treated_as_idempotent(self):
+    def test_alternating_writes_keep_only_normal_return_effect(self):
         rows = analyze("""
             def left(x, state):
                 state[0] = True
@@ -79,8 +79,8 @@ class ObjectSlotRecursionTests(unittest.TestCase):
             def probe(x):
                 return left(x, [0])[0]
         """)
-        self.assertIsNone(rows["probe"]["return_types"])
-        self.assertEqual(rows["probe"]["limit_reasons"], ["call-depth"])
+        self.assertEqual(rows["probe"]["return_types"], ["bool"])
+        self.assertEqual(rows["probe"]["limit_reasons"], [])
 
     def test_new_and_ambiguous_slots_remain_outside_the_certificate(self):
         for body in (
@@ -102,7 +102,7 @@ class ObjectSlotRecursionTests(unittest.TestCase):
                 """)
                 self.assertIsNone(rows["probe"]["return_types"])
 
-    def test_dedicated_unaliased_guard_rejects_same_ref_in_two_parameters(self):
+    def test_same_ref_in_two_parameters_preserves_the_shared_store(self):
         rows = analyze("""
             def repeat(stop, state, alias):
                 state[0] = None
@@ -113,5 +113,5 @@ class ObjectSlotRecursionTests(unittest.TestCase):
                 state = [0]
                 return repeat(stop, state, state)[0]
         """)
-        self.assertIsNone(rows["probe"]["return_types"])
-        self.assertEqual(rows["probe"]["limit_reasons"], ["call-depth"])
+        self.assertEqual(rows["probe"]["return_types"], ["NoneType"])
+        self.assertEqual(rows["probe"]["limit_reasons"], [])

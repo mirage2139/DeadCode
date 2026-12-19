@@ -55,7 +55,8 @@ def main(args):
             print(f"  Layer violation {json.dumps(edge['path'])}:{edge['line']}: "
                   f"{edge['source']} -> {edge['target']} ({edge['phase']})")
         for rule in report["boundary_rules"]:
-            print(f"  Boundary {rule['id']}: {rule['status']} ({rule['mode']}, {rule['phase']})")
+            via = "; allowed via: " + ", ".join(rule["allow_via"]) if "allow_via" in rule else ""
+            print(f"  Boundary {rule['id']}: {rule['status']} ({rule['mode']}, {rule['phase']}{via})")
             for edge in rule["witness"]:
                 print(f"    {edge['source']} -> {edge['target']} at "
                       f"{json.dumps(edge['path'])}:{edge['line']} ({edge['phase']})")

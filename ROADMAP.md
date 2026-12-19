@@ -148,6 +148,9 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
 - [x] Prove bounded recursive singleton-slot idempotence for precise existing
   list/dict slots; retain limits for uncertain aliases, changed slots and
   unsupported effects. Compare matched local resource profiles.
+- [x] Compare bounded recursive heap snapshots across a proven literal-store
+  footprint; check finite effects, exact aliases, and abstention against
+  independent first-party CPython oracles.
 
 ## dev13 — Architecture intelligence (preview)
 
@@ -161,6 +164,9 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
   with located witnesses and checks against representative project layouts.
 - [x] Support explicit disjoint import roots and test located dependency
   witnesses and absence controls on pinned packaging and PyYAML sources.
+- [x] Support exact sanctioned gateways for transitive rules and detect bypasses;
+  exercise independent positive and negative policy witnesses on pinned Click,
+  packaging, PyYAML and representative source-root arrangements.
 - [ ] Broaden coverage across project conventions and refine dependency policies.
   Preview does not release dev13.
 

@@ -11,10 +11,11 @@ from .resolution import module_name, global_bindings, lexical_nodes
 from .points import index_classes, qualified
 from .heap_flow import Program, run as run_cfg
 from .heap_exceptions import EXCEPTION_BUILTINS
-from .heap_recursion import direct_tail_plan
+from .heap_recursion import SLOT_LITERAL_TYPES, direct_tail_plan
 
 MAX_FIELDS = 32
 MAX_CACHED_CFGS = 64
+MAX_RECURSIVE_HEAP_SLOTS = 32
 CONTAINER_BUILTINS = frozenset({"len", "range", "tuple"})
 OBJECT_BUILTINS = CONTAINER_BUILTINS | EXCEPTION_BUILTINS
 
@@ -58,6 +59,13 @@ def identities(value):
     if isinstance(value, MayRef):
         return value.identities
     return frozenset()
+
+
+def identity_scalar(value):
+    """Erase value-only literals before asking the scalar domain about identity."""
+    if value.literal is not None and value.literal[0] not in {"NoneType", "bool"}:
+        return Value(value.types)
+    return value
 
 
 def join_values(outcomes):
@@ -416,6 +424,8 @@ class ObjectAnalysis:
                 if left == UNKNOWN or right == UNKNOWN or a or b:
                     # Identity comparison itself never calls user-defined equality.
                     return known("bool")
+                return compare(node.ops[0], identity_scalar(heap.scalar(left)),
+                               identity_scalar(heap.scalar(right)))
             if identities(left) or identities(right) or left==UNKNOWN or right==UNKNOWN:
                 return self.unknown_effect(heap)
             return compare(node.ops[0],heap.scalar(left),heap.scalar(right))
@@ -597,54 +607,76 @@ class ObjectAnalysis:
     def proven_tail_site(self, fn, node):
         return fn is not None and node is not None and id(node) in self.tail_plan(fn).calls
 
-    def stable_tail_stores(self, frame, stores, exit_heap):
-        if not stores:
-            return True
-        refs = Counter()
-        for value in frame.env.values():
-            self.tick()
-            for ident in identities(value):
-                self.tick()
-                refs[ident] += 1
-        for store in stores:
-            self.tick()
-            receiver = frame.env[store.receiver]
-            if not isinstance(receiver, Ref) or refs[receiver.identity] != 1:
-                return False
-            # Verify the same exact, existing slot at entry and at the repeated
-            # context. Only True/False/None guarantee equal runtime identity.
-            for heap in (frame.entry_heap, exit_heap):
-                record = heap.objects.get(receiver.identity)
-                if record is None or not record.precise:
-                    return False
-                key = store.key
-                if record.kind == "dict":
-                    value = record.fields.get(key, UNKNOWN)
-                elif (record.kind == "list" and record.items is not None
-                      and type(key) in (int, bool) and -len(record.items) <= key < len(record.items)):
-                    value = record.items[key]
-                else:
-                    return False
-                if value != store.value:
-                    return False
-        return True
+    @staticmethod
+    def tail_slot(frame, store):
+        receiver = frame.env[store.receiver]
+        if not isinstance(receiver, Ref):
+            return None
+        record = frame.entry_heap.objects.get(receiver.identity)
+        if record is None or not record.precise:
+            return None
+        key = store.key
+        if record.kind == "dict" and key in record.fields:
+            return receiver.identity, record.kind, key
+        if (record.kind == "list" and record.items is not None
+                and type(key) in (int, bool) and -len(record.items) <= key < len(record.items)):
+            return receiver.identity, record.kind, int(key) % len(record.items)
+        return None
+
+    @staticmethod
+    def projected_tail_value(heap, location):
+        ident, kind, key = location
+        record = heap.objects.get(ident)
+        if record is None or not record.precise or record.kind != kind:
+            return None
+        if kind == "dict":
+            value = record.fields.get(key)
+        elif record.items is not None and key < len(record.items):
+            value = record.items[key]
+        else:
+            return None
+        # This is scalar state equality, not Python object identity. Ref and
+        # MayRef never enter the projection; scalar `is` in the ordinary
+        # evaluator only decides singleton or disjoint-exact-type cases.
+        if isinstance(value, Value) and value.literal is not None and value.literal[0] in SLOT_LITERAL_TYPES:
+            return value.literal
+        return None
 
     def tail_cycle(self, key, env, heap, node):
-        # A repeated abstract context contributes no new normal exit if every
-        # edge is a direct tail call, with all stores proved idempotent. Normal
-        # exits of these contexts stay on the ordinary CFG worklists.
+        # The corridor grammar allows no heap effect outside its explicit slot
+        # footprint. An exact receiver makes the address stable even if two
+        # names must alias. We compare all affected locations at the endpoints,
+        # not just the current frame's stores or the slot types.
         for start in reversed(self.active_frames.get(key, ())):
             self.tick()
-            if self.frames[start].env != env:
+            first = self.frames[start]
+            if first.env != env:
                 continue
+            slots = {}
             for index in range(start, len(self.frames)):
                 self.tick()
                 frame = self.frames[index]
                 site = self.frames[index + 1].site if index + 1 < len(self.frames) else node
                 plan = self.tail_plan(frame.fn)
-                if id(site) not in plan.calls or not self.stable_tail_stores(frame, plan.stores, heap):
+                if id(site) not in plan.calls:
                     return False
-            return True
+                for store in plan.stores:
+                    self.tick()
+                    location = self.tail_slot(frame, store)
+                    if location is None:
+                        return False
+                    slots[location] = None
+                    if len(slots) > MAX_RECURSIVE_HEAP_SLOTS:
+                        self.limit("recursive-heap-slots")
+            for location in slots:
+                self.tick()
+                before = self.projected_tail_value(first.entry_heap, location)
+                if before is None or before != self.projected_tail_value(heap, location):
+                    break
+            else:
+                return True
+            # A different intermediate snapshot does not rule out a finite
+            # cycle back to an earlier state of the same arguments.
         return False
 
     def call(self,key,args,kwargs,heap,depth,caller=None,node=None):

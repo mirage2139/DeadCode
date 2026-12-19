@@ -207,7 +207,7 @@ class RecursiveHeapMetamorphicTests(unittest.TestCase):
                 self.assertEqual(rows["observe"]["return_types"], after)
                 self.assertEqual(rows["observe"]["limit_reasons"], [])
 
-    def test_mutual_corridor_with_changing_values_stays_opaque(self):
+    def test_mutual_corridor_with_recurring_values_keeps_allocation(self):
         rows, _ = analyze("""
             def first(stop, packet):
                 packet[0] = True
@@ -224,10 +224,11 @@ class RecursiveHeapMetamorphicTests(unittest.TestCase):
             def probe(stop):
                 return first(stop, ['old'])
         """)
-        assert_opaque(self, rows["probe"])
-        self.assertTrue(rows["probe"]["limit_reasons"])
+        self.assertEqual(rows["probe"]["return_types"], ["list"])
+        self.assertEqual(len(rows["probe"]["return_sites"]), 1)
+        self.assertEqual(rows["probe"]["limit_reasons"], [])
 
-    def test_same_object_in_two_recursive_slots_is_not_treated_as_unaliased(self):
+    def test_same_object_in_two_recursive_slots_preserves_allocation(self):
         rows, _ = analyze("""
             def relay(stop, left, right):
                 left[0] = True
@@ -239,8 +240,9 @@ class RecursiveHeapMetamorphicTests(unittest.TestCase):
                 packet = ['old']
                 return relay(stop, packet, packet)
         """)
-        assert_opaque(self, rows["probe"])
-        self.assertTrue(rows["probe"]["limit_reasons"])
+        self.assertEqual(rows["probe"]["return_types"], ["list"])
+        self.assertEqual(len(rows["probe"]["return_sites"]), 1)
+        self.assertEqual(rows["probe"]["limit_reasons"], [])
 
     def test_unknown_slot_and_unmodeled_mutator_stay_opaque(self):
         template = """

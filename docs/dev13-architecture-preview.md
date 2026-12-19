@@ -98,6 +98,19 @@ observed path is **not** a pass. At most 64 rules and 64 KiB of policy text
 are accepted. Input is declarative TOML only; the scanner does not load the
 target's Python modules or execute callbacks.
 
+A transitive boundary can permit access through explicitly named adapter
+modules using `allow_via`. For example, append
+`allow_via = ["clinic.storage_api"]` to the transitive rule above. The rule
+reports the shortest path that **does not** pass through any listed gateway.
+The check does not stop after seeing a permitted path: an independent
+bypass, including a direct import, still fails. Gateway names are exact,
+not prefixes (allowing `clinic.storage_api` does not allow
+`clinic.storage_api.private`), at most 16 distinct modules, each indexed
+unambiguously and outside the rule's source and target. Missing or invalid
+gateways fail with exit 2. JSON includes `allow_via` only for rules that
+declare it. The exception changes only that rule, never the underlying graph,
+layer checks, cycle evidence or reachability.
+
 ### Explicit import directories in a multi-package repository
 
 If the repository contains independent services or packages, name the
@@ -124,13 +137,16 @@ are incomplete evidence, not resolved by inventing a search order.
 This is not a model of runtime `sys.path`, package `__path__` mutations,
 extension-module imports, editable install hooks or generated files.
 
-Optional independent sample: after installing the project (and wheel
-versions `packaging==26.4`, `PyYAML==6.0.3`), run
-`python benchmarks/architecture_external_sample.py`. No package modules
-are imported for the sample; it takes wheel-RECORD-checked Python files from both
-installed distributions, arranges them in two import roots and checks five
-hand-verified expectations. The recorded scope is 39 modules and 91 located
-import sites: two positive paths and three absence controls. In particular,
-`yaml.loader` has no direct edge to `yaml.tokens`, but a transitive path
-through `yaml.parser` is reported. The policy is a test of selected static
-paths, not a claim about either upstream project's dependency standards.
+Optional independent sample: after installing the project and wheel
+versions `packaging==26.4`, `PyYAML==6.0.3`, and `click==8.4.2`, run
+`python benchmarks/architecture_external_sample.py`. No target modules are
+imported: the sample checks file bytes against installed wheel RECORD digests,
+places the Python files in three independent import roots and checks eight
+hand-verified expectations. The recorded scope is 56 modules and 295
+located import sites, with four positive and four negative controls. In
+particular, `yaml.loader` has no direct edge to `yaml.tokens`, but has a
+transitive path through `yaml.parser`. The real Click path from
+`click._textwrap` to `click._winconsole` is allowed through `click._compat`;
+allowing `click._textwrap` does not hide `click.formatting`'s direct import
+of `click._compat`. These are sample contracts, not claims about the upstream
+projects' own policy or runtime import behaviors.

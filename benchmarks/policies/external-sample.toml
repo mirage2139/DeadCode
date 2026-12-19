@@ -28,3 +28,23 @@ id = "yaml-tokens-independent-of-loader"
 source = "yaml.tokens"
 target = "yaml.loader"
 mode = "transitive"
+
+[[forbid]]
+id = "click-textwrap-uses-platform-console"
+source = "click._textwrap"
+target = "click._winconsole"
+mode = "transitive"
+
+[[forbid]]
+id = "click-textwrap-via-platform-compatibility"
+source = "click._textwrap"
+target = "click._winconsole"
+mode = "transitive"
+allow_via = ["click._compat"]
+
+[[forbid]]
+id = "click-formatter-bypasses-textwrap"
+source = "click.formatting"
+target = "click._compat"
+mode = "transitive"
+allow_via = ["click._textwrap"]

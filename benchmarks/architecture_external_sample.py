@@ -14,6 +14,7 @@ POLICY = Path(__file__).with_name("policies") / "external-sample.toml"
 PACKAGES = (
     ("packaging", "26.4", "packaging", "components/package-tool/src"),
     ("PyYAML", "6.0.3", "yaml", "libs/yaml-runtime/python"),
+    ("click", "8.4.2", "click", "tools/commands"),
 )
 # Hand-inspected package sources; these are synthetic forbidden dependencies
 # used to test observations, not claims the original projects prohibit them.
@@ -28,6 +29,14 @@ EXPECTED = {
         ("yaml.parser", "yaml.tokens", "from .tokens import *"),
     ],
     "yaml-tokens-independent-of-loader": [],
+    "click-textwrap-uses-platform-console": [
+        ("click._textwrap", "click._compat", "from ._compat import "),
+        ("click._compat", "click._winconsole", "from ._winconsole import "),
+    ],
+    "click-textwrap-via-platform-compatibility": [],
+    "click-formatter-bypasses-textwrap": [
+        ("click.formatting", "click._compat", "from ._compat import "),
+    ],
 }
 
 

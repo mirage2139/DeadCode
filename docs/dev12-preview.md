@@ -159,3 +159,30 @@ python benchmarks/astroid_cpython_sample.py /path/to/cpython/Lib/colorsys.py --s
 Strict mode checks for changes to the committed measurements, including the
 known difference. The CI comparison fetches only the pinned file and its
 parent paths; normal scans and packaged CLI commands make no such request.
+
+
+## Finite object loops and local function forwarding
+
+The heap CFG now models `for` over a precise tuple, a bounded literal string
+or byte string, and a directly-called unshadowed builtin `range`. The bound is
+32 items; the step/branch/call limits also apply. The iterator expression is
+analyzed once per entry, while values written by modeled functions are carried
+through each iteration and the normal, continue, break, or else edges. A mutable
+or unknown iterator stays opaque rather than being frozen into an incorrect
+snapshot.
+
+Direct plain project functions and unambiguous imports can be stored in a local
+variable or passed to another modeled function. Calling that known alias carries
+the same abstract receiver and effects back to the caller. Unknown, decorated,
+or ambiguously resolved callables remain opaque; this is not support for
+arbitrary closures, monkey patching, or a recursive heap fixed point. Static
+results remain evidence, never authority to suppress findings.
+
+On the same Git-blob-verified Python snapshot of fin (191 files at
+`f75a94e3caa6d4666937061bc7d722b6df22d54f`), this increment retained zero
+parse errors and reported concrete return types for 46 of 805 indexed functions
+(previously 45). Three interleaved local Python 3.12.16 runs per version, with
+budget 100,000 and depth 10, had medians of 2.85 s before and 2.77 s after,
+roughly 236 MiB peak RSS in both. Branch and call-depth limits were still
+observed. These are aggregate smoke results; they do not establish precision
+on the private code or verify CI on other platforms.

@@ -1,0 +1,3 @@
+# Preserve exact upstream fixture bytes even on autocrlf worktrees.
+*.py.txt -text
+LICENSE.* -text

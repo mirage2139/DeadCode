@@ -119,9 +119,38 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
   until independently verified.
 - [x] Run Astroid reference over both deterministic matrices (1229 cases);
   retain normalized reference digest, scores and explicit differences.
-- [x] Record a pinned 12-module fin performance smoke test, without executing
-  target source; full repository and ground-truth accuracy remain open.
+- [x] Record a pinned fin performance smoke test on all 191 Python files at
+  `f75a94e` without executing target source. This checks resource use and parse
+  coverage, not ground-truth accuracy.
 - [x] Drive bounded heap transfers over the statement CFG with per-path identity refinement;
   expose observed edges in the SDK/CLI and compare independent scalar and heap return evidence.
 - [x] Extend the pinned Astroid comparison to the unchanged CPython 3.12.0 colorsys module
   (5/6 native, 6/6 Astroid on documented return types). Broad external parity remains open.
+- [x] Carry points-to heap state through bounded immutable `for` iterations, and through
+  interprocedural calls via statically known plain function aliases and parameters.
+  Retain limits and unknown effects for unsupported iterators and callbacks.
+
+- [x] Add an independent, complete top-level-function sample of unchanged Click
+  and boltons modules with an explicit reference oracle; retain unknowns
+  and disagreements in the committed report. This does not close parity.
+
+## dev13 — Architecture intelligence (preview)
+
+- [x] Add an opt-in module graph with located import sites, cycle components
+  and configurable direct dependency direction rules.
+- [x] Separate module-scope observations from function-local imports; preserve
+  incomplete status for ambiguous modules and unreadable source.
+- [ ] Extend repository policies, dependency boundaries and regression coverage
+  across representative projects. Preview does not release dev13.
+
+## dev14 — GhostTrace runtime evidence (preview)
+
+- [x] Passively import bounded first-party coverage artifacts and, on explicit
+  same-checkout assertion, annotate locations in an existing static report.
+- [x] Keep missing, excluded and unknown observations distinct; leave static
+  findings and severity unchanged.
+- [ ] Add robust revision alignment and further workload evidence / supported
+  tracing backends. Preview does not release dev14.
+
+The milestone versions continue to follow the checks above. No later numbered
+milestone is defined by this roadmap.

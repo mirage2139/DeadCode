@@ -15,14 +15,38 @@ from .flow import Builder
 class Program:
     blocks: list
     edges: dict
+    iterable_headers: dict
+    break_headers: dict
 
     @classmethod
     def from_function(cls, fn):
         graph = Builder(fn.source.path, fn.key, fn.node).build()
         edges = {block.id: [] for block in graph.blocks}
+        iterable_headers = {}
         for start, end, label in graph.edges:
             edges[start].append((label, end))
-        return cls(graph.blocks, edges)
+            if label == "iterate":
+                iterable_headers[end] = start
+        break_headers = {}
+        if any(isinstance(block.ast_node, ast.Break) for block in graph.blocks):
+            headers = {id(block.ast_node): block.id for block in graph.blocks
+                       if isinstance(block.ast_node, (ast.For, ast.While))
+                       and block.kind != "loop-bind"}
+
+            def find_breaks(body, owner=None):
+                for stmt in body:
+                    if isinstance(stmt, ast.Break):
+                        break_headers[id(stmt)] = owner
+                    elif isinstance(stmt, (ast.For, ast.While)):
+                        find_breaks(stmt.body, headers[id(stmt)])
+                        # An else suite is already outside the loop it belongs to.
+                        find_breaks(stmt.orelse, owner)
+                    elif isinstance(stmt, ast.If):
+                        find_breaks(stmt.body, owner)
+                        find_breaks(stmt.orelse, owner)
+
+            find_breaks(fn.node.body)
+        return cls(graph.blocks, edges, iterable_headers, break_headers)
 
 
 def run(analysis, program, env, heap, fn, depth):
@@ -31,7 +55,7 @@ def run(analysis, program, env, heap, fn, depth):
     outcomes = []
     observe = analysis.observe if analysis.flow_edges is not None else None
     while pending:
-        block_id, env, heap, visits = pending.pop()
+        block_id, env, heap, loops = pending.pop()
         block = program.blocks[block_id]
         if block_id == 1:  # implicit normal return
             outcomes.append((constant(None), heap))
@@ -54,10 +78,9 @@ def run(analysis, program, env, heap, fn, depth):
             cond = truth(heap.scalar(analysis.expr(node.test, env, heap, fn, depth)))
             if isinstance(node, ast.While):
                 # Allow the final false test after exactly 32 body executions.
-                seen = visits.get(block_id, 0)
+                seen = loops.get(block_id, 0)
                 if cond is not False and seen >= 32:
                     analysis.limit("loop-iterations")
-                visits = {**visits, block_id: seen + 1}
             candidates = [(label, dest) for label, dest in edges
                           if label in ("true", "false") and (cond is None or (label == "true") is cond)]
             if len(candidates) > 1:
@@ -73,9 +96,48 @@ def run(analysis, program, env, heap, fn, depth):
                     narrowed = env.copy()
                 if observe:
                     observe(fn.key, block, program.blocks[dest], label)
-                pending.append((dest, narrowed, heap.clone() if has_sibling else heap, visits))
+                next_loops = loops
+                if isinstance(node, ast.While):
+                    next_loops = loops.copy()
+                    if label == "true":
+                        next_loops[block_id] = seen + 1
+                    else:
+                        next_loops.pop(block_id, None)
+                pending.append((dest, narrowed, heap.clone() if has_sibling else heap, next_loops))
             continue
-        elif isinstance(node, (ast.Break, ast.Continue, ast.Pass)):
+        elif isinstance(node, ast.For):
+            if block.kind == "loop-bind":
+                header = program.iterable_headers[block_id]
+                items, index = loops[header]
+                if not analysis.assign(node.target, items[index], env, heap, fn, depth):
+                    outcomes.append((UNKNOWN, heap))
+                    continue
+                loops = {**loops, header: (items, index + 1)}
+            else:
+                cursor = loops.get(block_id)
+                if cursor is None:
+                    items = analysis.finite_iterable(node.iter, env, heap, fn, depth)
+                    if items is None:
+                        outcomes.append((analysis.unknown_effect(heap), heap))
+                        continue
+                    cursor = items, 0
+                label = "iterate" if cursor[1] < len(cursor[0]) else "exhausted"
+                loops = loops.copy()
+                if label == "iterate":
+                    loops[block_id] = cursor
+                else:
+                    loops.pop(block_id, None)
+                dest = next(dest for edge, dest in edges if edge == label)
+                if observe:
+                    observe(fn.key, block, program.blocks[dest], label)
+                pending.append((dest, env, heap, loops))
+                continue
+        elif isinstance(node, ast.Break):
+            header = program.break_headers.get(id(node))
+            if header in loops:
+                loops = loops.copy()
+                del loops[header]
+        elif isinstance(node, (ast.Continue, ast.Pass)):
             pass
         elif isinstance(node, ast.Expr):
             analysis.expr(node.value, env, heap, fn, depth)
@@ -95,5 +157,5 @@ def run(analysis, program, env, heap, fn, depth):
         label, dest = edges[0]
         if observe:
             observe(fn.key, block, program.blocks[dest], label)
-        pending.append((dest, env, heap, visits))
+        pending.append((dest, env, heap, loops))
     return outcomes

@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "astroid_version": "4.4.1",
+  "total": 9,
+  "native": {
+    "exact": 0,
+    "unknown": 9,
+    "disagreement": 0
+  },
+  "astroid": {
+    "exact": 6,
+    "unknown": 3,
+    "disagreement": 0
+  },
+  "samples": [
+    {
+      "file": "formatting.py",
+      "source": "https://github.com/pallets/click/blob/934813e4d421071a1b3db3973c02fe2721359a6e/src/click/formatting.py",
+      "sha256": "16b7f4fb95b7dfe968c98fe2f6aaf05d1f3e4939d6de6e60bf2c4b554772c729",
+      "rows": [
+        {
+          "function": "measure_table",
+          "lines": [
+            12,
+            19
+          ],
+          "expected": "tuple",
+          "native": null,
+          "native_listed": true,
+          "astroid": [
+            "tuple"
+          ]
+        },
+        {
+          "function": "iter_rows",
+          "lines": [
+            22,
+            26
+          ],
+          "expected": "generator",
+          "native": null,
+          "native_listed": false,
+          "astroid": [
+            "generator"
+          ]
+        },
+        {
+          "function": "wrap_text",
+          "lines": [
+            29,
+            99
+          ],
+          "expected": "str",
+          "native": null,
+          "native_listed": true,
+          "astroid": null
+        },
+        {
+          "function": "join_options",
+          "lines": [
+            283,
+            301
+          ],
+          "expected": "tuple",
+          "native": null,
+          "native_listed": true,
+          "astroid": [
+            "tuple"
+          ]
+        }
+      ],
+      "native_limits": []
+    },
+    {
+      "file": "formatutils.py",
+      "source": "https://github.com/mahmoud/boltons/blob/5aed99eb066f563fbad2231498492df8403a643d/boltons/formatutils.py",
+      "sha256": "15c7963d5c97b11ec7a419e9e4aec7c20ca765bcf701306510c9c57c7eaeb1a4",
+      "rows": [
+        {
+          "function": "construct_format_field_str",
+          "lines": [
+            82,
+            96
+          ],
+          "expected": "str",
+          "native": null,
+          "native_listed": true,
+          "astroid": null
+        },
+        {
+          "function": "split_format_str",
+          "lines": [
+            99,
+            112
+          ],
+          "expected": "list",
+          "native": null,
+          "native_listed": true,
+          "astroid": [
+            "list"
+          ]
+        },
+        {
+          "function": "infer_positional_format_args",
+          "lines": [
+            115,
+            137
+          ],
+          "expected": "str",
+          "native": null,
+          "native_listed": true,
+          "astroid": null
+        },
+        {
+          "function": "get_format_args",
+          "lines": [
+            148,
+            192
+          ],
+          "expected": "tuple",
+          "native": null,
+          "native_listed": true,
+          "astroid": [
+            "tuple"
+          ]
+        },
+        {
+          "function": "tokenize_format_str",
+          "lines": [
+            195,
+            212
+          ],
+          "expected": "list",
+          "native": null,
+          "native_listed": true,
+          "astroid": [
+            "list"
+          ]
+        }
+      ],
+      "native_limits": []
+    }
+  ]
+}

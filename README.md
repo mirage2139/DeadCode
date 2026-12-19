@@ -29,10 +29,25 @@ The existing `deadcode-suite` command, `deadcode_suite` import, and `[tool.deadc
 Install the Python tool in an environment available to Codex, then ask Codex:
 
 ```
-$skill-installer install https://github.com/mirage2139/DeadCode/tree/main/src/flowtrellis/skills/flowtrellis
+$skill-installer install https://github.com/mirage2139/flowtrellis-skill/tree/main/skills/flowtrellis
 ```
 
 For a repository-local install without GitHub access, run `flowtrellis skill-path` and copy the displayed directory to `.agents/skills/flowtrellis/` inside the chosen repository (keep any existing skill intact). The wheel includes the same skill; installing the wheel alone does not change Codex settings. If discovery has not refreshed, restart Codex. Try: **`$flowtrellis проверь этот Python-проект на неиспользуемый код и укажи строки`**. See [Codex agent skills](https://developers.openai.com/codex/skills/).
+
+## Experimental architecture and runtime evidence
+
+These opt-in previews are available from the source checkout. They don't
+change the default audit, the alpha distribution or the engine release gate.
+
+```sh
+flowtrellis architecture-preview . --format json
+flowtrellis ghosttrace --coverage-json artifacts/coverage.json
+```
+
+[Architecture preview](docs/dev13-architecture-preview.md) maps local imports,
+cycles and optionally layered architecture rules. [GhostTrace preview](docs/dev14-ghosttrace-preview.md)
+reads already collected first-party coverage; it never runs the target code,
+hooks a process or treats unobserved lines as dead code.
 
 ## Terminal interface
 

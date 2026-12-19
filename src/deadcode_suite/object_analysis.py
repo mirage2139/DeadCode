@@ -6,7 +6,7 @@ Python instances of target code. Unknown effects invalidate heap precision.
 import ast
 from dataclasses import dataclass, field
 from collections import Counter, OrderedDict
-from .abstract_values import Value, UNKNOWN, BOTTOM, known, constant, join_all, truth, binary, unary, compare
+from .abstract_values import Value, UNKNOWN, BOTTOM, MAX_ITEMS, known, constant, join_all, truth, binary, unary, compare
 from .resolution import module_name, global_bindings, lexical_nodes
 from .points import index_classes, qualified
 from .heap_flow import Program, run as run_cfg
@@ -23,6 +23,12 @@ class Ref:
 @dataclass(frozen=True)
 class MayRef:
     identities: frozenset
+
+
+@dataclass(frozen=True)
+class CallableRef:
+    """A statically resolved plain project function, not a Python callable."""
+    key: str
 
 
 def identities(value):
@@ -74,6 +80,8 @@ class Heap:
             record.precise = False
 
     def scalar(self, value):
+        if isinstance(value, CallableRef):
+            return known("function")
         if isinstance(value, Ref):
             record = self.objects.get(value.identity)
             return known(record.kind) if record is not None else UNKNOWN
@@ -247,10 +255,52 @@ class ObjectAnalysis:
             return value.literal[1]
         return _MISSING
 
+    def finite_iterable(self, node, env, heap, fn, depth):
+        """Freeze only proven built-in immutable iterables, once per entry."""
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == "range" and "range" in fn.builtins
+                and 1 <= len(node.args) <= 3 and not node.keywords
+                and not any(isinstance(a, ast.Starred) for a in node.args)):
+            self.tick()  # the modeled range call still consumes analysis budget
+            values = [heap.scalar(self.expr(a, env, heap, fn, depth)) for a in node.args]
+            if all(v.literal is not None and v.literal[0] in {"int", "bool"} for v in values):
+                try:
+                    items = range(*(v.literal[1] for v in values))
+                    if len(items) <= MAX_ITEMS:
+                        return tuple(constant(i) for i in items)
+                    self.limit("loop-iterations")
+                except OverflowError:
+                    self.limit("loop-iterations")
+                except ValueError:
+                    return None
+            return None
+        value = self.expr(node, env, heap, fn, depth)
+        record = heap.objects.get(value.identity) if isinstance(value, Ref) else None
+        if record and record.kind == "tuple" and record.precise and record.items is not None:
+            return tuple(record.items)
+        v = heap.scalar(value)
+        if v.literal is not None and v.literal[0] in {"str", "bytes"}:
+            if len(v.literal[1]) > MAX_ITEMS:
+                self.limit("loop-iterations")
+            return tuple(constant(i) for i in v.literal[1])
+        return None
+
+    def plain_function_ref(self, name, fn):
+        if name in fn.local_names:
+            return UNKNOWN
+        module, _, simple = fn.bindings.get(name, "").rpartition(".")
+        key = f"{module}:{simple}"
+        # This syntax only refers to plain direct functions, never bound methods.
+        callee = self.functions.get(key)
+        if callee is not None and callee.node in callee.source.tree.body:
+            return CallableRef(key)
+        return UNKNOWN
+
     def expr(self,node,env,heap,fn,depth):
         self.tick()
         if isinstance(node,ast.Constant): return constant(node.value)
-        if isinstance(node,ast.Name): return env.get(node.id,UNKNOWN)
+        if isinstance(node,ast.Name):
+            return env[node.id] if node.id in env else self.plain_function_ref(node.id, fn)
         if isinstance(node,(ast.List,ast.Tuple)):
             if len(node.elts)>MAX_FIELDS or any(isinstance(e,ast.Starred) for e in node.elts):
                 return self.unknown_effect(heap)
@@ -398,6 +448,10 @@ class ObjectAnalysis:
         if len(kwargs)!=len(node.keywords): return self.unknown_effect(heap)
         if identities(receiver):
             return self.invoke_method(receiver,node,args,kwargs,heap,fn,depth)
+        if isinstance(node.func, ast.Name):
+            alias = env.get(node.func.id)
+            if isinstance(alias, CallableRef):
+                return self.call(alias.key, args, kwargs, heap, depth+1, fn, node)
         if isinstance(node.func,ast.Name) and node.func.id=="len" and "len" in fn.builtins and len(args)==1 and not kwargs:
             value=args[0]
             record=heap.objects.get(value.identity) if isinstance(value,Ref) else None

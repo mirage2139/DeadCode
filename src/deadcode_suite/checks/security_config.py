@@ -46,7 +46,7 @@ def analyze(source, resolve):
 
     # Restrict settings checks to conventional Django settings modules.
     from pathlib import PurePosixPath
-    filename = PurePosixPath(source.path.replace("\\", "/"))
+    filename = PurePosixPath(str(source.path).replace("\\", "/"))
     is_settings = filename.name == "settings.py" or "settings" in filename.parts[:-1]
     if is_settings:
         settings = {
@@ -57,7 +57,7 @@ def analyze(source, resolve):
             "SECURE_SSL_REDIRECT": (False, "DC264", "low", "Application HTTPS redirect disabled; review proxy configuration."),
             "SECURE_HSTS_SECONDS": (0, "DC265", "low", "HSTS disabled at application level."),
         }
-        for node in source.tree.body:
+        for node in getattr(source, 'tree', ast.Module(body=[], type_ignores=[])).body:
             if not isinstance(node, (ast.Assign, ast.AnnAssign)):
                 continue
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]

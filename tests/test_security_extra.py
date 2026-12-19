@@ -12,7 +12,7 @@ class SecurityExtraTests(unittest.TestCase):
             if isinstance(node, ast.Attribute):
                 return resolve(node.value) + "." + node.attr
             return ""
-        return [f.rule for f in analyze(SimpleNamespace(nodes=list(ast.walk(tree)), path="fixture.py"), resolve)]
+        return [f.rule for f in analyze(SimpleNamespace(nodes=list(ast.walk(tree)), tree=tree, path="fixture.py"), resolve)]
 
     def test_unsafe_yaml(self):
         self.assertEqual(self.scan("yaml.load(data, Loader=yaml.UnsafeLoader)"), ["DC214"])

@@ -186,3 +186,49 @@ def analyze(source, resolve):
                 matches = isinstance(value, ast.Constant) and type(value.value) is type(expected) and value.value == expected
             if matches:
                 yield issue(rule, node, severity, message, 'Review deployment context and configure appropriate security controls.')
+
+        # Infrastructure SDK options (qualified calls only).
+        for rule, api, key, expected, severity, message in (
+            ("DC2760", "docker.models.containers.ContainerCollection.run", "privileged", True, "high", "Container runs with elevated privileges."),
+            ("DC2761", "docker.models.containers.ContainerCollection.run", "network_mode", "host", "medium", "Container shares host network namespace."),
+            ("DC2762", "docker.models.containers.ContainerCollection.run", "pid_mode", "host", "medium", "Container shares host PID namespace."),
+            ("DC2763", "docker.models.containers.ContainerCollection.run", "ipc_mode", "host", "medium", "Container shares host IPC namespace."),
+            ("DC2764", "docker.models.containers.ContainerCollection.run", "user", "root", "medium", "Container explicitly runs as root."),
+            ("DC2765", "docker.models.containers.ContainerCollection.run", "cap_add", ["ALL"], "high", "Container receives all Linux capabilities."),
+            ("DC2766", "docker.models.containers.ContainerCollection.run", "security_opt", ["seccomp=unconfined"], "high", "Container seccomp restrictions disabled."),
+            ("DC2767", "docker.models.containers.ContainerCollection.run", "security_opt", ["apparmor=unconfined"], "high", "Container AppArmor restrictions disabled."),
+            ("DC2768", "kubernetes.client.V1SecurityContext", "privileged", True, "high", "Kubernetes container privileged mode enabled."),
+            ("DC2769", "kubernetes.client.V1SecurityContext", "allow_privilege_escalation", True, "medium", "Container privilege escalation allowed."),
+            ("DC2770", "kubernetes.client.V1SecurityContext", "run_as_user", 0, "medium", "Container explicitly runs as UID zero."),
+            ("DC2771", "kubernetes.client.V1SecurityContext", "run_as_non_root", False, "low", "Non-root execution requirement disabled."),
+            ("DC2772", "kubernetes.client.V1PodSpec", "host_network", True, "medium", "Pod shares host network."),
+            ("DC2773", "kubernetes.client.V1PodSpec", "host_pid", True, "medium", "Pod shares host PID namespace."),
+            ("DC2774", "kubernetes.client.V1PodSpec", "host_ipc", True, "medium", "Pod shares host IPC namespace."),
+            ("DC2775", "kubernetes.client.V1PodSpec", "automount_service_account_token", True, "low", "Service account token explicitly mounted; review necessity."),
+            ("DC2776", "kubernetes.client.V1Capabilities", "add", ["ALL"], "high", "All Linux capabilities requested."),
+            ("DC2777", "kubernetes.client.V1SeccompProfile", "type", "Unconfined", "high", "Pod seccomp restrictions disabled."),
+            ("DC2778", "kubernetes.client.V1HostPathVolumeSource", "path", "/", "high", "Host root filesystem exposed as a volume."),
+            ("DC2779", "kubernetes.client.V1HostPathVolumeSource", "path", "/var/run/docker.sock", "high", "Docker daemon socket exposed as a volume."),
+            ("DC2781", "botocore.config.Config", "signature_version", "unsigned", "medium", "Unsigned AWS requests explicitly configured."),
+            ("DC2782", "boto3.client", "verify", False, "high", "AWS client certificate verification disabled."),
+            ("DC2783", "boto3.resource", "verify", False, "high", "AWS resource certificate verification disabled."),
+            ("DC2784", "pika.ConnectionParameters", "ssl_options", None, "low", "AMQP TLS options explicitly absent."),
+            ("DC2785", "ldap3.Server", "use_ssl", False, "low", "LDAP TLS not enabled at connection creation; review StartTLS."),
+            ("DC2786", "ldap3.Tls", "validate", 0, "high", "LDAP certificate verification disabled."),
+            ("DC2787", "elasticsearch.Elasticsearch", "verify_certs", False, "high", "Elasticsearch certificate verification disabled."),
+        ):
+            if name != api or key not in kw:
+                continue
+            value = kw[key]
+            if isinstance(expected, list):
+                matches = isinstance(value, (ast.List, ast.Tuple)) and all(any(isinstance(item, ast.Constant) and type(item.value) is type(want) and item.value == want for item in value.elts) for want in expected)
+            else:
+                matches = isinstance(value, ast.Constant) and type(value.value) is type(expected) and value.value == expected
+            if matches:
+                yield issue(rule, node, severity, message, 'Apply least privilege and verify the deployment security configuration.')
+    for node in source.nodes:
+        if isinstance(node, (ast.Assign, ast.AnnAssign)) and isinstance(node.value, ast.Constant) and node.value.value is False:
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            for target in targets:
+                if resolve(target) == 'kubernetes.client.Configuration.verify_ssl':
+                    yield issue('DC2780', node, 'high', 'Kubernetes API TLS verification disabled.', 'Enable TLS certificate verification.')

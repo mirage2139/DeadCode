@@ -164,3 +164,36 @@ These checks are literal or qualified-constant signals, not proof of exploitabil
 - DC2759 (low): onnxruntime.SessionOptions, enable_profiling — Profiling enabled; review sensitive model metadata and output location.
 
 These IDs represent API-specific checks, not distinct vulnerability classes. Some options are legitimate in context; low-severity signals require review. Qualified names and literal options only; instance resolution is not provided by this matrix.
+
+## Infrastructure SDK checks
+
+- DC2760 (high): docker.models.containers.ContainerCollection.run — Container runs with elevated privileges.
+- DC2761 (medium): docker.models.containers.ContainerCollection.run — Container shares host network namespace.
+- DC2762 (medium): docker.models.containers.ContainerCollection.run — Container shares host PID namespace.
+- DC2763 (medium): docker.models.containers.ContainerCollection.run — Container shares host IPC namespace.
+- DC2764 (medium): docker.models.containers.ContainerCollection.run — Container explicitly runs as root.
+- DC2765 (high): docker.models.containers.ContainerCollection.run — Container receives all Linux capabilities.
+- DC2766 (high): docker.models.containers.ContainerCollection.run — Container seccomp restrictions disabled.
+- DC2767 (high): docker.models.containers.ContainerCollection.run — Container AppArmor restrictions disabled.
+- DC2768 (high): kubernetes.client.V1SecurityContext — Kubernetes container privileged mode enabled.
+- DC2769 (medium): kubernetes.client.V1SecurityContext — Container privilege escalation allowed.
+- DC2770 (medium): kubernetes.client.V1SecurityContext — Container explicitly runs as UID zero.
+- DC2771 (low): kubernetes.client.V1SecurityContext — Non-root execution requirement disabled.
+- DC2772 (medium): kubernetes.client.V1PodSpec — Pod shares host network.
+- DC2773 (medium): kubernetes.client.V1PodSpec — Pod shares host PID namespace.
+- DC2774 (medium): kubernetes.client.V1PodSpec — Pod shares host IPC namespace.
+- DC2775 (low): kubernetes.client.V1PodSpec — Service account token explicitly mounted; review necessity.
+- DC2776 (high): kubernetes.client.V1Capabilities — All Linux capabilities requested.
+- DC2777 (high): kubernetes.client.V1SeccompProfile — Pod seccomp restrictions disabled.
+- DC2778 (high): kubernetes.client.V1HostPathVolumeSource — Host root filesystem exposed as a volume.
+- DC2779 (high): kubernetes.client.V1HostPathVolumeSource — Docker daemon socket exposed as a volume.
+- DC2780 (high): kubernetes.client.Configuration.verify_ssl — Kubernetes API TLS verification disabled.
+- DC2781 (medium): botocore.config.Config — Unsigned AWS requests explicitly configured.
+- DC2782 (high): boto3.client — AWS client certificate verification disabled.
+- DC2783 (high): boto3.resource — AWS resource certificate verification disabled.
+- DC2784 (low): pika.ConnectionParameters — AMQP TLS options explicitly absent.
+- DC2785 (low): ldap3.Server — LDAP TLS not enabled at connection creation; review StartTLS.
+- DC2786 (high): ldap3.Tls — LDAP certificate verification disabled.
+- DC2787 (high): elasticsearch.Elasticsearch — Elasticsearch certificate verification disabled.
+
+These are Python SDK checks, not YAML, Dockerfile or Terraform scanners. Qualified names and literal options only; ordinary instance aliases are not resolved. Some options are context-dependent. The cumulative target is 185 rule identifiers, not 185 unique vulnerability classes; full integration and CI verification remain required.

@@ -148,3 +148,39 @@ class SecurityConfigTests(unittest.TestCase):
                 self.assertEqual(self.scan(code), [expected])
         for code in ['pymongo.MongoClient(tlsInsecure=False)', 'docker.tls.TLSConfig(verify=True)', 'httpx.HTTPTransport(verify=True)', 'starlette.middleware.trustedhost.TrustedHostMiddleware(allowed_hosts=["example.org"])', 'transformers.AutoConfig.from_pretrained(path, trust_remote_code=False)']:
             self.assertEqual(self.scan(code), [])
+
+    def test_infrastructure_configuration_matrix(self):
+        for code, expected in [
+            ("docker.models.containers.ContainerCollection.run(privileged=True)", "DC2760"),
+            ("docker.models.containers.ContainerCollection.run(network_mode=\"host\")", "DC2761"),
+            ("docker.models.containers.ContainerCollection.run(pid_mode=\"host\")", "DC2762"),
+            ("docker.models.containers.ContainerCollection.run(ipc_mode=\"host\")", "DC2763"),
+            ("docker.models.containers.ContainerCollection.run(user=\"root\")", "DC2764"),
+            ("docker.models.containers.ContainerCollection.run(cap_add=[\"ALL\"])", "DC2765"),
+            ("docker.models.containers.ContainerCollection.run(security_opt=[\"seccomp=unconfined\"])", "DC2766"),
+            ("docker.models.containers.ContainerCollection.run(security_opt=[\"apparmor=unconfined\"])", "DC2767"),
+            ("kubernetes.client.V1SecurityContext(privileged=True)", "DC2768"),
+            ("kubernetes.client.V1SecurityContext(allow_privilege_escalation=True)", "DC2769"),
+            ("kubernetes.client.V1SecurityContext(run_as_user=0)", "DC2770"),
+            ("kubernetes.client.V1SecurityContext(run_as_non_root=False)", "DC2771"),
+            ("kubernetes.client.V1PodSpec(host_network=True)", "DC2772"),
+            ("kubernetes.client.V1PodSpec(host_pid=True)", "DC2773"),
+            ("kubernetes.client.V1PodSpec(host_ipc=True)", "DC2774"),
+            ("kubernetes.client.V1PodSpec(automount_service_account_token=True)", "DC2775"),
+            ("kubernetes.client.V1Capabilities(add=[\"ALL\"])", "DC2776"),
+            ("kubernetes.client.V1SeccompProfile(type=\"Unconfined\")", "DC2777"),
+            ("kubernetes.client.V1HostPathVolumeSource(path=\"/\")", "DC2778"),
+            ("kubernetes.client.V1HostPathVolumeSource(path=\"/var/run/docker.sock\")", "DC2779"),
+            ("kubernetes.client.Configuration.verify_ssl = False", "DC2780"),
+            ("botocore.config.Config(signature_version=\"unsigned\")", "DC2781"),
+            ("boto3.client(verify=False)", "DC2782"),
+            ("boto3.resource(verify=False)", "DC2783"),
+            ("pika.ConnectionParameters(ssl_options=None)", "DC2784"),
+            ("ldap3.Server(use_ssl=False)", "DC2785"),
+            ("ldap3.Tls(validate=0)", "DC2786"),
+            ("elasticsearch.Elasticsearch(verify_certs=False)", "DC2787"),
+        ]:
+            with self.subTest(code=code):
+                self.assertEqual(self.scan(code), [expected])
+        for code in ['kubernetes.client.V1SecurityContext(privileged=False)', 'kubernetes.client.V1PodSpec(host_network=False)', 'boto3.client(service, verify=True)', 'elasticsearch.Elasticsearch(hosts, verify_certs=True)', 'kubernetes.client.V1Capabilities(add=["NET_BIND_SERVICE"])']:
+            self.assertEqual(self.scan(code), [])

@@ -74,6 +74,13 @@ def analyze(source, resolve):
             sql_text = " ".join(v.value for v in node.values if isinstance(v, ast.Constant) and isinstance(v.value, str))
             if re.search(r"\b(?:select\s+.*\bfrom|delete\s+from|insert\s+into|update\s+.*\bset)\b", sql_text, re.I | re.S):
                 yield issue("DC763", node, "medium", "Interpolated SQL expression requires review.", "Use parameterized SQL queries.")
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)):
+            import re
+            fragments = [v.value for v in ast.walk(node) if isinstance(v, ast.Constant) and isinstance(v.value, str)]
+            if re.search(r"\b(?:select\s+.*\bfrom|delete\s+from|insert\s+into|update\s+.*\bset)\b", " ".join(fragments), re.I | re.S) and (isinstance(node.op, ast.Mod) or any(isinstance(v, (ast.Name, ast.Call, ast.Attribute)) for v in ast.walk(node))):
+                yield issue("DC772", node, "medium", "SQL assembled through string operators.", "Use parameterized SQL.")  # B608
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and any(chr(c) in node.value for c in (0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069, 0x200F)):
+            yield issue("DC773", node, "high", "String contains bidirectional control characters.", "Review potentially misleading text.")  # B613 AST subset
         if isinstance(node, ast.Assert) and not any(node in ast.walk(fn) for fn in test_functions):
             yield issue("DC252", node, "low", "Assertion can be removed by optimized Python execution.", "Do not use assert for security enforcement.")
         if isinstance(node, ast.Call):
@@ -229,6 +236,37 @@ def analyze(source, resolve):
                 executable = arg("file", 1 if name.startswith("os.spawn") else 0)
                 if string_literal(executable) and not executable.value.startswith("/"):
                     yield issue("DC762", node, "low", "Executable lookup depends on PATH.", "Use a trusted absolute executable path.")  # B607 additional APIs
+            # Additional variants of Bandit 1.9.4 checks (Apache-2.0).
+            if name in ("httpx.Client", "httpx.AsyncClient", "httpx.request", "httpx.get", "httpx.post"):
+                timeout = kw.get("timeout")
+                if isinstance(timeout, ast.Constant) and timeout.value is None:
+                    yield issue("DC764", node, "medium", "HTTPX timeout explicitly disabled.", "Configure bounded timeouts.")  # B113
+            if name in ("requests.request", "requests.api.request") and "timeout" not in kw and None not in kw:
+                yield issue("DC765", node, "medium", "Generic HTTP request lacks timeout.", "Configure bounded timeouts.")  # B113 extension
+            if name in ("requests.request", "requests.api.request"):
+                timeout = kw.get("timeout")
+                if isinstance(timeout, ast.Constant) and timeout.value is None:
+                    yield issue("DC766", node, "medium", "Generic HTTP request disables timeout.", "Configure bounded timeouts.")  # B113 extension
+            if name in ("huggingface_hub.repository_id", "huggingface_hub.file_download.hf_hub_download"):
+                revision = kw.get("revision", kw.get("commit_id"))
+                pinned = string_literal(revision) and 7 <= len(revision.value) <= 40 and all(c in "0123456789abcdefABCDEF" for c in revision.value)
+                if not pinned and (revision is None or isinstance(revision, ast.Constant)) and None not in kw:
+                    yield issue("DC767", node, "medium", "Hub operation lacks a pinned revision.", "Pin to a reviewed commit.")  # B615 subset
+            if name in ("os.execl", "os.execle", "os.execv", "os.execve", "os.spawnl", "os.spawnle", "os.spawnv", "os.spawnve"):
+                executable = arg("path", 1 if name.startswith("os.spawn") else 0)
+                if string_literal(executable) and not executable.value.startswith("/") and not (len(executable.value) > 2 and executable.value[1] == ":"):
+                    yield issue("DC768", node, "low", "Process replacement uses a relative path.", "Use a trusted absolute path.")  # B607
+            if name in process_apis and string_literal(command) and command.value and not command.value.startswith("/") and not (len(command.value) > 2 and command.value[1] == ":"):
+                yield issue("DC769", node, "low", "Process command uses a nonabsolute path.", "Use a trusted absolute executable path.")  # B607
+            if shell_enabled and isinstance(command, (ast.List, ast.Tuple)) and all(string_literal(e) for e in command.elts):
+                import re
+                command_text = " ".join(e.value for e in command.elts)
+                if "*" in command_text and re.search(r"(?<![\w-])(?:chown|chmod|tar|rsync)\b", command_text):
+                    yield issue("DC770", node, "high", "Shell command arguments contain a risky wildcard.", "Avoid shell expansion of untrusted filenames.")  # B609
+            if isinstance(node.func, ast.Attribute) and node.func.attr in ("format", "replace") and string_literal(node.func.value):
+                import re
+                if re.search(r"\b(?:select\s+.*\bfrom|delete\s+from|insert\s+into|update\s+.*\bset)\b", node.func.value.value, re.I | re.S):
+                    yield issue("DC771", node, "medium", "SQL constructed using string substitution.", "Use parameterized SQL.")  # B608
             # Adapted from PyCQA/Bandit 1.9.4, B702 (Apache-2.0).
             # Modified to use DeadCode's qualified-name resolver and Finding model.
             if isinstance(name, str) and name.startswith("mako.") and name.endswith(".Template"):

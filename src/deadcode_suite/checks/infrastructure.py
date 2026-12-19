@@ -48,4 +48,25 @@ def inspect_infrastructure(root):
                 issue("DC713", start, "high", "Downloaded content is piped directly to a shell.", "Verify downloaded artifacts before execution.")
         if pending:
             errors.append(ScanError(filename, "unfinished instruction continuation"))
+    workflows = root / ".github" / "workflows"
+    if workflows.is_dir() and not workflows.is_symlink() and not workflows.parent.is_symlink() and not getattr(workflows, "is_junction", lambda: False)() and not getattr(workflows.parent, "is_junction", lambda: False)():
+        for path in sorted(workflows.iterdir()):
+            if path.suffix not in {".yaml", ".yml"} or path.is_symlink() or not path.is_file():
+                continue
+            relative = path.relative_to(root).as_posix()
+            try:
+                raw = read_text(path)
+            except (OSError, ValueError, UnicodeError):
+                errors.append(ScanError(relative, "cannot read workflow"))
+                continue
+            for line, text in enumerate(raw.splitlines(), 1):
+                def emit(rule, severity, message, recommendation):
+                    findings.append(Finding(rule, "security", severity, relative, line, message, recommendation, "low"))
+                match = re.fullmatch(r"\s*(?:-\s*)?uses:\s*['\"]?([\w.-]+/[\w./-]+)@([^\s'\"]+)['\"]?\s*(?:#.*)?", text)
+                if match and not re.fullmatch(r"[a-fA-F0-9]{40}", match.group(2)):
+                    emit("DC714", "low", "External action reference is not pinned to a full commit SHA.", "Pin a reviewed action commit.")
+                if re.fullmatch(r"\s*permissions:\s*['\"]?write-all['\"]?\s*(?:#.*)?", text):
+                    emit("DC715", "medium", "Workflow requests broad write permissions.", "Declare only necessary token permissions.")
+                if re.fullmatch(r"\s*(?:-\s*)?pull_request_target\s*:\s*(?:#.*)?", text):
+                    emit("DC716", "low", "Privileged pull request event requires trust-boundary review.", "Avoid executing untrusted pull request code with privileged credentials.")
     return findings, errors

@@ -4,4 +4,4 @@ Original regression baseline: commit `9ad8d26`, CI #55, 180 tests and 54 failure
 
 Additional corrections: qualified lexical resolution, selected local constructors, duplicate SQL sink reporting, explicit nonsecurity hash flag, source-level bidi controls, password defaults, safe model loads, logging verification, numeric TLS protocol handling, and conservative import reviews. Existing test expectations changed only for new intentional path review, explicit autoescape, or dynamic Markup semantics. Dedicated regression tests cover both positive and negative cases.
 
-Bandit copyright and Apache-2.0 license are packaged in the source and wheel; see `licenses/`. The version stays `0.1.0.dev10` until the release gate is confirmed. No claim is made that every Bandit option or every vulnerability is covered.
+Bandit copyright and Apache-2.0 license are packaged in the source and wheel; see `licenses/`. The scoped pre-alpha gate passed on candidate commit `5d8fae2` (14/14 CI jobs), allowing the bump to `0.1.0.dev11`. Broader edge-case and semantic review remains ongoing. No claim is made that every Bandit option or every vulnerability is covered.

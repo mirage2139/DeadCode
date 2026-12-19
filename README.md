@@ -7,7 +7,7 @@ environment diagnostics and repository checks into a single read-only report.
 It is an early independent project, not a distribution of the existing
 [deadcode](https://pypi.org/project/deadcode/) package.
 
-> Status: pre-alpha (`0.1.0.dev10`). Install from this repository, not from PyPI.
+> Status: pre-alpha (`0.1.0.dev11`). Install from this repository, not from PyPI.
 > Findings are review candidates, not proof of vulnerabilities or dead code.
 
 ## Quick start
@@ -231,7 +231,7 @@ confidence, severity, code flows and incomplete execution notifications; no
 source-context text is embedded. Use --output FILE (exclusive UTF-8 creation)
 for JSON/SARIF finding reports, especially in Windows PowerShell 5.1 where
 redirection may create UTF-16. Upload to code scanning separately.
-Baselines are version-specific; review and recreate older baselines for dev10.
+Baselines are version-specific; review and recreate older baselines for dev11, particularly IDs from the unreleased colliding range.
 
 ```python
 from deadcode_suite import Analyzer, to_sarif, baseline_data, apply_baseline
@@ -377,7 +377,7 @@ python -m deadcode_suite audit . --format json --fail-on never
 
 Licensed under [Apache 2.0](LICENSE).
 
-### Bandit compatibility (dev11 development)
+### Bandit compatibility (dev11 pre-alpha)
 
 Native Python security checks do not require Bandit at runtime. To include broad
 process-review signals equivalent in intent to Bandit B404/B603, configure:

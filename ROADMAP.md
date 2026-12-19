@@ -69,4 +69,5 @@ Milestones are proposals, not delivery dates or existing features.
 - [x] Expand Broken Shop with labeled static cases; preserve its strict gate.
 - [x] Run focused comparison with Bandit on the existing independent corpus.
 - [ ] Review remaining parameter, framework, alias, severity and real-project edge cases.
-- [ ] Confirm full release CI and explicitly review broader semantic parity before version bump.
+- [x] Confirm all 14 candidate CI jobs and the scoped representative release gate.
+- [x] Bump to dev11 pre-alpha; full semantic parity is not a release claim.

@@ -22,10 +22,10 @@ The parity benchmark checks one representative positive and negative per referen
 | 3 Native implementation | All 75 have a representative native match; B404/B603 opt-in |
 | 4 Quality | 16 cross-domain ID conflicts removed; representative duplicate and negative regressions covered; broader API audit remains |
 | 5 Semantic resolution | Unique local imports, shadowed names, selected constructor assignments resolved; arbitrary aliases, dynamic dispatch and full flow remain limited |
-| 6 Regression | Native matrix and prior tests; cross-platform CI must confirm |
+| 6 Regression | 187 local tests passed; all 14 candidate CI jobs passed |
 | 7 Broken Shop | Expanded static labeled corpus; strict score 59 TP, 0 FP, 0 FN; 30/30 controls, 7/7 graph edges |
 | 8 Competitive benchmark | Existing independent corpus and two real targets with Bandit; report in benchmarks/competitive/results-bandit-dev11.json |
-| 9 Release gate | Automated CI parity/inventory/registry checks added; version deliberately remains dev10 pending CI and review of full semantic parity |
+| 9 Release gate | Scoped gate passed on candidate commit 5d8fae2 (14/14 CI jobs); dev11 pre-alpha, not full semantic parity |
 
 ## Policy decisions and known gaps
 
@@ -37,4 +37,4 @@ The parity benchmark checks one representative positive and negative per referen
 - B704 distinguishes literal and dynamic `markupsafe.Markup`; Bandit configurable sanitizer extensions and all suppressions are not implemented. B702 is broader review than specific escaping parity.
 - The registry covers native syntactic security/infrastructure/supply-chain checks, not all semantic taint rules or other analysis categories.
 
-The per-family result is `benchmarks/bandit_results-dev11.json`. Release criteria remain: a valid exhaustive inventory and representative fixtures, >=95% independent scored precision/recall, no strict benchmark regression, green platform CI, and documented remaining semantic differences. No full parity or production guarantee is claimed.
+The per-family result is `benchmarks/bandit_results-dev11.json`. The scoped pre-alpha criteria are: a valid exhaustive inventory and representative fixtures, >=95% independent scored precision/recall, no strict benchmark regression, green platform CI, and documented remaining semantic differences. No full parity or production guarantee is claimed.

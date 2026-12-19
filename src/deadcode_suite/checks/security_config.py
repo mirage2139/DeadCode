@@ -77,8 +77,6 @@ def analyze(source, resolve):
             continue
         name = resolve(node.func)
         kw = {k.arg: k.value for k in node.keywords}
-        if name == "ssl.create_default_context":
-            continue
         if name == "urllib.request.urlopen" and isinstance(kw.get("context"), ast.Call):
             if resolve(kw["context"].func) == "ssl._create_unverified_context":
                 yield issue("DC267", node, "high", "URL request uses an unverified TLS context.", "Use verified TLS.")

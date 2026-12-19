@@ -86,13 +86,13 @@ cursor.execute(f"SELECT * FROM example WHERE id={value}")
 api_key = "synthetic-credential-for-testing"
 """)
         report = self.scan("security")
-        self.assertEqual([f.rule for f in report.findings], ["DC206", "DC206", "DC207", "DC208"])
+        self.assertEqual([f.rule for f in report.findings], ["DC206", "DC225", "DC206", "DC207", "DC208"])
         self.assertNotIn("synthetic-credential-for-testing", json.dumps(report.to_dict()))
 
     def test_safe_patterns(self):
         self.write("app.py", """
 import requests
-requests.get("https://example.invalid", verify=True)
+requests.get("https://example.invalid", verify=True, timeout=5)
 cursor.execute("SELECT * FROM example WHERE id=?", (value,))
 api_key = os.getenv("KEY")
 """)

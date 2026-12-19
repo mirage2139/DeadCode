@@ -140,3 +140,7 @@ Ground truth is unchanged: TP37, FP0, FN0; 12/12 negative controls and 7/7
 expected direct graph edges. The runner now profiles the exact same check set
 and active environment as its audit (locally 68/68 raw findings, delta 0).
 The old profile CLI default of three checks remains compatible.
+
+## Security expansion audit
+
+The static-only security_matrix.py adds 12 positive and 12 negative labeled configuration examples using real import aliases. It is not imported by the shop and must not be executed. Run the existing strict benchmark to score the new labels alongside the original corpus. Optional SDKs are not required for static analysis.

@@ -65,6 +65,9 @@ def analyze(source, resolve):
             defaults = list(node.args.defaults) + [v for v in node.args.kw_defaults if v is not None]
             if any(resolve(v) in ("ssl.PROTOCOL_SSLv2", "ssl.PROTOCOL_SSLv3", "ssl.PROTOCOL_TLSv1", "ssl.PROTOCOL_TLSv1_1", "OpenSSL.SSL.SSLv2_METHOD", "OpenSSL.SSL.SSLv3_METHOD", "OpenSSL.SSL.TLSv1_METHOD", "OpenSSL.SSL.TLSv1_1_METHOD") for v in defaults):
                 yield issue("DC743", node, "medium", "Obsolete TLS protocol used as function default.", "Default to modern TLS.")  # B503
+        # Bandit B104-inspired literal review.
+        if isinstance(node, ast.Constant) and node.value == "0.0.0.0":
+            yield issue("DC753", node, "medium", "Wildcard IPv4 address may expose a service.", "Review network binding and access controls.")
         if isinstance(node, ast.Assert) and not any(node in ast.walk(fn) for fn in test_functions):
             yield issue("DC252", node, "low", "Assertion can be removed by optimized Python execution.", "Do not use assert for security enforcement.")
         if isinstance(node, ast.Call):
@@ -142,6 +145,44 @@ def analyze(source, resolve):
                 value = arg("s", 0)
                 if value is not None and not string_literal(value):
                     yield issue("DC741", node, "medium", "Dynamic value marked HTML-safe.", "Escape untrusted content.")  # B703 subset
+            # Additional Bandit-inspired checks, adapted to qualified AST calls.
+            if name in ("eval", "builtins.eval"):
+                yield issue("DC744", node, "medium", "Dynamic evaluation requires review.", "Use literal parsing where possible.")  # B307
+            if name in ("exec", "builtins.exec"):
+                yield issue("DC745", node, "medium", "Dynamic code execution requires review.", "Avoid executing untrusted code.")  # B102
+            if isinstance(node.func, ast.Attribute) and node.func.attr == "set_missing_host_key_policy":
+                policy = arg("policy", 0)
+                if isinstance(policy, ast.Call):
+                    policy = policy.func
+                if policy is not None and resolve(policy) in ("paramiko.AutoAddPolicy", "paramiko.WarningPolicy", "paramiko.client.AutoAddPolicy", "paramiko.client.WarningPolicy"):
+                    yield issue("DC746", node, "high", "SSH policy accepts unknown host keys.", "Use RejectPolicy and trusted host keys.")  # B507
+            security_flag = kw.get("usedforsecurity")
+            nonsecurity = isinstance(security_flag, ast.Constant) and security_flag.value is False
+            if name in ("hashlib.md5", "hashlib.sha1") and not nonsecurity:
+                yield issue("DC747", node, "high", "Weak hash used without explicit nonsecurity intent.", "Use a modern hash for security.")  # B324
+            if name == "hashlib.new" and not nonsecurity:
+                algorithm = arg("name", 0)
+                if string_literal(algorithm) and algorithm.value.lower() in ("md4", "md5", "sha1"):
+                    yield issue("DC748", node, "high", "Weak hash algorithm selected.", "Use a modern hash for security.")  # B324
+            if name in ("crypt.crypt", "crypt.mksalt"):
+                method = arg("salt", 1) if name == "crypt.crypt" else arg("method", 0)
+                if method is not None and resolve(method) in ("crypt.METHOD_CRYPT", "crypt.METHOD_MD5", "crypt.METHOD_SHA256", "crypt.METHOD_SHA512"):
+                    yield issue("DC749", node, "medium", "Legacy password hashing method selected.", "Use a modern password hashing scheme.")  # B324-inspired
+            if isinstance(name, str) and (name.startswith("transformers.") and name.endswith(".from_pretrained") or name in ("huggingface_hub.hf_hub_download", "huggingface_hub.snapshot_download")):
+                revision = kw.get("revision")
+                model = arg("pretrained_model_name_or_path", 0)
+                local = string_literal(model) and model.value.startswith(("./", "../", "/"))
+                pinned = string_literal(revision) and 7 <= len(revision.value) <= 40 and all(c in "0123456789abcdefABCDEF" for c in revision.value)
+                if not local and not pinned and (revision is None or isinstance(revision, ast.Constant)) and None not in kw:
+                    yield issue("DC750", node, "medium", "Model or Hub download lacks a pinned commit.", "Pin downloads to a reviewed commit.")  # Hugging Face plugin subset
+            if name in ("jinja2.Environment", "jinja2.environment.Environment"):
+                escaping = arg("autoescape", 16)
+                if escaping is not None and not isinstance(escaping, ast.Constant) and not (isinstance(escaping, ast.Call) and resolve(escaping.func) in ("jinja2.select_autoescape", "jinja2.utils.select_autoescape")):
+                    yield issue("DC751", node, "medium", "Jinja2 autoescaping cannot be verified statically.", "Review the autoescape configuration.")  # B701 additional case
+            if name == "ssl.SSLContext":
+                protocol = arg("protocol", 0)
+                if protocol is not None and resolve(protocol) in ("ssl.PROTOCOL_SSLv2", "ssl.PROTOCOL_SSLv3", "ssl.PROTOCOL_TLSv1_1"):
+                    yield issue("DC752", node, "high", "Obsolete SSLContext protocol.", "Use modern TLS contexts.")  # B502-inspired
             # Adapted from PyCQA/Bandit 1.9.4, B702 (Apache-2.0).
             # Modified to use DeadCode's qualified-name resolver and Finding model.
             if isinstance(name, str) and name.startswith("mako.") and name.endswith(".Template"):

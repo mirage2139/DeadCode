@@ -131,11 +131,13 @@ def run(analysis, program, env, heap, fn, depth):
         block = program.blocks[block_id]
         if block_id == 1:  # implicit normal return
             if error is None:
+                analysis.explain("return", "implicit-normal-exit", fn, fn.node, line=block.line)
                 outcomes.append((constant(None), heap))
             continue
         node = block.ast_node
         edges = program.edges[block_id]
         if block_id != 0:
+            analysis.mark_explain(fn, node)
             analysis.tick()
         exceptional = next((dest for label, dest in edges if label == "exception"), None)
         if exceptional is not None:
@@ -150,12 +152,14 @@ def run(analysis, program, env, heap, fn, depth):
                     if label == "handler" and matches(error, program.blocks[dest].ast_node.type, fn, analysis):
                         if observe:
                             observe(fn.key, block, program.blocks[dest], label)
+                        analysis.explain("flow", "modeled-exception-handler", fn, program.blocks[dest].ast_node)
                         pending.append((dest, env, heap, loops, None))
                         break
                 else:
                     dest = next(dest for label, dest in edges if label == "unhandled")
                     if observe:
                         observe(fn.key, block, program.blocks[dest], "unhandled")
+                    analysis.explain("flow", "modeled-unhandled-exception", fn, node)
                     pending.append((dest, env, heap, loops, error))
                 continue
             if isinstance(node, ast.Raise):
@@ -174,7 +178,7 @@ def run(analysis, program, env, heap, fn, depth):
             pending.append((exceptional, env, heap, loops, raised.args[0]))
             continue
         except OpaqueExceptionPath:
-            outcomes.append((analysis.unknown_effect(heap), heap))
+            outcomes.append((analysis.unknown_effect(heap, "opaque-exception-path", fn, node), heap))
             continue
         if block_id == 0:
             pass
@@ -188,6 +192,11 @@ def run(analysis, program, env, heap, fn, depth):
                 for label, dest in edges:
                     if label == "return":
                         observe(fn.key, block, program.blocks[dest], label)
+            if analysis.explanation is not None and result != BOTTOM:
+                if heap.scalar(result).types is None:
+                    analysis.explain("uncertainty", "unproven-normal-return", fn, node)
+                else:
+                    analysis.explain("return", "modeled-normal-return", fn, node)
             outcomes.append((result, heap))
             continue
         elif isinstance(node, (ast.If, ast.While)):
@@ -200,6 +209,7 @@ def run(analysis, program, env, heap, fn, depth):
             candidates = [(label, dest) for label, dest in edges
                           if label in ("true", "false") and (cond is None or (label == "true") is cond)]
             if len(candidates) > 1:
+                analysis.explain("flow", "multiple-possible-branches", fn, node.test)
                 analysis.split()
             for index, (label, dest) in enumerate(candidates):
                 narrowed = analysis.edge_env(node.test, label == "true", env, heap)
@@ -238,9 +248,10 @@ def run(analysis, program, env, heap, fn, depth):
                             dest = next(dest for edge, dest in edges if edge == "exhausted")
                             if observe:
                                 observe(fn.key, block, program.blocks[dest], "may-exhaust")
+                            analysis.explain("uncertainty", "loop-exhaustion-widening", fn, node.iter)
                             pending.append((dest, env, heap, loops, None))
                         else:
-                            outcomes.append((analysis.unknown_effect(heap), heap))
+                            outcomes.append((analysis.unknown_effect(heap, "opaque-iterable", fn, node.iter), heap))
                         continue
                     cursor = items, 0
                 label = "iterate" if cursor[1] < len(cursor[0]) else "exhausted"
@@ -272,11 +283,11 @@ def run(analysis, program, env, heap, fn, depth):
                 outcomes.append((UNKNOWN, heap))
                 continue
         else:
-            outcomes.append((analysis.unknown_effect(heap), heap))
+            outcomes.append((analysis.unknown_effect(heap, "unsupported-statement", fn, node), heap))
             continue
         if len(edges) != 1:
             # Unknown or synthetic multi-way effects must not silently fall through.
-            outcomes.append((analysis.unknown_effect(heap), heap))
+            outcomes.append((analysis.unknown_effect(heap, "opaque-cfg-transfer", fn, node), heap))
             continue
         label, dest = edges[0]
         if observe:

@@ -51,6 +51,28 @@ hooks a process or treats unobserved lines as dead code. See [milestone verifica
 for local checks and remaining release prerequisites. [Optional reference engines](docs/upstream-reuse.md)
 provide separate evidence without changing the audit.
 
+## Verify code written by an agent
+
+```sh
+flowtrellis verify ./project --scope code --changed HEAD
+flowtrellis verify ./project
+```
+
+The first command scans the project but only reports findings that touch
+changed paths. The second runs the full native audit. Both emit JSON for
+an agent or a person to interpret: `0` means clear at the configured threshold,
+`1` means findings meet the threshold, and `2` means incomplete or invalid.
+Lower-severity findings remain visible. Add `--baseline FILE` to compare with
+a trusted native report baseline, not to hide unresolved new findings.
+On a known pre-change snapshot, create one with
+`flowtrellis audit ./project --offline --format json --write-baseline /trusted/outside/baseline.json`
+(use `--checks code,architecture` for a `verify --scope code` baseline).
+For one native heap explanation, add `--heap MODULE:FUNCTION`: the report
+shows bounded, located model events and known limits. If that explicitly
+requested analysis is unknown or incomplete, the gate exits 2.
+The gate neither calls a model nor runs or edits target code; verify changes
+and run the project's own trusted tests separately.
+
 ## Terminal interface
 
 Run `deadcode-suite` (current directory) or `deadcode-suite audit ./project`

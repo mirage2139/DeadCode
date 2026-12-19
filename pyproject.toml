@@ -23,6 +23,7 @@ Issues = "https://github.com/mirage2139/FlowTrellis/issues"
 
 [project.optional-dependencies]
 vulture-reference = ["vulture==2.16"]
+heap-property-tests = ["hypothesis==6.151.9"]
 
 [project.scripts]
 flowtrellis = "flowtrellis.cli:main"

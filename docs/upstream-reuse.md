@@ -50,3 +50,11 @@ result and not a reason to replace an unknown in the native analysis.
 Astroid remains a separately installed benchmark reference; its
 [LGPL-2.1-or-later code](https://pypi.org/project/astroid/4.4.1/) is not copied
 into FlowTrellis.
+
+## Deterministic check loop for coding agents
+
+The native `verify` command is the single entry point for the usual
+write-check-fix loop. It always operates offline, never runs target code,
+never asks a model for a verdict, and never edits a finding or source file.
+Use the external references above or separate trusted tests only when
+the default native evidence is insufficient.

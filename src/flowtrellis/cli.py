@@ -8,6 +8,9 @@ from . import __version__
 
 def main(argv=None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
+    if args[:1] == ["verify"]:
+        from .verify_cli import main as verify_main
+        return verify_main(args[1:])
     if args[:1] == ["architecture-preview"]:
         from .architecture_cli import main as architecture_main
         return architecture_main(args[1:])
@@ -20,6 +23,7 @@ def main(argv=None) -> int:
         return 0
     if args in (["--help"], ["-h"]):
         print(f"FlowTrellis {__version__} | local Python repository analysis")
+        print("  flowtrellis verify PATH    Offline agent quality gate; JSON with source locations.")
         print("  flowtrellis architecture-preview PATH   Inspect local imports and layer constraints.")
         print("  flowtrellis ghosttrace --coverage FILE   Read local JSON or LCOV line evidence.")
         print("  flowtrellis skill-path    Show the bundled Codex skill directory.")

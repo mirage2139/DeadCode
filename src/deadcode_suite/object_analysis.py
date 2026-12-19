@@ -11,6 +11,7 @@ from .resolution import module_name, global_bindings, lexical_nodes
 from .points import index_classes, qualified
 from .heap_flow import Program, run as run_cfg
 from .heap_exceptions import EXCEPTION_BUILTINS
+from .heap_explain import DEFAULT_EXPLAIN_EVENTS, HeapExplanation
 from .heap_recursion import SLOT_LITERAL_TYPES, direct_tail_plan
 
 MAX_FIELDS = 32
@@ -178,7 +179,8 @@ class Limit(Exception):
 
 
 class ObjectAnalysis:
-    def __init__(self, sources, *, budget=50000, depth=10, allocations=5000, branches=256, include_flow=False):
+    def __init__(self, sources, *, budget=50000, depth=10, allocations=5000, branches=256, include_flow=False,
+                 include_explain=False, explain_function=None, explain_max_events=DEFAULT_EXPLAIN_EVENTS):
         if min(budget, depth, allocations, branches) < 1:
             raise ValueError("positive object analysis limits required")
         self.budget, self.depth, self.allocations, self.branches = budget, depth, allocations, branches
@@ -193,6 +195,7 @@ class ObjectAnalysis:
         self.tail_plans = {}
         self.volatile_targets = set()
         self.flow_edges = set() if include_flow else None
+        self.explanation = HeapExplanation(explain_function, explain_max_events) if include_explain else None
         self.class_index = index_classes(sources)
         counts = Counter(module_name(s.path) for s in sources)
         class_keys = {c.rpartition(".")[0]+":"+c.rpartition(".")[2]: None for c in self.class_index.classes}
@@ -301,7 +304,16 @@ class ObjectAnalysis:
                                 builtins.add(name)
                 self.functions[key]=Function(key,source,node,safe_bindings,names,builtins,generator)
 
+    def mark_explain(self, fn, node):
+        if self.explanation is not None:
+            self.explanation.mark(fn, node)
+
+    def explain(self, kind, reason, fn=None, node=None, *, line=None):
+        if self.explanation is not None:
+            self.explanation.emit(kind, reason, fn, node, line=line)
+
     def limit(self, reason):
+        self.explain("limit", reason)
         self.limits.add(reason)
         self.current_limits.add(reason)
         raise Limit
@@ -313,14 +325,16 @@ class ObjectAnalysis:
 
     def allocate(self, heap, kind, fn, node, *, fields=None, items=None):
         if self.serial>=self.allocations:
+            self.mark_explain(fn, node)
             self.limit("allocations")
         self.serial+=1
         heap.objects[self.serial]=Record(kind,(fn.source.path,node.lineno,node.col_offset),
                                         fields or {},items)
+        self.explain("heap", "allocation", fn, node)
         return Ref(self.serial)
 
-    @staticmethod
-    def unknown_effect(heap):
+    def unknown_effect(self, heap, reason="opaque-effect", fn=None, node=None):
+        self.explain("uncertainty", reason, fn, node)
         heap.invalidate()
         return UNKNOWN
 
@@ -372,41 +386,48 @@ class ObjectAnalysis:
         return UNKNOWN
 
     def expr(self,node,env,heap,fn,depth):
+        self.mark_explain(fn, node)
         self.tick()
         if isinstance(node,ast.Constant): return constant(node.value)
         if isinstance(node,ast.Name):
-            return env[node.id] if node.id in env else self.plain_function_ref(node.id, fn)
+            value = env[node.id] if node.id in env else self.plain_function_ref(node.id, fn)
+            if value == UNKNOWN:
+                self.explain("uncertainty", "unproven-name-value", fn, node)
+            return value
         if isinstance(node,(ast.List,ast.Tuple)):
             if len(node.elts)>MAX_FIELDS or any(isinstance(e,ast.Starred) for e in node.elts):
-                return self.unknown_effect(heap)
+                return self.unknown_effect(heap, "unsupported-collection-literal", fn, node)
             vals=[self.expr(e,env,heap,fn,depth) for e in node.elts]
             return self.allocate(heap,"list" if isinstance(node,ast.List) else "tuple",fn,node,items=vals)
         if isinstance(node,ast.Dict):
             if len(node.keys)>MAX_FIELDS or any(k is None for k in node.keys):
-                return self.unknown_effect(heap)
+                return self.unknown_effect(heap, "unsupported-collection-literal", fn, node)
             fields={}
             for k,v in zip(node.keys,node.values):
                 key=self.key(self.expr(k,env,heap,fn,depth),heap)
                 value=self.expr(v,env,heap,fn,depth)
-                if key is _MISSING: return self.unknown_effect(heap)
+                if key is _MISSING:
+                    return self.unknown_effect(heap, "unproven-dictionary-key", fn, k)
                 fields[key]=value
             return self.allocate(heap,"dict",fn,node,fields=fields)
         if isinstance(node,ast.Attribute):
             ref=self.expr(node.value,env,heap,fn,depth)
-            return self.read_attribute(ref,node.attr,heap)
+            return self.read_attribute(ref,node.attr,heap,fn,node)
         if isinstance(node,ast.Subscript):
             ref=self.expr(node.value,env,heap,fn,depth)
             key=self.key(self.expr(node.slice,env,heap,fn,depth),heap)
-            return self.read_index(ref,key,heap)
+            return self.read_index(ref,key,heap,fn,node)
         if isinstance(node,ast.BinOp):
             left=heap.scalar(self.expr(node.left,env,heap,fn,depth))
             right=heap.scalar(self.expr(node.right,env,heap,fn,depth))
             result=binary(node.op,left,right)
-            if result==UNKNOWN: heap.invalidate()
+            if result==UNKNOWN:
+                self.unknown_effect(heap, "unsupported-operator", fn, node)
             return result
         if isinstance(node,ast.UnaryOp):
             result=unary(node.op,heap.scalar(self.expr(node.operand,env,heap,fn,depth)))
-            if result==UNKNOWN: heap.invalidate()
+            if result==UNKNOWN:
+                self.unknown_effect(heap, "unsupported-operator", fn, node)
             return result
         if isinstance(node,ast.Compare) and len(node.ops)==1:
             left=self.expr(node.left,env,heap,fn,depth)
@@ -417,8 +438,10 @@ class ObjectAnalysis:
                 a, b = identities(left), identities(right)
                 if a and b:
                     if a == b and len(a) == 1:
+                        self.explain("heap", "must-alias-identity-test", fn, node)
                         return constant(isinstance(node.ops[0], ast.Is))
                     if a.isdisjoint(b) and self.distinct_allocations(a | b, heap):
+                        self.explain("heap", "disjoint-identity-test", fn, node)
                         return constant(isinstance(node.ops[0], ast.IsNot))
                     return known("bool")
                 if left == UNKNOWN or right == UNKNOWN or a or b:
@@ -427,12 +450,16 @@ class ObjectAnalysis:
                 return compare(node.ops[0], identity_scalar(heap.scalar(left)),
                                identity_scalar(heap.scalar(right)))
             if identities(left) or identities(right) or left==UNKNOWN or right==UNKNOWN:
-                return self.unknown_effect(heap)
-            return compare(node.ops[0],heap.scalar(left),heap.scalar(right))
+                return self.unknown_effect(heap, "unsupported-comparison", fn, node)
+            result = compare(node.ops[0],heap.scalar(left),heap.scalar(right))
+            if result == UNKNOWN:
+                self.explain("uncertainty", "comparison-not-proven", fn, node)
+            return result
         if isinstance(node,ast.IfExp):
             test=truth(heap.scalar(self.expr(node.test,env,heap,fn,depth)))
             if test is not None:
                 return self.expr(node.body if test else node.orelse,env,heap,fn,depth)
+            self.explain("flow", "multiple-possible-branches", fn, node.test)
             self.split()
             outcomes=[]
             for arm in (node.body,node.orelse):
@@ -441,35 +468,46 @@ class ObjectAnalysis:
             return heap.merge(outcomes)
         if isinstance(node,ast.Call):
             return self.invoke(node,env,heap,fn,depth)
-        return self.unknown_effect(heap)
+        return self.unknown_effect(heap, "unsupported-expression", fn, node)
 
-    def read_attribute(self,ref,name,heap):
+    def read_attribute(self,ref,name,heap,fn=None,node=None):
         if isinstance(ref,MayRef):
             self.split()
             outcomes=[]
             for ident in sorted(ref.identities):
                 branch=heap.clone()
-                outcomes.append((self.read_attribute(Ref(ident),name,branch),branch))
+                outcomes.append((self.read_attribute(Ref(ident),name,branch,fn,node),branch))
             return heap.merge(outcomes)
         record=heap.objects.get(ref.identity) if isinstance(ref,Ref) else None
         if record and record.precise and record.kind in self.classes:
-            return record.fields.get(name,UNKNOWN)
-        return self.unknown_effect(heap)
+            value = record.fields.get(name,UNKNOWN)
+            if value == UNKNOWN:
+                self.explain("uncertainty", "unproven-field-value", fn, node)
+            return value
+        return self.unknown_effect(heap, "opaque-field-read", fn, node)
 
-    def read_index(self,ref,key,heap):
+    def read_index(self,ref,key,heap,fn=None,node=None):
         if isinstance(ref,MayRef):
             self.split()
             outcomes=[]
             for ident in sorted(ref.identities):
                 branch=heap.clone()
-                outcomes.append((self.read_index(Ref(ident),key,branch),branch))
+                outcomes.append((self.read_index(Ref(ident),key,branch,fn,node),branch))
             return heap.merge(outcomes)
         record=heap.objects.get(ref.identity) if isinstance(ref,Ref) else None
         if record and record.precise:
-            if record.kind=="dict" and key is not _MISSING: return record.fields.get(key,UNKNOWN)
+            if record.kind=="dict" and key is not _MISSING:
+                value = record.fields.get(key,UNKNOWN)
+                if value == UNKNOWN:
+                    self.explain("uncertainty", "unproven-slot-value", fn, node)
+                return value
             if record.kind in {"list","tuple"} and record.items is not None and isinstance(key,int):
-                if -len(record.items)<=key<len(record.items): return record.items[key]
-        return self.unknown_effect(heap)
+                if -len(record.items)<=key<len(record.items):
+                    value = record.items[key]
+                    if value == UNKNOWN:
+                        self.explain("uncertainty", "unproven-slot-value", fn, node)
+                    return value
+        return self.unknown_effect(heap, "opaque-index-read", fn, node)
 
     def assign(self,target,value,env,heap,fn,depth):
         if isinstance(target,ast.Name):
@@ -481,22 +519,22 @@ class ObjectAnalysis:
                 return all(self.assign(t,v,env,heap,fn,depth) for t,v in zip(target.elts,list(record.items)))
         if isinstance(target,ast.Attribute):
             ref=self.expr(target.value,env,heap,fn,depth)
-            return self.write_slot(ref,target.attr,value,heap,attribute=True)
+            return self.write_slot(ref,target.attr,value,heap,attribute=True,fn=fn,node=target)
         if isinstance(target,ast.Subscript):
             ref=self.expr(target.value,env,heap,fn,depth)
             key=self.key(self.expr(target.slice,env,heap,fn,depth),heap)
-            return self.write_slot(ref,key,value,heap)
-        self.unknown_effect(heap)
+            return self.write_slot(ref,key,value,heap,fn=fn,node=target)
+        self.unknown_effect(heap, "unsupported-assignment-target", fn, target)
         return False
 
-    def write_slot(self,ref,key,value,heap,attribute=False):
+    def write_slot(self,ref,key,value,heap,attribute=False,fn=None,node=None,weak=False):
         if isinstance(ref,MayRef):
             self.split()
             outcomes=[]
             statuses=[]
             for ident in sorted(ref.identities):
                 branch=heap.clone()
-                statuses.append(self.write_slot(Ref(ident),key,value,branch,attribute))
+                statuses.append(self.write_slot(Ref(ident),key,value,branch,attribute,fn,node,weak=True))
                 outcomes.append((constant(None),branch))
             heap.merge(outcomes)
             return all(statuses)
@@ -504,16 +542,18 @@ class ObjectAnalysis:
         if record and record.precise:
             if (attribute and record.kind in self.classes or not attribute and record.kind=="dict") and key is not _MISSING and (key in record.fields or len(record.fields)<MAX_FIELDS):
                 record.fields[key]=value
+                self.explain("heap", "weak-slot-write" if weak else "precise-slot-write", fn, node)
                 return True
             if not attribute and record.kind=="list" and record.items is not None and isinstance(key,int) and -len(record.items)<=key<len(record.items):
                 record.items[key]=value
+                self.explain("heap", "weak-slot-write" if weak else "precise-slot-write", fn, node)
                 return True
-        self.unknown_effect(heap)
+        self.unknown_effect(heap, "opaque-slot-write", fn, node)
         return False
 
     def invoke(self,node,env,heap,fn,depth):
         if any(isinstance(a,ast.Starred) for a in node.args) or any(k.arg is None for k in node.keywords):
-            return self.unknown_effect(heap)
+            return self.unknown_effect(heap, "unsupported-call-arguments", fn, node)
         receiver=None
         if isinstance(node.func,ast.Attribute):
             root=node.func
@@ -522,7 +562,7 @@ class ObjectAnalysis:
                 receiver=self.expr(node.func.value,env,heap,fn,depth)
         args=[self.expr(a,env,heap,fn,depth) for a in node.args]
         kwargs={k.arg:self.expr(k.value,env,heap,fn,depth) for k in node.keywords}
-        if len(kwargs)!=len(node.keywords): return self.unknown_effect(heap)
+        if len(kwargs)!=len(node.keywords): return self.unknown_effect(heap, "unresolved-call", fn, node)
         if identities(receiver):
             return self.invoke_method(receiver,node,args,kwargs,heap,fn,depth)
         if isinstance(node.func, ast.Name):
@@ -535,7 +575,7 @@ class ObjectAnalysis:
         if (isinstance(node.func, ast.Name) and node.func.id == "tuple" and
                 "tuple" in fn.builtins and not kwargs and len(args) == 1 and
                 isinstance(node.args[0], ast.GeneratorExp)):
-            heap.invalidate()
+            self.unknown_effect(heap, "opaque-iterator-consumption", fn, node)
             return known("tuple")
         if isinstance(node.func,ast.Name) and node.func.id=="len" and "len" in fn.builtins and len(args)==1 and not kwargs:
             value=args[0]
@@ -545,7 +585,7 @@ class ObjectAnalysis:
                 if record.kind=="dict": return constant(len(record.fields))
             if isinstance(value,Value) and value.literal is not None and value.literal[0] in {"str","bytes"}:
                 return constant(len(value.literal[1]))
-            heap.invalidate()
+            self.unknown_effect(heap, "opaque-length-input", fn, node)
             return known("int")
         target=node.func
         while isinstance(target,ast.Attribute): target=target.value
@@ -554,19 +594,19 @@ class ObjectAnalysis:
             mod,_,name=dotted.rpartition(".")
             key=f"{mod}:{name}"
             if key in self.volatile_targets:
-                return self.unknown_effect(heap)
+                return self.unknown_effect(heap, "volatile-call-target", fn, node)
             if dotted in self.classes:
                 init=self.class_index.method(dotted,"__init__")
-                if init is None and (args or kwargs): return self.unknown_effect(heap)
+                if init is None and (args or kwargs): return self.unknown_effect(heap, "unresolved-call", fn, node)
                 result=self.allocate(heap,dotted,fn,node)
                 if init is not None:
-                    if init not in self.functions: return self.unknown_effect(heap)
+                    if init not in self.functions: return self.unknown_effect(heap, "unresolved-call", fn, node)
                     returned=self.call(init,[result,*args],kwargs,heap,depth+1,fn,node)
-                    if heap.scalar(returned)!=constant(None): return self.unknown_effect(heap)
+                    if heap.scalar(returned)!=constant(None): return self.unknown_effect(heap, "unresolved-call", fn, node)
                 return result
             if key in self.functions:
                 return self.call(key,args,kwargs,heap,depth+1,fn,node)
-        return self.unknown_effect(heap)
+        return self.unknown_effect(heap, "unresolved-call", fn, node)
 
     def invoke_method(self,receiver,node,args,kwargs,heap,fn,depth):
         if isinstance(receiver,MayRef):
@@ -581,10 +621,13 @@ class ObjectAnalysis:
             method=node.func.attr
             if record.kind=="list" and record.items is not None and not kwargs:
                 if method=="append" and len(args)==1 and len(record.items)<MAX_FIELDS:
+                    self.explain("heap", "modeled-list-append", fn, node)
                     record.items.append(args[0]); return constant(None)
                 if method=="pop" and not args and record.items:
+                    self.explain("heap", "modeled-list-pop", fn, node)
                     return record.items.pop()
                 if method=="clear" and not args:
+                    self.explain("heap", "modeled-container-clear", fn, node)
                     record.items.clear(); return constant(None)
             if record.kind=="dict" and not kwargs:
                 if method=="get" and len(args) in (1,2):
@@ -592,12 +635,13 @@ class ObjectAnalysis:
                     if key is not _MISSING:
                         return record.fields.get(key,args[1] if len(args)==2 else constant(None))
                 if method=="clear" and not args:
+                    self.explain("heap", "modeled-container-clear", fn, node)
                     record.fields.clear(); return constant(None)
             if record.kind in self.classes and method not in record.fields:
                 target=self.class_index.method(record.kind,method)
                 if target in self.functions:
                     return self.call(target,[receiver,*args],kwargs,heap,depth+1,fn,node)
-        return self.unknown_effect(heap)
+        return self.unknown_effect(heap, "unresolved-method", fn, node)
 
     def tail_plan(self, fn):
         if fn.key not in self.tail_plans:
@@ -707,6 +751,7 @@ class ObjectAnalysis:
                 continue
             footprint = self.tail_footprint(start, node)
             if footprint is None:
+                self.explain("uncertainty", "unproven-tail-footprint", self.frames[-1].fn, node)
                 return False
             slots, ref_store = footprint
             roots = None
@@ -718,11 +763,13 @@ class ObjectAnalysis:
                 # too: overwriting unknown/unrooted old contents may have
                 # released an object, even if a later entry appears to repeat.
                 if self.tail_footprint(oldest, node, roots) is None:
+                    self.explain("uncertainty", "unproven-tail-reference-lifetime", self.frames[-1].fn, node)
                     return False
             for location in slots:
                 self.tick()
                 before = self.projected_tail_value(first.entry_heap, location, roots)
                 if before is None or before != self.projected_tail_value(heap, location, roots):
+                    self.explain("flow", "tail-slot-state-not-matched", self.frames[-1].fn, node)
                     break
             else:
                 return True
@@ -731,6 +778,8 @@ class ObjectAnalysis:
         return False
 
     def call(self,key,args,kwargs,heap,depth,caller=None,node=None):
+        if caller is not None:
+            self.mark_explain(caller, node)
         if depth>=self.depth: self.limit("call-depth")
         fn=self.functions[key]
         a=fn.node.args
@@ -738,27 +787,30 @@ class ObjectAnalysis:
         names=[n.arg for n in positional]
         allowed=names+[n.arg for n in a.kwonlyargs]
         if a.vararg or a.kwarg or len(args)>len(names):
-            return self.unknown_effect(heap)
+            return self.unknown_effect(heap, "unmodeled-call-binding", caller or fn, node or fn.node)
         env=dict(zip(names,args))
         for name,value in kwargs.items():
             if name in env or name not in allowed or name in {n.arg for n in a.posonlyargs}:
-                return self.unknown_effect(heap)
+                return self.unknown_effect(heap, "unmodeled-call-binding", caller or fn, node or fn.node)
             env[name]=value
         defaults=dict(zip(names[len(names)-len(a.defaults):],a.defaults))
         defaults.update((n.arg,d) for n,d in zip(a.kwonlyargs,a.kw_defaults) if d is not None)
         for name in allowed:
             if name not in env:
                 if name not in defaults or not isinstance(defaults[name],ast.Constant):
-                    return self.unknown_effect(heap)
+                    return self.unknown_effect(heap, "unmodeled-call-binding", caller or fn, node or fn.node)
                 env[name]=constant(defaults[name].value)
         if caller is not None:
             self.calls.add((caller.key,key,node.lineno))
+            self.explain("flow", "resolved-project-call", caller, node)
         if fn.generator:
             self.tick()
             # Calling a plain generator creates the iterator. Its body runs
             # only on consumption, never at this point.
+            self.explain("return", "generator-body-not-entered", fn, fn.node)
             return known("generator")
         if self.tail_cycle(key, env, heap, node):
+            self.explain("flow", "repeated-tail-context-cut", caller, node)
             return BOTTOM
         self.active_frames.setdefault(key, []).append(len(self.frames))
         self.frames.append(TailFrame(fn, env.copy(), node, heap))
@@ -790,6 +842,8 @@ class ObjectAnalysis:
             # Outside a checked tail corridor, a cut alone is not evidence of
             # a type or of termination. Do not expose the internal bottom.
             self.limit("recursive-context")
+        if not outcomes:
+            self.explain("uncertainty", "no-modeled-normal-exit", fn, fn.node)
         return heap.merge(normal)
 
     def split(self):
@@ -832,6 +886,8 @@ class ObjectAnalysis:
     def report(self):
         rows=[]
         for key,fn in sorted(self.functions.items()):
+            if self.explanation is not None:
+                self.explanation.begin(fn)
             # Treat externally supplied parameters as unknown, never fabricate instances.
             heap=Heap()
             self.splits=0
@@ -844,6 +900,8 @@ class ObjectAnalysis:
                 result=UNKNOWN
             value=heap.scalar(result)
             record=heap.objects.get(result.identity) if isinstance(result,Ref) else None
+            if not value.types and not self.current_limits:
+                self.explain("uncertainty", "return-summary-unknown", fn, fn.node)
             row={"function":key,"path":fn.source.path,"line":fn.node.lineno,
                  "return_types":sorted(value.types) if value.types else None,
                  "return_sites":[],"returned_fields":{},
@@ -863,6 +921,8 @@ class ObjectAnalysis:
             report["flow_evidence"] = [{"function": key, "from": a, "from_line": la,
                                         "to": b, "to_line": lb, "kind": kind}
                                        for key, a, la, b, lb, kind in sorted(self.flow_edges)]
+        if self.explanation is not None:
+            report["heap_explanation"] = self.explanation.to_dict()
         return report
 
 

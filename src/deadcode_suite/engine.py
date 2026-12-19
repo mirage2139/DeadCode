@@ -9,6 +9,7 @@ from .config import Config
 from .discovery import Source, discover
 from .model import Report, ScanError
 from .flow import reaching_definitions, unreachable_findings as flow_unreachable
+from .heap_explain import DEFAULT_EXPLAIN_EVENTS
 from . import taint
 from .callgraph import build_graph, unreachable_findings
 
@@ -69,11 +70,20 @@ class Analyzer:
             errors = tuple(errors) + graph.errors
         return report, tuple(errors)
 
-    def objects(self, *, budget=50000, depth=10, include_flow=False):
-        """Experimental context-sensitive abstract heap analysis."""
+    def objects(self, *, budget=50000, depth=10, include_flow=False, include_explain=False,
+                explain_function=None, explain_max_events=DEFAULT_EXPLAIN_EVENTS):
+        """Experimental context-sensitive heap analysis with optional observations."""
         from .object_analysis import ObjectAnalysis
         sources, errors = discover(self.root, self.config, self.cache)
-        return ObjectAnalysis(sources, budget=budget, depth=depth, include_flow=include_flow).report(), tuple(errors)
+        engine = ObjectAnalysis(sources, budget=budget, depth=depth, include_flow=include_flow,
+                                include_explain=include_explain, explain_function=explain_function,
+                                explain_max_events=explain_max_events)
+        return engine.report(), tuple(errors)
+
+    def explain_heap(self, function=None, *, max_events=DEFAULT_EXPLAIN_EVENTS, budget=50000, depth=10, include_flow=False):
+        """Return the normal object report and bounded observations without executing source."""
+        return self.objects(budget=budget, depth=depth, include_flow=include_flow, include_explain=True,
+                            explain_function=function, explain_max_events=max_events)
 
     def flow(self):
         sources, errors = discover(self.root, self.config, self.cache)

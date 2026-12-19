@@ -1,0 +1,323 @@
+{
+  "environment": {
+    "python": "3.12.16",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "cpu_count": 9,
+    "psutil": "7.2.2"
+  },
+  "versions": {
+    "deadcode": "0.1.0.dev11",
+    "bandit": "1.9.4"
+  },
+  "repeat": 2,
+  "projects": {
+    "independent": {
+      "manifest": {
+        "files": 68,
+        "lines": 210,
+        "manifest_sha256": "4bed63ab285f7e3cff80dcf14bc658dad8cc48bde97d1c080819a0bf32380079"
+      },
+      "tools": {
+        "deadcode": {
+          "status": "ok",
+          "scoped_findings": 46,
+          "raw_selected_diagnostics": 101,
+          "first_ms": 189.18,
+          "repeat_median_ms": 194.5,
+          "first_peak_rss_mib": 23.14,
+          "repeat_peak_rss_mib": 23.11,
+          "runs": [
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 189.18,
+              "peak_tree_rss_mib": 23.14
+            },
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 194.5,
+              "peak_tree_rss_mib": 23.11
+            }
+          ],
+          "categories": {
+            "bare_except": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "eval_call": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "pickle_load": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "shell_true": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "stdin_eval_flow": {
+              "tp": 6,
+              "fp": 0,
+              "fn": 0,
+              "tn": 6,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "tls_disabled": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "unreachable": {
+              "tp": 4,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "unused_import": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 4,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "unused_local": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "weak_hash": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          },
+          "off_anchor": 12,
+          "scored_sites": 68
+        },
+        "bandit": {
+          "status": "ok",
+          "scoped_findings": 26,
+          "raw_selected_diagnostics": 26,
+          "first_ms": 149.3,
+          "repeat_median_ms": 126.59,
+          "first_peak_rss_mib": 22.83,
+          "repeat_peak_rss_mib": 22.71,
+          "runs": [
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 149.3,
+              "peak_tree_rss_mib": 22.83
+            },
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 126.59,
+              "peak_tree_rss_mib": 22.71
+            }
+          ],
+          "categories": {
+            "eval_call": {
+              "tp": 2,
+              "fp": 0,
+              "fn": 1,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 0.6666666666666666,
+              "f1": 0.8
+            },
+            "pickle_load": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "shell_true": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "tls_disabled": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            },
+            "weak_hash": {
+              "tp": 3,
+              "fp": 0,
+              "fn": 0,
+              "tn": 3,
+              "precision": 1.0,
+              "recall": 1.0,
+              "f1": 1.0
+            }
+          },
+          "off_anchor": 12,
+          "scored_sites": 30
+        }
+      }
+    },
+    "deadcode": {
+      "manifest": {
+        "files": 41,
+        "lines": 5784,
+        "manifest_sha256": "27250d7a9ff71bff39947c1003eff8143e7498f74f0b95519a33caf1af427016"
+      },
+      "tools": {
+        "deadcode": {
+          "status": "ok",
+          "scoped_findings": 1,
+          "raw_selected_diagnostics": 77,
+          "first_ms": 4601.69,
+          "repeat_median_ms": 869.21,
+          "first_peak_rss_mib": 46.94,
+          "repeat_peak_rss_mib": 40.75,
+          "runs": [
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 4601.69,
+              "peak_tree_rss_mib": 46.94
+            },
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 869.21,
+              "peak_tree_rss_mib": 40.75
+            }
+          ]
+        },
+        "bandit": {
+          "status": "ok",
+          "scoped_findings": 0,
+          "raw_selected_diagnostics": 0,
+          "first_ms": 577.83,
+          "repeat_median_ms": 522.55,
+          "first_peak_rss_mib": 35.81,
+          "repeat_peak_rss_mib": 35.88,
+          "runs": [
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 577.83,
+              "peak_tree_rss_mib": 35.81
+            },
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 522.55,
+              "peak_tree_rss_mib": 35.88
+            }
+          ]
+        }
+      }
+    },
+    "broken-shop": {
+      "manifest": {
+        "files": 20,
+        "lines": 690,
+        "manifest_sha256": "12d18d5042b49d4c96bb4e12c9a9ef18be9b9717df23ab6c117587a01bd89d08"
+      },
+      "tools": {
+        "deadcode": {
+          "status": "ok",
+          "scoped_findings": 28,
+          "raw_selected_diagnostics": 97,
+          "first_ms": 241.31,
+          "repeat_median_ms": 205.82,
+          "first_peak_rss_mib": 24.1,
+          "repeat_peak_rss_mib": 24.03,
+          "runs": [
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 241.31,
+              "peak_tree_rss_mib": 24.1
+            },
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 205.82,
+              "peak_tree_rss_mib": 24.03
+            }
+          ]
+        },
+        "bandit": {
+          "status": "ok",
+          "scoped_findings": 18,
+          "raw_selected_diagnostics": 18,
+          "first_ms": 157.73,
+          "repeat_median_ms": 152.7,
+          "first_peak_rss_mib": 24.02,
+          "repeat_peak_rss_mib": 23.73,
+          "runs": [
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 157.73,
+              "peak_tree_rss_mib": 24.02
+            },
+            {
+              "status": "ok",
+              "exit": 0,
+              "ms": 152.7,
+              "peak_tree_rss_mib": 23.73
+            }
+          ]
+        }
+      }
+    }
+  }
+}

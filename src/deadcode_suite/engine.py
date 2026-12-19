@@ -52,6 +52,12 @@ class Analyzer:
             self._graph_cache = (key, graph)
         return graph
 
+    def semantic(self, *, budget=5000, depth=8):
+        """Experimental return-type summaries; never executes target code."""
+        from .semantic import Semantic
+        sources, errors = discover(self.root, self.config, self.cache)
+        return Semantic(sources, budget=budget, depth=depth).report(), tuple(errors)
+
     def flow(self):
         sources, errors = discover(self.root, self.config, self.cache)
         result = []

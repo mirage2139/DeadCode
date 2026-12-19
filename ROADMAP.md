@@ -71,3 +71,21 @@ Milestones are proposals, not delivery dates or existing features.
 - [ ] Review remaining parameter, framework, alias, severity and real-project edge cases.
 - [x] Confirm all 14 candidate CI jobs and the scoped representative release gate.
 - [x] Bump to dev11 pre-alpha; full semantic parity is not a release claim.
+
+## dev12 — Deep Semantic Analysis (in progress; version remains dev11)
+
+- [x] Experimental bounded abstract return-type domain, branch joins and
+  singleton identity refinement, literal arithmetic, context-specific calls
+  through unambiguous module aliases, and explicit unknowns.
+- [x] Read-only SDK/CLI preview, separate Broken Shop semantic labels and CI gate.
+- [ ] Expand transfer functions for loops, exceptions, closures, decorators,
+  containers, async, generators and dynamic dispatch; integrate with the existing
+  points-to, CFG, taint and security analyses.
+- [ ] Complete framework-specific semantics and interprocedural data flow tests.
+- [ ] Reach at least 300 automated tests and 300 labeled semantic scenarios.
+- [ ] Compare against Pyright, Mypy, Pylint, Semgrep, and CodeQL if available;
+  run on real repositories including fin, record memory/time and verify no
+  regressions, Bandit coverage, and all CI jobs before the dev12 version bump.
+
+dev13 (architecture intelligence) and dev14 (GhostTrace runtime evidence) remain
+subsequent milestones, not released features. They do not bypass the dev12 gate.

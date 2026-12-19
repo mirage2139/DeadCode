@@ -390,3 +390,10 @@ bandit_review = true
 The pinned reference inventory, representative positive/negative matrix and
 release criteria are in [docs/bandit-parity.md](docs/bandit-parity.md).
 Representative matches do not establish full semantic, severity, or API parity.
+
+### Experimental dev12 semantic preview
+
+`deadcode-suite semantic . --format json` reports bounded abstract return-type
+summaries without executing target code. It is an opt-in preview; the package
+version and default audit behavior remain dev11. See
+[design, limitations and release criteria](docs/dev12-preview.md).

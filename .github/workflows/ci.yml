@@ -26,6 +26,7 @@ jobs:
       - run: deadcode-suite audit src --format json --fail-on high
       - run: deadcode-suite benchmark
       - run: python test_broken_project/run_benchmark.py --strict
+      - run: python benchmarks/semantic_preview.py --strict
   build:
     runs-on: ubuntu-latest
     steps:
@@ -39,6 +40,7 @@ jobs:
       - run: deadcode-suite --version
       - run: deadcode-suite benchmark --workers 2
       - run: python test_broken_project/run_benchmark.py --strict
+      - run: python benchmarks/semantic_preview.py --strict
   bandit-parity:
     runs-on: ubuntu-latest
     steps:

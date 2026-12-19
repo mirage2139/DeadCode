@@ -44,7 +44,7 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(prog="deadcode-suite", description="Read-only Python and repository analysis")
     release = __version__
     parser.add_argument("--version", action="version", version=release)
-    parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", "graph", "flow", "taint", "benchmark", "profile", *CHECKS))
+    parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", "graph", "flow", "semantic", "taint", "benchmark", "profile", *CHECKS))
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument("--checks", help="comma-separated check names or all (audit/scan/profile)")
     parser.add_argument("--workers", type=int, default=1, help="independent benchmark workers (1..8)")
@@ -79,7 +79,7 @@ def parse_args(argv=None):
         args.checks = tuple(CHECKS) if args.checks == "all" else tuple(dict.fromkeys(x.strip() for x in args.checks.split(",")))
         if not args.checks or set(args.checks) - set(CHECKS):
             parser.error("--checks must be all or comma-separated: " + ", ".join(CHECKS))
-    if args.output and (args.format not in ("json", "sarif") or args.command in ("graph", "flow", "profile", "benchmark")):
+    if args.output and (args.format not in ("json", "sarif") or args.command in ("graph", "flow", "semantic", "profile", "benchmark")):
         parser.error("--output requires a JSON or SARIF finding report")
     if args.cache_dir and args.command not in ("audit", "scan", "security", "taint"):
         parser.error("--cache-dir requires an audit, scan, security or taint report")
@@ -87,7 +87,7 @@ def parse_args(argv=None):
         parser.error("graph options require audit, scan, code or graph")
     if args.context and args.format != "text":
         parser.error("--context is only supported for text output")
-    special = args.command in ("graph", "flow", "profile", "benchmark")
+    special = args.command in ("graph", "flow", "semantic", "profile", "benchmark")
     if special and (args.diff or args.baseline or args.write_baseline or args.format == "sarif"):
         parser.error("diff, baseline and SARIF are supported for finding reports only")
     if args.write_baseline and (args.diff or args.baseline):
@@ -226,7 +226,7 @@ def main(argv=None) -> int:
     try:
         if args.command in ("profile", "benchmark"):
             return run_diagnostics(args)
-        analyzer = Analyzer(args.path, checks=args.checks if args.command in ("scan", "audit") else ["code"] if args.command in ("graph", "flow") else ["security"] if args.command == "taint" else [args.command],
+        analyzer = Analyzer(args.path, checks=args.checks if args.command in ("scan", "audit") else ["code"] if args.command in ("graph", "flow", "semantic") else ["security"] if args.command == "taint" else [args.command],
                             closed_world=args.closed_world or bool(args.entry_point), entry_points=args.entry_point, environment=args.environment, cache_dir=args.cache_dir)
         if not args.offline and args.command in ("audit", "scan", "security") and (args.checks is None or "security" in args.checks) and args.format == "text" and is_terminal(sys.stdout) and not os.environ.get("CI") and not os.environ.get("DEADCODE_OFFLINE"):
             from .advisory_cache import refresh_if_needed
@@ -234,6 +234,20 @@ def main(argv=None) -> int:
         if args.diff:
             from .reporting import changed_paths
             paths = changed_paths(analyzer.root, args.diff)
+        if args.command == "semantic":
+            from dataclasses import asdict
+            result, errors = analyzer.semantic()
+            result["errors"] = [asdict(error) for error in errors]
+            if args.format == "json":
+                print(json.dumps(result, indent=2, ensure_ascii=True))
+            else:
+                print("DEADCODE SEMANTIC | experimental return types")
+                for row in result["functions"]:
+                    types = row["return_types"]
+                    print(f"{row['function']}: {', '.join(types) if types is not None else 'unknown'}")
+                if result["budget_exhausted"]:
+                    print("Analysis budget or recursion limit reached.")
+            return 2 if errors or result["budget_exhausted"] else 0
         if args.command in ("flow", "graph"):
             return run_graph(args, analyzer)
         if args.format == "text" and not args.plain and is_terminal(sys.stdout):

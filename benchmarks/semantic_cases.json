@@ -1,0 +1,14 @@
+{
+  "description": "Manual return-type labels on a separate static Broken Shop fixture. null means intentionally unknown.",
+  "cases": {
+    "static_cases.semantic_preview:select_discount": ["int", "str"],
+    "static_cases.semantic_preview:as_receipt": null,
+    "static_cases.semantic_preview:receipt_number": ["int"],
+    "static_cases.semantic_preview:receipt_text": ["str"],
+    "static_cases.semantic_preview:optional_receipt": ["NoneType", "str"],
+    "static_cases.semantic_preview:unmodeled_provider": null,
+    "static_cases.semantic_preview:calculation": ["int"],
+    "static_cases.semantic_preview:keyword_receipt": null,
+    "static_cases.semantic_preview:default_receipt": ["str"]
+  }
+}

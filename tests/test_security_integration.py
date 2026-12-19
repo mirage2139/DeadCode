@@ -1,0 +1,18 @@
+import tempfile
+import unittest
+from pathlib import Path
+from deadcode_suite import Analyzer
+
+class SecurityIntegrationTests(unittest.TestCase):
+    def scan(self, code):
+        with tempfile.TemporaryDirectory() as root:
+            Path(root, "app.py").write_text(code, encoding="utf-8")
+            report = Analyzer(root, checks=("security",)).run()
+            self.assertTrue(report.complete)
+            return [f.rule for f in report.findings]
+
+    def test_tls_specific_rule_not_duplicated(self):
+        self.assertEqual(self.scan("import httpx\nhttpx.Client(verify=False)\n"), ["DC271"])
+
+    def test_assert_in_test_and_application(self):
+        self.assertEqual(self.scan("def test_example():\n    assert True\ndef enforce(ok):\n    assert ok\n"), ["DC252"])

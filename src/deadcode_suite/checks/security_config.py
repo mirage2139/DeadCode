@@ -14,6 +14,7 @@ def analyze(source, resolve):
     def issue(rule, node, severity, message, recommendation):
         return Finding(rule, "security", severity, source.path, node.lineno, message, recommendation, "medium")
 
+    test_functions = [fn for fn in source.nodes if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and (fn.name.startswith("test_") or fn.name == "self_test")]
     for node in source.nodes:
         if isinstance(node, (ast.Import, ast.ImportFrom)):
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if not node.level else []
@@ -21,7 +22,7 @@ def analyze(source, resolve):
                 if name in IMPORTS:
                     rule, severity, message = IMPORTS[name]
                     yield issue(rule, node, severity, message, "Review usage and prefer safer alternatives where appropriate.")
-        if isinstance(node, ast.Assert):
+        if isinstance(node, ast.Assert) and not any(node in ast.walk(fn) for fn in test_functions):
             yield issue("DC252", node, "low", "Assertion can be removed by optimized Python execution.", "Do not use assert for security enforcement.")
         if isinstance(node, ast.Call):
             name = resolve(node.func)

@@ -51,7 +51,7 @@ def analyze(source: Source):
                 else:
                     yield issue("DC204", node, "Legacy hash algorithm; review security usage.",
                                 "Use a modern algorithm for security-sensitive hashing.", "low")
-            if (name.startswith("requests.") or name.startswith("httpx.")) and any(
+            if (name.startswith("requests.") or name.startswith("httpx.")) and name not in {"httpx.Client", "httpx.AsyncClient", "httpx.HTTPTransport", "httpx.AsyncHTTPTransport", "requests.Session.request", "requests.Session.get", "requests.Session.post", "requests.Session.send"} and any(
                 k.arg == "verify" and isinstance(k.value, ast.Constant) and k.value.value is False
                 for k in node.keywords
             ):

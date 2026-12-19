@@ -28,3 +28,29 @@ def correlate_calls(report, graph):
         "semantic_limited": report["budget_exhausted"],
         "note": "May-call evidence only; not a termination, reachability or security proof.",
     }
+
+
+def correlate_heap(scalar, objects):
+    """Align root summaries without promoting a narrower result to a proof."""
+    scalar_rows = {r["function"]: r for r in scalar["functions"]}
+    heap_rows = {r["function"]: r for r in objects["functions"]}
+    rows = []
+    for key in sorted(scalar_rows.keys() | heap_rows.keys()):
+        scalar_row = scalar_rows.get(key, {})
+        heap_row = heap_rows.get(key, {})
+        left = scalar_row.get("return_types")
+        right = heap_row.get("return_types")
+        if left is not None and right is not None:
+            relation = "agreement" if left == right else "different"
+        elif left is not None:
+            relation = "scalar-only"
+        elif right is not None:
+            relation = "heap-only"
+        else:
+            relation = "unknown"
+        rows.append({"function": key, "scalar_types": left, "heap_types": right,
+                     "relation": relation, "return_sites": heap_row.get("return_sites", []),
+                     "heap_limit_reasons": heap_row.get("limit_reasons", []),
+                     "analyzed_by": [label for label, row in (("scalar", scalar_row), ("heap", heap_row)) if row]})
+    return {"functions": rows, "heap_limited": objects["limited"],
+            "heap_limit_reasons": objects["limit_reasons"], "heap_steps": objects["steps"]}

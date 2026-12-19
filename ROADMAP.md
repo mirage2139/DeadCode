@@ -121,3 +121,7 @@ subsequent milestones, not released features. They do not bypass the dev12 gate.
   retain normalized reference digest, scores and explicit differences.
 - [x] Record a pinned 12-module fin performance smoke test, without executing
   target source; full repository and ground-truth accuracy remain open.
+- [x] Drive bounded heap transfers over the statement CFG with per-path identity refinement;
+  expose observed edges in the SDK/CLI and compare independent scalar and heap return evidence.
+- [x] Extend the pinned Astroid comparison to the unchanged CPython 3.12.0 colorsys module
+  (5/6 native, 6/6 Astroid on documented return types). Broad external parity remains open.

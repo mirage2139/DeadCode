@@ -9,6 +9,7 @@ from collections import Counter
 from .abstract_values import Value, UNKNOWN, BOTTOM, known, constant, join_all, truth, binary, unary, compare
 from .resolution import module_name, global_bindings, lexical_nodes
 from .points import index_classes, qualified
+from .heap_flow import Program, run as run_cfg
 
 MAX_FIELDS = 32
 
@@ -129,7 +130,7 @@ class Limit(Exception):
 
 
 class ObjectAnalysis:
-    def __init__(self, sources, *, budget=50000, depth=10, allocations=5000, branches=256):
+    def __init__(self, sources, *, budget=50000, depth=10, allocations=5000, branches=256, include_flow=False):
         if min(budget, depth, allocations, branches) < 1:
             raise ValueError("positive object analysis limits required")
         self.budget, self.depth, self.allocations, self.branches = budget, depth, allocations, branches
@@ -138,6 +139,8 @@ class ObjectAnalysis:
         self.current_limits = set()
         self.functions = {}
         self.calls = set()
+        self.programs = {}
+        self.flow_edges = set() if include_flow else None
         self.class_index = index_classes(sources)
         counts = Counter(module_name(s.path) for s in sources)
         class_keys = {c.rpartition(".")[0]+":"+c.rpartition(".")[2]: None for c in self.class_index.classes}
@@ -272,11 +275,19 @@ class ObjectAnalysis:
         if isinstance(node,ast.Compare) and len(node.ops)==1:
             left=self.expr(node.left,env,heap,fn,depth)
             right=self.expr(node.comparators[0],env,heap,fn,depth)
-            if isinstance(node.ops[0],(ast.Is,ast.IsNot)) and isinstance(left,Ref) and isinstance(right,Ref):
-                if left!=right and (heap.scalar(left).types==frozenset({"tuple"}) or heap.scalar(right).types==frozenset({"tuple"})):
+            if isinstance(node.ops[0], (ast.Is, ast.IsNot)):
+                if isinstance(node.left, ast.Name) and isinstance(node.comparators[0], ast.Name) and node.left.id == node.comparators[0].id:
+                    return constant(isinstance(node.ops[0], ast.Is))
+                a, b = identities(left), identities(right)
+                if a and b:
+                    if a == b and len(a) == 1:
+                        return constant(isinstance(node.ops[0], ast.Is))
+                    if a.isdisjoint(b) and self.distinct_allocations(a | b, heap):
+                        return constant(isinstance(node.ops[0], ast.IsNot))
                     return known("bool")
-                same=left==right
-                return constant(same if isinstance(node.ops[0],ast.Is) else not same)
+                if left == UNKNOWN or right == UNKNOWN or a or b:
+                    # Identity comparison itself never calls user-defined equality.
+                    return known("bool")
             if identities(left) or identities(right) or left==UNKNOWN or right==UNKNOWN:
                 return self.unknown_effect(heap)
             return compare(node.ops[0],heap.scalar(left),heap.scalar(right))
@@ -460,7 +471,12 @@ class ObjectAnalysis:
         if caller is not None:
             self.calls.add((caller.key,key,node.lineno))
         try:
-            outcomes=self.block(fn.node.body,env,heap.clone(),fn,depth)
+            if key not in self.programs:
+                try:
+                    self.programs[key] = Program.from_function(fn)
+                except (ValueError, RecursionError):
+                    self.limit("cfg-budget")
+            outcomes = run_cfg(self, self.programs[key], env, heap.clone(), fn, depth)
         except RecursionError:
             self.limit("python-recursion")
         return heap.merge(outcomes)
@@ -469,32 +485,38 @@ class ObjectAnalysis:
         if self.splits>=self.branches: self.limit("branch-budget")
         self.splits+=1
 
-    def block(self,body,env,heap,fn,depth):
-        for i,node in enumerate(body):
-            self.tick()
-            if isinstance(node,ast.Return):
-                return [(constant(None) if node.value is None else self.expr(node.value,env,heap,fn,depth),heap)]
-            if isinstance(node,ast.Raise):
-                # Exceptions are not modeled as normal flow.
-                return [(self.unknown_effect(heap),heap)]
-            if isinstance(node,ast.Pass): continue
-            if isinstance(node,ast.Expr):
-                self.expr(node.value,env,heap,fn,depth); continue
-            if isinstance(node,(ast.Assign,ast.AnnAssign)) and node.value is not None:
-                value=self.expr(node.value,env,heap,fn,depth)
-                targets=node.targets if isinstance(node,ast.Assign) else [node.target]
-                if not all(self.assign(t,value,env,heap,fn,depth) for t in targets):
-                    return [(UNKNOWN,heap)]
-                continue
-            if isinstance(node,ast.If):
-                test=truth(heap.scalar(self.expr(node.test,env,heap,fn,depth)))
-                if test is not None:
-                    return self.block([*(node.body if test else node.orelse),*body[i+1:]],env,heap,fn,depth)
-                self.split()
-                return [*self.block([*node.body,*body[i+1:]],dict(env),heap.clone(),fn,depth),
-                        *self.block([*node.orelse,*body[i+1:]],dict(env),heap.clone(),fn,depth)]
-            return [(self.unknown_effect(heap),heap)]
-        return [(constant(None),heap)]
+    def distinct_allocations(self, ids, heap):
+        # Distinct tuples can be interned. UNKNOWN/opaque objects do not qualify.
+        return all(i in heap.objects and
+                   (heap.objects[i].kind in {"list", "dict"} or heap.objects[i].kind in self.classes)
+                   for i in ids)
+
+    def edge_env(self, test, taken, env, heap):
+        if not (isinstance(test, ast.Compare) and len(test.ops) == 1
+                and isinstance(test.ops[0], (ast.Is, ast.IsNot))
+                and isinstance(test.left, ast.Name) and isinstance(test.comparators[0], ast.Name)):
+            return env.copy()
+        left, right = test.left.id, test.comparators[0].id
+        a, b = identities(env.get(left)), identities(env.get(right))
+        result = env.copy()
+        if not a or not b or not self.distinct_allocations(a | b, heap):
+            return result
+        equal = taken == isinstance(test.ops[0], ast.Is)
+        if equal:
+            a = b = a & b
+        elif len(a) == 1:
+            b = b - a
+        elif len(b) == 1:
+            a = a - b
+        if not a or not b:
+            return None
+        for name, ids in ((left, a), (right, b)):
+            result[name] = Ref(next(iter(ids))) if len(ids) == 1 else MayRef(ids)
+        return result
+
+    def observe(self, key, start, end, kind):
+        if self.flow_edges is not None:
+            self.flow_edges.add((key, start.id, start.line, end.id, end.line, kind))
 
     def report(self):
         rows=[]
@@ -522,10 +544,15 @@ class ObjectAnalysis:
                     row["returned_fields"]={k:sorted(heap.scalar(v).types) if heap.scalar(v).types else None
                                             for k,v in sorted(record.fields.items())}
             rows.append(row)
-        return {"functions":rows,"steps":self.steps,"allocations":self.serial,
+        report = {"functions":rows,"steps":self.steps,"allocations":self.serial,
                 "limited":bool(self.limits),"limit_reasons":sorted(self.limits),
                 "observed_calls":[{"caller":a,"callee":b,"line":l} for a,b,l in sorted(self.calls)],
                 "experimental":True}
+        if self.flow_edges is not None:
+            report["flow_evidence"] = [{"function": key, "from": a, "from_line": la,
+                                        "to": b, "to_line": lb, "kind": kind}
+                                       for key, a, la, b, lb, kind in sorted(self.flow_edges)]
+        return report
 
 
 _MISSING=object()

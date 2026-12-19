@@ -3,16 +3,16 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "deadcode-suite"
+name = "litosift"
 dynamic = ["version"]
-description = "Local software intelligence and repository auditing toolkit"
+description = "Local static analysis and repository auditing for Python projects"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE", "licenses/*"]
 dependencies = ["packaging>=23", "PyYAML>=6.0.2"]
 classifiers = [
-  "Development Status :: 2 - Pre-Alpha",
+  "Development Status :: 3 - Alpha",
   "Programming Language :: Python :: 3",
   "Topic :: Software Development :: Quality Assurance",
 ]
@@ -22,13 +22,17 @@ Repository = "https://github.com/mirage2139/DeadCode"
 Issues = "https://github.com/mirage2139/DeadCode/issues"
 
 [project.scripts]
+litosift = "litosift.cli:main"
 deadcode-suite = "deadcode_suite.cli:main"
 
 [tool.setuptools.dynamic]
-version = {attr = "deadcode_suite._version.__version__"}
+version = {attr = "litosift._version.__version__"}
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+litosift = ["skills/litosift/SKILL.md"]
 
 [tool.deadcode-suite]
 exclude = ["build", "dist"]

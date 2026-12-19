@@ -52,11 +52,16 @@ class Analyzer:
             self._graph_cache = (key, graph)
         return graph
 
-    def semantic(self, *, budget=5000, depth=8, include_graph=False):
+    def semantic(self, *, budget=5000, depth=8, include_graph=False, include_objects=False):
         """Experimental return types and optional call-graph evidence."""
         from .semantic import Semantic
         sources, errors = discover(self.root, self.config, self.cache)
         report = Semantic(sources, budget=budget, depth=depth).report()
+        if include_objects:
+            from .object_analysis import ObjectAnalysis
+            from .semantic_graph import correlate_heap
+            objects = ObjectAnalysis(sources, budget=budget, depth=depth).report()
+            report["heap_evidence"] = correlate_heap(report, objects)
         if include_graph:
             graph = self._graph(sources, errors)
             from .semantic_graph import correlate_calls
@@ -64,11 +69,11 @@ class Analyzer:
             errors = tuple(errors) + graph.errors
         return report, tuple(errors)
 
-    def objects(self, *, budget=50000, depth=10):
+    def objects(self, *, budget=50000, depth=10, include_flow=False):
         """Experimental context-sensitive abstract heap analysis."""
         from .object_analysis import ObjectAnalysis
         sources, errors = discover(self.root, self.config, self.cache)
-        return ObjectAnalysis(sources, budget=budget, depth=depth).report(), tuple(errors)
+        return ObjectAnalysis(sources, budget=budget, depth=depth, include_flow=include_flow).report(), tuple(errors)
 
     def flow(self):
         sources, errors = discover(self.root, self.config, self.cache)

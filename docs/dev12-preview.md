@@ -120,3 +120,42 @@ four nominal-dispatch probes. Native matched all 397; Pyright matched 383
 under the existing normalization, with three missing observations retained as
 differences. The entire suite has 701 passing tests. The release version
 remains dev11 pending functional completion.
+
+
+## Heap paths and independent corroboration
+
+The bounded object preview now transfers heap and local-variable state over
+the existing statement CFG instead of enumerating lists of statements. It
+explores feasible branches for supported identity tests, simple while loops,
+break/continue/else, and direct interprocedural calls. Each uncertain branch
+is explored with its own local state; alias sets and heap fields are joined at
+returns. No code in the target is imported or called.
+
+```sh
+litosift objects . --object-flow --format json
+litosift semantic . --semantic-objects --format json
+```
+
+The Python SDK equivalents are `Analyzer(path).objects(include_flow=True)`
+and `Analyzer(path).semantic(include_objects=True)`. The first opt-in report
+contains observed CFG edges, **not** proof that missing edges are impossible.
+The second compares function return-type evidence from the separate scalar
+and heap analyses: agreement, disagreement, only one answer, or unknown.
+Incomplete analysis is reported; neither preview suppresses audit findings.
+Interprocedural correlation is not a shared recursive heap/taint fixed point.
+Exceptions, descriptors, generators, and dynamic dispatch are not fully modeled.
+
+An independent offline sample uses the unchanged CPython v3.12.0
+`Lib/colorsys.py` module, checked against its expected SHA-256 before parsing.
+For six documented public conversions with valid inputs, native object inference
+matches the expected result type in five cases and pinned Astroid 4.4.1 in six.
+Native inference includes an extra implicit None for `hsv_to_rgb`. This small
+sample is not overall parity. With the optional pinned Astroid installed:
+
+```sh
+python benchmarks/astroid_cpython_sample.py /path/to/cpython/Lib/colorsys.py --strict
+```
+
+Strict mode checks for changes to the committed measurements, including the
+known difference. The CI comparison fetches only the pinned file and its
+parent paths; normal scans and packaged CLI commands make no such request.

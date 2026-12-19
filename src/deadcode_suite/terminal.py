@@ -146,9 +146,11 @@ class Terminal:
                                   initial_indent=indent, subsequent_indent=subsequent or indent):
             self.line(line)
 
-    def header(self, release: str, target: str, command: str):
+    def header(self, release: str, target: str, command: str, *, title=None):
         self.line()
-        if self.width >= max(map(len, LOGO)) + 2:
+        if title:
+            self.line(self.style(title, "accent"))
+        elif self.width >= max(map(len, LOGO)) + 2:
             for line in LOGO:
                 self.line(self.style(line, "accent"))
         else:

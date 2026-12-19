@@ -1,31 +1,38 @@
-# DeadCode
+# LitoSift
 
-**A local software intelligence toolkit for Python projects and repositories.**
+LitoSift is a local Python repository analyzer. Use it to find candidate unused code, dependency cycles and other issues, without importing or running the application being reviewed. Reports include locations and confidence, not proof that code is unused or vulnerable.
 
-DeadCode brings code-quality signals, security heuristics, dependency metadata,
-environment diagnostics and repository checks into a single read-only report.
-It is an early independent project, not a distribution of the existing
-[deadcode](https://pypi.org/project/deadcode/) package.
+**Product alpha: 0.1.0a1.** Install from this repository or its wheel; there is no PyPI release. The product ships the DeadCode engine (0.1.0.dev11) plus features marked preview below. This alpha does **not** release dev12 or change the meaning of its gates, baselines, or historical reports.
 
-> Status: pre-alpha (`0.1.0.dev11`). Install from this repository, not from PyPI.
-> Findings are review candidates, not proof of vulnerabilities or dead code.
+## Install and try
 
-## Quick start
+Use Python 3.11+ in a fresh virtual environment. From this checkout:
 
-Requires Python 3.11+.
-
-```bash
-git clone https://github.com/mirage2139/DeadCode.git
-cd DeadCode
+```sh
 python -m pip install .
-deadcode-suite audit .
-deadcode-suite security . --format json
-deadcode-suite architecture .
+litosift --version
+litosift code . --offline --format json
 ```
 
-The distribution, CLI and import names are deliberately distinct from the existing
-PyPI project: `deadcode-suite`, `deadcode-suite`, and `deadcode_suite`.
-The distribution name is provisional; nothing has been published to PyPI.
+With a downloaded wheel, replace the install step with `python -m pip install ./litosift-0.1.0a1-py3-none-any.whl`. A tiny SDK example:
+
+```python
+from litosift import Analyzer
+report = Analyzer(".", checks=["code"]).run()
+print(report.complete, len(report.findings))
+```
+
+The existing `deadcode-suite` command, `deadcode_suite` import, and `[tool.deadcode-suite]` settings remain valid. They are part of this distribution, **not** a second package to install beside it. Older commands below still work.
+
+## Use as a Codex skill
+
+Install the Python tool in an environment available to Codex, then ask Codex:
+
+```
+$skill-installer install https://github.com/mirage2139/DeadCode/tree/main/src/litosift/skills/litosift
+```
+
+For a repository-local install without GitHub access, run `litosift skill-path` and copy the displayed directory to `.agents/skills/litosift/` inside the chosen repository (keep any existing skill intact). The wheel includes the same skill; installing the wheel alone does not change Codex settings. If discovery has not refreshed, restart Codex. Try: **`$litosift проверь этот Python-проект на неиспользуемый код и укажи строки`**. See [Codex agent skills](https://developers.openai.com/codex/skills/).
 
 ## Terminal interface
 
@@ -394,7 +401,7 @@ Representative matches do not establish full semantic, severity, or API parity.
 ### Experimental dev12 semantic preview
 
 `deadcode-suite semantic . --format json` reports bounded abstract return-type
-summaries without executing target code. It is an opt-in preview; the package
+summaries without executing target code. It is an opt-in preview; the engine
 version and default audit behavior remain dev11. See
 [design, limitations and release criteria](docs/dev12-preview.md).
 

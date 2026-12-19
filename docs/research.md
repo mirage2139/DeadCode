@@ -14,13 +14,13 @@ This is a qualitative landscape, not a measured market-share or benchmark study.
 | [OpenSSF Scorecard](https://github.com/ossf/scorecard) | Repository and supply-chain security posture | Local development diagnostics plus code context |
 | [pyenforce](https://pypi.org/project/pyenforce/) | Unified interface to existing analysis tools | Native analyzer foundation |
 
-The name `deadcode` is already registered on PyPI. The GitHub repository
-retains DeadCode as its working brand, while `deadcode-suite` is the provisional
-distribution and executable; `deadcode_suite` is the import namespace.
-A direct availability check for the new distribution could not be verified.
-Do not publish under this name until registry availability/reservation and
-branding conflicts are confirmed. The repository is not affiliated with any
-of the listed projects.
+The name `deadcode` is already registered on PyPI. The study originally used
+`deadcode-suite` as a provisional distribution and executable name. The product
+alpha is now **LitoSift** (distribution, CLI and public import: `litosift`);
+`deadcode-suite` and `deadcode_suite` remain compatibility entry points.
+The alpha is distributed from this repository, not published to PyPI. Registry
+availability and trademark rights are not guaranteed. The repository is not
+affiliated with any of the listed projects.
 
 Unification is not novel by itself. A credible differentiator would be evidence
 linked across code, dependency, repository and runtime observations with

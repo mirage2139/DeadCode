@@ -40,10 +40,9 @@ def plain_report(report: Report, *, sources=None, redacted=None, hidden=0) -> No
         print(f"{hidden} additional findings hidden; exit status uses all findings.")
 
 
-def parse_args(argv=None):
-    parser = argparse.ArgumentParser(prog="deadcode-suite", description="Read-only Python and repository analysis")
-    release = __version__
-    parser.add_argument("--version", action="version", version=release)
+def parse_args(argv=None, *, prog="deadcode-suite", version=__version__):
+    parser = argparse.ArgumentParser(prog=prog, description="Read-only Python and repository analysis")
+    parser.add_argument("--version", action="version", version=version)
     parser.add_argument("command", nargs="?", default="audit", choices=("scan", "audit", "graph", "flow", "semantic", "objects", "taint", "benchmark", "profile", *CHECKS))
     parser.add_argument("path", nargs="?", default=".")
     parser.add_argument("--checks", help="comma-separated check names or all (audit/scan/profile)")
@@ -52,6 +51,10 @@ def parse_args(argv=None):
                         help="semantic evaluation step limit (default 5000)")
     parser.add_argument("--semantic-depth", type=int, default=None, metavar="DEPTH",
                         help="semantic call depth limit (default 8)")
+    parser.add_argument("--semantic-objects", action="store_true",
+                        help="compare scalar and heap return-type evidence (semantic only)")
+    parser.add_argument("--object-flow", action="store_true",
+                        help="include observed object-analysis CFG edges (objects only)")
     parser.add_argument("--semantic-graph", action="store_true",
                         help="correlate semantic calls with the static call graph")
     parser.add_argument("--repeat", type=int, default=3, help="timed repetitions for profile")
@@ -77,6 +80,10 @@ def parse_args(argv=None):
     parser.add_argument("--cache-dir", metavar="DIR", help="trusted private cache directory outside scan root")
     parser.add_argument("--offline", action="store_true", help="never refresh the OSV advisory cache over the network")
     args = parser.parse_args(argv)
+    if args.semantic_objects and args.command != "semantic":
+        parser.error("--semantic-objects requires the semantic command")
+    if args.object_flow and args.command != "objects":
+        parser.error("--object-flow requires the objects command")
     if args.semantic_budget is not None or args.semantic_depth is not None or args.semantic_graph:
         if args.command not in ("semantic", "objects") or (args.semantic_graph and args.command != "semantic"):
             parser.error("semantic limits require semantic command")
@@ -203,9 +210,10 @@ def run_graph(args, analyzer):
         return 2 if errors else 0
 
 
-def main(argv=None) -> int:
-    args = parse_args(argv)
-    release = __version__
+def main(argv=None, *, prog="deadcode-suite", product=None) -> int:
+    title, release = product or (None, __version__)
+    version = f"{title} {release} (DeadCode engine {__version__})" if title else release
+    args = parse_args(argv, prog=prog, version=version)
     snapshots = {} if args.context else None
     context_redactions = set()
 
@@ -248,12 +256,15 @@ def main(argv=None) -> int:
             paths = changed_paths(analyzer.root, args.diff)
         if args.command == "objects":
             from dataclasses import asdict
-            result, errors = analyzer.objects(budget=args.semantic_budget or 50000, depth=args.semantic_depth or 10)
+            result, errors = analyzer.objects(budget=args.semantic_budget or 50000, depth=args.semantic_depth or 10,
+                                              include_flow=args.object_flow)
             result["errors"] = [asdict(error) for error in errors]
             if args.format == "json":
                 print(json.dumps(result, indent=2, ensure_ascii=True))
             else:
                 print("DEADCODE OBJECTS | experimental abstract heap")
+                if args.object_flow:
+                    print(f"Observed CFG edges: {len(result['flow_evidence'])} (use JSON for coordinates)")
                 for row in result["functions"]:
                     print(row["function"] + ": " + (", ".join(row["return_types"]) if row["return_types"] else "unknown"))
                 if result["limited"]:
@@ -262,25 +273,32 @@ def main(argv=None) -> int:
         if args.command == "semantic":
             from dataclasses import asdict
             result, errors = analyzer.semantic(budget=args.semantic_budget or 5000,
-                                               depth=args.semantic_depth or 8, include_graph=args.semantic_graph)
+                                               depth=args.semantic_depth or 8, include_graph=args.semantic_graph,
+                                               include_objects=args.semantic_objects)
             result["errors"] = [asdict(error) for error in errors]
             if args.format == "json":
                 print(json.dumps(result, indent=2, ensure_ascii=True))
             else:
                 print("DEADCODE SEMANTIC | experimental return types")
+                if args.semantic_objects:
+                    evidence = result["heap_evidence"]
+                    print(f"Compared scalar and heap evidence for {len(evidence['functions'])} functions (see JSON).")
+                    if evidence["heap_limited"]:
+                        print("Heap analysis limit reached: " + ", ".join(evidence["heap_limit_reasons"]))
+
                 for row in result["functions"]:
                     types = row["return_types"]
                     print(f"{row['function']}: {', '.join(types) if types is not None else 'unknown'}")
                 if result["budget_exhausted"]:
                     print("Analysis limit reached: " + ", ".join(result["limit_reasons"]))
-            return 2 if errors or result["budget_exhausted"] else 0
+            return 2 if errors or result["budget_exhausted"] or result.get("heap_evidence", {}).get("heap_limited") else 0
         if args.command in ("flow", "graph"):
             return run_graph(args, analyzer)
         if args.format == "text" and not args.plain and is_terminal(sys.stdout):
             with virtual_terminal(sys.stdout) as vt:
                 terminal = Terminal(colors=vt and "NO_COLOR" not in os.environ,
                                     animate=vt and not args.no_animation)
-                terminal.header(release, str(analyzer.root), args.command)
+                terminal.header(release, str(analyzer.root), args.command, title=title)
                 start = time.monotonic()
                 with terminal.progress() as progress:
                     report = analyzer.run(on_stage=progress.update, on_source=capture if args.context else None, only_taint=args.command == "taint")
@@ -312,5 +330,5 @@ def main(argv=None) -> int:
         print("\nAnalysis interrupted.", file=sys.stderr)
         return 130
     except (OSError, ValueError, TypeError) as exc:
-        print(f"deadcode-suite: {type(exc).__name__}: {json.dumps(str(exc))}", file=sys.stderr)
+        print(f"{prog}: {type(exc).__name__}: {json.dumps(str(exc))}", file=sys.stderr)
         return 2

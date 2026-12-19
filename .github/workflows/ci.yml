@@ -41,6 +41,9 @@ jobs:
       - run: python -m pip install build
       - run: python -m build
       - run: python -m pip install dist/*.whl
+      - run: litosift --version
+      - run: python -I -m unittest discover -s tests -p test_litosift_package.py
+      - run: python -I -c "from pathlib import Path; import subprocess; assert (Path(subprocess.check_output(['litosift', 'skill-path'], text=True).strip()) / 'SKILL.md').is_file()"
       - run: deadcode-suite --version
       - run: deadcode-suite benchmark --workers 2
       - run: python test_broken_project/run_benchmark.py --strict
@@ -79,3 +82,12 @@ jobs:
       - run: python -m pip install . astroid==4.4.1
       - run: python benchmarks/astroid_parity.py --strict
       - run: python benchmarks/astroid_matrix.py --strict
+      - uses: actions/checkout@v4
+        with:
+          repository: python/cpython
+          ref: 0fb18b02c8ad56299d6a2910be0bab8ad601ef24
+          path: .reference-cpython
+          sparse-checkout: Lib/colorsys.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: python benchmarks/astroid_cpython_sample.py .reference-cpython/Lib/colorsys.py --strict

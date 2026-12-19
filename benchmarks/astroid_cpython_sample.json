@@ -1,0 +1,83 @@
+{
+  "source": "https://github.com/python/cpython/blob/v3.12.0/Lib/colorsys.py",
+  "sha256": "d9800f8e81d46e63ca6f2e7d6ac5f344d85afb92c3cf6d103b5f977f1ad66ac2",
+  "astroid_version": "4.4.1",
+  "rows": [
+    {
+      "function": "rgb_to_yiq",
+      "expected": [
+        "tuple"
+      ],
+      "native": [
+        "tuple"
+      ],
+      "astroid": [
+        "tuple"
+      ]
+    },
+    {
+      "function": "yiq_to_rgb",
+      "expected": [
+        "tuple"
+      ],
+      "native": [
+        "tuple"
+      ],
+      "astroid": [
+        "tuple"
+      ]
+    },
+    {
+      "function": "rgb_to_hls",
+      "expected": [
+        "tuple"
+      ],
+      "native": [
+        "tuple"
+      ],
+      "astroid": [
+        "tuple"
+      ]
+    },
+    {
+      "function": "hls_to_rgb",
+      "expected": [
+        "tuple"
+      ],
+      "native": [
+        "tuple"
+      ],
+      "astroid": [
+        "tuple"
+      ]
+    },
+    {
+      "function": "rgb_to_hsv",
+      "expected": [
+        "tuple"
+      ],
+      "native": [
+        "tuple"
+      ],
+      "astroid": [
+        "tuple"
+      ]
+    },
+    {
+      "function": "hsv_to_rgb",
+      "expected": [
+        "tuple"
+      ],
+      "native": [
+        "NoneType",
+        "tuple"
+      ],
+      "astroid": [
+        "tuple"
+      ]
+    }
+  ],
+  "native_limited": false,
+  "native_matches": 5,
+  "astroid_matches": 6
+}

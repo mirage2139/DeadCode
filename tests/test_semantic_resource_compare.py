@@ -20,6 +20,14 @@ def row(**overrides):
 
 
 class ResourceComparisonTests(unittest.TestCase):
+    def test_isolated_worker_measures_peak_without_importing_target(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "fixture.py").write_text("raise RuntimeError()\ndef read(): return 42\n")
+            sample = bench.sample(d, script.parents[1], root, "objects")
+            self.assertEqual(sample["known_return_types"], 1)
+            self.assertGreater(sample["peak_rss_kib"], 0)
+
     def compare(self, *candidate):
         return bench.summarize({"baseline": [row(), row(), row()], "candidate": candidate}, 1.25)
 

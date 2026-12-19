@@ -19,6 +19,24 @@ def result(source):
 
 
 class ObjectAnalysisTests(unittest.TestCase):
+    def test_integer_remainder_exhaustion_and_controls(self):
+        code = """def probe(x):
+    i = int(x) % 3
+    if i == 2:
+        return 'two'
+    if i == 0:
+        return 'zero'
+    if i == 1:
+        return 'one'
+"""
+        self.assertEqual(result(code)["return_types"], ["str"])
+        for variant in (code.replace("% 3", "% 4"), code.replace("int(x)", "x"),
+                        code.replace("i == 1", "i == 0"), "from other import int\n" + code):
+            self.assertEqual(result(variant)["return_types"], ["NoneType", "str"])
+
+    def test_integer_conversion_hook_invalidates_heap(self):
+        self.assertIsNone(result("def probe(x):\n box=[1]\n int(x)\n return box[0]")["return_types"])
+
     def test_unknown_call_havoc(self):
         self.assertIsNone(result("def probe(callback):\n x=[1]\n callback(x)\n return x[0]\n")["return_types"])
 
@@ -88,6 +106,54 @@ class ObjectAnalysisTests(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(json.loads(proc.stdout)["functions"], report["functions"])
 
-    def test_unsupported_descriptors(self):
+    def test_builtin_getter(self):
         src = "class Box:\n @property\n def value(self):\n  return 1\ndef probe():\n return Box().value\n"
-        self.assertIsNone(result(src)["return_types"])
+        self.assertEqual(result(src)["return_types"], ["int"])
+        for prefix in ("from custom import property\n", "property = custom\n"):
+            self.assertIsNone(result(prefix + src)["return_types"])
+        self.assertIsNone(result(src.replace("@property", "@custom"))["return_types"])
+
+    def test_inherited_property_preserves_heap_identity(self):
+        src = """class Base:
+    @property
+    def value(self):
+        return self._value
+class Child(Base):
+    pass
+def probe():
+    box = Child()
+    box._value = [1]
+    alias = box.value
+    alias[0] = 'ok'
+    return box._value[0]
+"""
+        self.assertEqual(result(src)["return_types"], ["str"])
+        self.assertIsNone(result(src.replace("alias = box.value", "box.value = [2]"))["return_types"])
+
+    def test_fresh_generator_yields_preserve_aliases(self):
+        src = """def emit(value):
+    yield 1
+    yield value
+def probe():
+    box = [0]
+    for item in emit(box):
+        last = item
+    last[0] = 'ok'
+    return box[0]
+"""
+        self.assertEqual(result(src)["return_types"], ["str"])
+        self.assertIsNone(result(src.replace("yield 1", "yield external()"))["return_types"])
+
+    def test_previously_consumed_generator_is_not_replayed(self):
+        src = """def emit():
+    yield 'value'
+def probe():
+    gen = emit()
+    for item in gen:
+        pass
+    result = 1
+    for item in gen:
+        result = item
+    return result
+"""
+        self.assertNotEqual(result(src)["return_types"], ["str"])

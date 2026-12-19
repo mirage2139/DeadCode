@@ -25,6 +25,93 @@ class FlowTaintTests(unittest.TestCase):
         self.assertTrue(report.complete, report.errors)
         return report.findings
 
+    def test_conditional_container_alias_preserves_both_possible_writes(self):
+        self.write("app.py", """def run(flag):
+    left = []
+    right = []
+    target = left if flag else right
+    target.append(input())
+    eval(left[0])
+    eval(right[0])
+""")
+        self.assertEqual({f.line for f in self.taint()}, {6, 7})
+
+    def test_recursive_container_effect_and_reader(self):
+        self.write("app.py", """def push(dst, value, again):
+    if again:
+        push(dst, value, False)
+    else:
+        dst.append(value)
+def read(src):
+    return src[0]
+box = []
+push(box, input(), True)
+eval(read(box))
+""")
+        item, = self.taint()
+        self.assertEqual(item.line, 10)
+
+    def test_extend_and_pop_nested_reference(self):
+        self.write("app.py", """inner = []
+items = []
+items.extend([inner])
+alias = items.pop()
+alias.append(input())
+eval(inner[0])
+""")
+        item, = self.taint()
+        self.assertEqual(item.line, 6)
+
+    def test_constant_choice_does_not_pollute_other_container(self):
+        self.write("app.py", """a = []
+b = []
+target = a if False else b
+target.append(input())
+eval(a[0])
+""")
+        self.assertEqual(self.taint(), ())
+
+    def test_fastapi_router_inputs_cross_helpers_and_mutating_calls(self):
+        self.write("helpers.py", "def collect(values, value):\n    values.append(value)\n")
+        self.write("app.py", """from fastapi import APIRouter as Router
+from helpers import collect
+router: Router = Router()
+def unrelated():
+    router = None
+@router.get('/items/{name}')
+async def handler(name: str):
+    items = []
+    collect(items, name)
+    eval(items[0])
+""")
+        item, = self.taint()
+        self.assertEqual((item.trace[0].line, item.line), (7, 10))
+
+    def test_fastapi_annotated_and_dependency_controls(self):
+        self.write("app.py", """from fastapi import FastAPI, Depends, Header
+from typing import Annotated
+app = FastAPI()
+@app.post('/')
+def endpoint(token: Annotated[str, Header()], user: str = Depends(auth),
+             session: Annotated[str, Depends(auth)] = ''):
+    eval(token)
+    eval(user)
+    eval(session)
+def unrelated(token: str):
+    eval(token)
+""")
+        self.assertEqual([f.line for f in self.taint()], [7])
+
+    def test_shadowed_router_is_not_a_framework_source(self):
+        self.write("app.py", """from fastapi import FastAPI
+app = FastAPI()
+from other import app
+@app.get('/')
+def endpoint(token: str):
+    eval(token)
+""")
+        self.assertEqual(self.taint(), ())
+
     def test_interprocedural_trace(self):
         self.write("app.py", "def get_data():\n    return input()\ndef process(data):\n    return data.strip()\ndef main():\n    command=process(get_data())\n    eval(command)\nmain()\n")
         item, = self.taint()

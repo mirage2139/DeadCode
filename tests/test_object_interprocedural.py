@@ -4,6 +4,7 @@ import unittest
 
 from deadcode_suite.discovery import Source
 from deadcode_suite.object_analysis import ObjectAnalysis
+from deadcode_suite.semantic import Semantic
 
 
 def analyze(**modules):
@@ -16,6 +17,33 @@ def analyze(**modules):
 
 
 class ObjectInterproceduralTests(unittest.TestCase):
+    def test_literal_project_import_and_local_identity_decorator(self):
+        target = """def keep(fn):
+    return fn
+@keep
+def answer():
+    return 'ok'
+"""
+        script = """from importlib import import_module as load
+def probe():
+    return load('plugin').answer()
+"""
+        for analyzer in (ObjectAnalysis, Semantic):
+            for plugin, caller, expected in (
+                (target, script, ["str"]),
+                (target, script.replace("probe()", "probe(load)"), None),
+                (target, script.replace("'plugin'", "name"), None),
+                (target, "import importlib\nimportlib.import_module = other\n" + script, None),
+                (target.replace("return fn", "return other"), script, None),
+                (target.replace("@keep", "keep = other\n@keep"), script, None),
+            ):
+                with self.subTest(engine=analyzer.__name__, plugin=plugin, caller=caller):
+                    sources = [Source(path, ast.parse(code), code) for path, code in
+                               (("plugin.py", plugin), ("app.py", caller))]
+                    rows = analyzer(sources).report()["functions"]
+                    row = next(r for r in rows if r["function"] == "app:probe")
+                    self.assertEqual(row["return_types"], expected)
+
     def test_local_closure_reads_current_path_and_writes_captured_slot(self):
         row, _ = analyze(sample="""
 def probe(flag):

@@ -73,6 +73,65 @@ def global_bindings(name, source, functions, *, lexical=None):
     return {} if wildcard else {k: v for k, v in candidates.items() if counts[k] == 1}
 
 
+def transparent_functions(source, module, *, include_async=False):
+    """Direct definitions, including proven local identity decorators."""
+    functions, identities = {}, set()
+    if any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.decorator_list for n in source.tree.body):
+        # A global assignment can replace a decorator between definitions.
+        if any(isinstance(n, ast.Global) for n in source.nodes):
+            eligible = {}
+        else:
+            eligible = global_bindings(module, source, {
+                f"{module}:{n.name}": None for n in source.tree.body if isinstance(n, ast.FunctionDef)
+            })
+    else:
+        eligible = {}
+    for node in source.tree.body:
+        if not (isinstance(node, ast.FunctionDef) or include_async and isinstance(node, ast.AsyncFunctionDef)):
+            continue
+        if not all(isinstance(d, ast.Name) and d.id in identities for d in node.decorator_list):
+            continue
+        functions[f"{module}:{node.name}"] = node
+        if isinstance(node, ast.FunctionDef) and eligible.get(node.name) == f"{module}.{node.name}":
+            args = node.args
+            positional = [*args.posonlyargs, *args.args]
+            if (len(positional) == 1 and not (args.kwonlyargs or args.vararg or args.kwarg)
+                    and len(node.body) == 1 and isinstance(node.body[0], ast.Return)
+                    and isinstance(node.body[0].value, ast.Name)
+                    and node.body[0].value.id == positional[0].arg):
+                identities.add(node.name)
+    return functions
+
+
+def importable_modules(counts, sources):
+    if any(name.split(".")[0] == "importlib" for name in counts):
+        return set()
+    if any(isinstance(n, ast.Attribute) and n.attr == "import_module"
+           and isinstance(n.ctx, (ast.Store, ast.Del))
+           for source in sources if not source.text or "import_module" in source.text for n in source.nodes):
+        return set()
+    return {name for name, count in counts.items() if name and count == 1}
+
+
+def literal_import(call, fn, modules):
+    """Resolve an absolute literal importlib call without loading the target."""
+    if (not isinstance(call, ast.Call) or call.keywords or len(call.args) != 1
+            or not isinstance(call.args[0], ast.Constant) or type(call.args[0].value) is not str):
+        return None
+    target = call.args[0].value
+    if target not in modules:
+        return None
+    root = call.func
+    suffix = ""
+    if isinstance(root, ast.Attribute):
+        suffix = "." + root.attr
+        root = root.value
+    if (isinstance(root, ast.Name) and root.id not in fn.local_names
+            and fn.bindings.get(root.id, "") + suffix == "importlib.import_module"):
+        return target
+    return None
+
+
 def resolve(node, bindings, scope, known):
     parts = []
     while isinstance(node, ast.Attribute):

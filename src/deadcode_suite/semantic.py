@@ -6,7 +6,8 @@ control flow widens the entire function result rather than guessing a type.
 import ast
 from collections import Counter
 from dataclasses import dataclass
-from .resolution import global_bindings, module_name, lexical_nodes
+from .resolution import (global_bindings, module_name, lexical_nodes, transparent_functions,
+                         importable_modules, literal_import)
 
 
 from .abstract_values import (Value, UNKNOWN, BOTTOM, known, constant, join_all, truth,
@@ -67,6 +68,7 @@ class Semantic:
         self.limited = False
         self.limit_reasons = set()
         counts = Counter(module_name(s.path) for s in sources)
+        self.importable = importable_modules(counts, sources)
         lexical = {s.path: lexical_facts(s) for s in sources}
         self.volatile_targets = {
             f"{module_name(s.path)}:{name}"
@@ -109,8 +111,7 @@ class Semantic:
             name = module_name(source.path)
             if not name or counts[name] != 1:
                 continue
-            candidates = {f"{name}:{n.name}": n for n in source.tree.body
-                          if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and not n.decorator_list}
+            candidates = transparent_functions(source, name, include_async=True)
             class_bindings = {f"{name}:{cls.rsplit('.',1)[1]}": None for cls in self.classes
                               if cls.rpartition(".")[0] == name}
             bindings = global_bindings(name, source, {**candidates, **class_bindings})
@@ -324,6 +325,18 @@ class Semantic:
             # Known receiver inference uses the same class/MRO index as the
             # may-call graph. No dispatch for unknown receiver objects.
             if isinstance(target, ast.Attribute):
+                imported = literal_import(target.value, fn, self.importable)
+                if imported:
+                    callee = f"{imported}:{target.attr}"
+                    if callee not in self.functions or callee in self.volatile_targets:
+                        return UNKNOWN
+                    values = [self.expression(a, env, fn, depth) for a in node.args]
+                    keywords = {kw.arg: self.expression(kw.value, env, fn, depth) for kw in node.keywords}
+                    if len(keywords) != len(node.keywords):
+                        return UNKNOWN
+                    if all(v != BOTTOM for v in (*values, *keywords.values())):
+                        self.observed_calls.add((fn.key, callee, node.lineno))
+                    return self.call(callee, values, depth+1, keywords, awaited=awaited)
                 receiver = self.expression(target.value, env, fn, depth)
                 if receiver == BOTTOM:
                     return BOTTOM

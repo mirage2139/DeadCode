@@ -110,8 +110,8 @@ def main():
     parser.add_argument("--max-ratio", type=float, default=1.25)
     parser.add_argument("--require-complete", action="store_true")
     args = parser.parse_args()
-    if sys.platform not in ("linux", "darwin") or not 1 <= args.max_ratio < 10:
-        parser.error("Linux/macOS and a ratio in [1, 10) are required")
+    if sys.platform not in ("linux", "darwin", "win32") or not 1 <= args.max_ratio < 10:
+        parser.error("Linux/macOS/Windows and a ratio in [1, 10) are required")
     base, candidate, target = args.baseline.resolve(), args.candidate.resolve(), args.target.resolve()
     try:
         if base == candidate or not target.is_dir() or any(

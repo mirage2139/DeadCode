@@ -148,16 +148,17 @@ Exceptions, descriptors, generators, and dynamic dispatch are not fully modeled.
 An independent offline sample uses the unchanged CPython v3.12.0
 `Lib/colorsys.py` module, checked against its expected SHA-256 before parsing.
 For six documented public conversions with valid inputs, native object inference
-matches the expected result type in five cases and pinned Astroid 4.4.1 in six.
-Native inference includes an extra implicit None for `hsv_to_rgb`. This small
+and pinned Astroid 4.4.1 both match all six expected return types. Tracking
+remainders modulo a positive integer up to 32 eliminates the spurious implicit
+None for `hsv_to_rgb` after all six values have returned. This small
 sample is not overall parity. With the optional pinned Astroid installed:
 
 ```sh
 python benchmarks/astroid_cpython_sample.py /path/to/cpython/Lib/colorsys.py --strict
 ```
 
-Strict mode checks for changes to the committed measurements, including the
-known difference. The CI comparison fetches only the pinned file and its
+Strict mode checks for changes to the committed measurements.
+The CI comparison fetches only the pinned file and its
 parent paths; normal scans and packaged CLI commands make no such request.
 
 
@@ -322,6 +323,14 @@ evidence of remaining coverage gaps, not general framework parity.
 
 ## Object callbacks and captured slots
 
+Both previews recognize a local decorator defined earlier as a unique
+one-argument function whose entire body returns that argument. They also
+follow calls like `importlib.import_module("plugin").answer()` when the
+import binding and local target are unambiguous. The object preview drops
+prior heap precision at import time. No target is loaded. Computed module
+names, arbitrary decorators, runtime patching and import hooks are outside
+this model.
+
 The object analyzer keeps the original receiver of a resolved plain method
 when a caller passes it to a helper. An instance field shadows a method of
 the same name. The list model also supports indexed `pop` and bounded
@@ -333,3 +342,16 @@ straight-line assignments to slots and returns using basic expressions.
 Escaped closures, calls inside these bodies, decorators, nonlocal rebinding
 and unsupported signatures stay opaque. These transfers apply to the
 object preview and do not certify taint propagation.
+
+The object CFG dispatches unique builtin `@property` getters through the
+class MRO. Unsupported decorators, shadowed property names, setters and
+descriptor writes remain unresolved. Fresh generator calls can supply a
+bounded sequence of literal or parameter yields to a loop. The analysis
+does not replay stored iterators or assume effectful yields are pure.
+
+The separate taint worklist now transfers conditional container aliases,
+weak append effects through recursive summaries, and elements from list
+extension and removal. Unknown list positions can include other elements.
+FastAPI models cover annotated router assignments and ordinary string or
+bytes parameters on recognized routes. Dependency factories do not become
+implicit request sources. This is static syntax evidence only.

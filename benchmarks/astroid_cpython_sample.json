@@ -69,7 +69,6 @@
         "tuple"
       ],
       "native": [
-        "NoneType",
         "tuple"
       ],
       "astroid": [
@@ -78,6 +77,6 @@
     }
   ],
   "native_limited": false,
-  "native_matches": 5,
+  "native_matches": 6,
   "astroid_matches": 6
 }

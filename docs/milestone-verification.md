@@ -89,7 +89,7 @@ a release on its own.
 
 ## Matched resource smoke, without hosted jobs
 
-On Linux or macOS, use two trusted local FlowTrellis worktrees and the same
+On Linux, macOS or CPython on Windows, use two trusted local FlowTrellis worktrees and the same
 immutable source fixture:
 
 ```sh
@@ -104,8 +104,10 @@ locations internally and reports only aggregate counts: if one known result
 becomes unknown, a newly known result elsewhere cannot hide the loss. Different
 known types require review; unstable or mismatched functions make the comparison
 incomplete. Equal summaries are not proof of correctness. Verify precision
-separately against a labeled oracle. The platform-specific RSS runner is optional; the ordinary
-local test profile does not require it on Windows.
+separately against a labeled oracle. Windows reports peak working set in KiB
+from the interpreter process, bypassing the virtual environment launcher.
+Compare measurements only across runs on the same platform. The elapsed time
+and memory ratios remain descriptive when either analysis hits a limit.
 
 ### Comparator evidence, scoped to this candidate
 

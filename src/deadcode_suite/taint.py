@@ -161,6 +161,8 @@ class Evaluation:
         return {f"source:{category}:{step.path}:{step.line}:{node.col_offset}": (step,)}
 
     def refs(self, node, state):
+        if isinstance(node, ast.IfExp):
+            return set(state.get("@choice:" + str(id(node)), {}))
         if isinstance(node, ast.Name):
             return set(state.get("@ref:" + node.id, {}))
         if isinstance(node, ast.Await):
@@ -322,14 +324,16 @@ class Evaluation:
         if isinstance(node, ast.IfExp):
             self.expr(node.test, state)
             known = self.truth(node.test, state)
-            branches, values = [], []
+            branches, values, possible = [], [], set()
             for truth, branch in (("T", node.body), ("F", node.orelse)):
                 if truth in known or "?" in known:
                     branch_state = state.copy()
                     values.append(self.expr(branch, branch_state))
+                    possible.update(self.refs(branch, branch_state))
                     branches.append(branch_state)
             for branch_state in branches:
                 state.update(merge_states(state, branch_state))
+            state["@choice:" + str(id(node))] = dict.fromkeys(sorted(possible)[:MAX_ORIGINS], ())
             return merge_values(*values)
         if isinstance(node, ast.BoolOp):
             values = []
@@ -392,11 +396,35 @@ class Evaluation:
             return {}
         if isinstance(node.func, ast.Attribute) and self.refs(receiver_node, state):
             refs = self.refs(receiver_node, state)
-            if all(site_type(r) in {"list", "dict", "tuple"} for r in refs):
-                if node.func.attr == "append" and args:
-                    for ref in refs:
-                        self.write_slot("@heap:" + ref + "[*]", args[0], self.refs(node.args[0], state), state)
+            kinds = {site_type(r) for r in refs}
+            if (kinds <= {"list", "@parameter"} and node.func.attr in {"append", "extend"}
+                    and len(args) == 1 and not kwargs):
+                value = args[0]
+                elements = self.refs(node.args[0], state)
+                if node.func.attr == "extend":
+                    snapshot = self.heap_snapshot(state, elements)
+                    elements = set()
+                    for (_, suffix), (item, children) in snapshot.items():
+                        if suffix.startswith("["):
+                            value = merge_values(value, item)
+                            elements.update(children)
+                for ref in refs:
+                    self.write_slot("@heap:" + ref + "[*]", append(value, self.step(node, node.func.attr)),
+                                    elements, state)
+                if "@parameter" not in kinds:
                     return {}
+                # Unknown receivers may implement arbitrary methods. Retain
+                # the ordinary conservative call result as well as the write.
+            if kinds <= {"list", "dict", "tuple"}:
+                if node.func.attr == "pop" and not kwargs and kinds == {"list"} and len(args) <= 1:
+                    snapshot = self.heap_snapshot(state, refs)
+                    values, elements = [], set()
+                    for (_, suffix), (item, children) in snapshot.items():
+                        if suffix.startswith("["):
+                            values.append(item)
+                            elements.update(children)
+                    state["@callref:" + str(id(node))] = dict.fromkeys(elements, ())
+                    return merge_values(*values)
                 if node.func.attr == "get" and node.args:
                     probe = ast.Subscript(value=receiver_node, slice=node.args[0], ctx=ast.Load())
                     return merge_values(*self.read_slot(probe, state), *(args[1:]))
@@ -445,6 +473,8 @@ class Evaluation:
                 for (ref, suffix), (value, _) in self.heap_snapshot(state, objects).items():
                     key = parameter + suffix
                     actual[key] = merge_values(actual.get(key, {}), value)
+                    if suffix == "[*]":
+                        actual[parameter] = merge_values(actual.get(parameter, {}), value)
             refs = self.refs(receiver_node, state)
             if method and positional:
                 for ref in refs:

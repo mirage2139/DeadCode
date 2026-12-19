@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -34,22 +35,53 @@ def function_observations(rows):
     return result
 
 
+def peak_kib(child):
+    if sys.platform != "win32":
+        import resource
+        peak = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
+        return peak // 1024 if sys.platform == "darwin" else peak
+
+    import ctypes
+    from ctypes import wintypes
+
+    class Counters(ctypes.Structure):
+        _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD),
+                    ("peak_working_set", ctypes.c_size_t), ("rest", ctypes.c_size_t * 7)]
+
+    # CPython keeps the original process handle alive after communicate().
+    # Opening the PID again would race with PID reuse.
+    get_info = ctypes.WinDLL("kernel32", use_last_error=True).K32GetProcessMemoryInfo
+    get_info.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+    get_info.restype = wintypes.BOOL
+    counters = Counters(ctypes.sizeof(Counters))
+    if not get_info(int(child._handle), ctypes.byref(counters), counters.cb):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return counters.peak_working_set // 1024
+
+
 def measure(target, command, options, *, compare_functions=False):
-    import resource  # isolated child resource accounting; Linux/macOS only
     start = time.perf_counter()
-    process = subprocess.run(
-        [sys.executable, "-m", "deadcode_suite", command, str(target), "--format", "json", *options],
-        capture_output=True, text=True, timeout=120, check=False,
-    )
-    wall = time.perf_counter() - start
-    rss = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss
-    if sys.platform == "darwin":
-        rss //= 1024
-    report = json.loads(process.stdout)
+    argv = [sys.executable, "-m", "deadcode_suite", command, str(target), "--format", "json", *options]
+    env = None
+    if sys.platform == "win32" and sys.prefix != sys.base_prefix:
+        # Bypass the venv redirector: its own working set excludes Python.
+        argv[0] = sys._base_executable
+        env = {**os.environ, "__PYVENV_LAUNCHER__": sys.executable}
+    with subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env) as process:
+        try:
+            output, _ = process.communicate(timeout=120)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.communicate()
+            raise
+        wall = time.perf_counter() - start
+        rss = peak_kib(process)
+    report = json.loads(output)
     rows = report.get("functions", [])
     result = {"exit": process.returncode, "wall_seconds": round(wall, 4), "peak_rss_kib": rss,
               "functions": len(rows), "known_return_types": sum(r["return_types"] is not None for r in rows),
-              "errors": len(report.get("errors", [])), "limited": report.get("limited", report.get("budget_exhausted"))}
+              "errors": len(report.get("errors", [])), "limited": report.get("limited", report.get("budget_exhausted")),
+              "limit_reasons": report.get("limit_reasons", []), "steps": report.get("steps")}
     if compare_functions:
         result["_observations"] = function_observations(rows)
     if "summary" in report:

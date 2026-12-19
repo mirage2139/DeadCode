@@ -7,7 +7,8 @@ import ast
 from dataclasses import dataclass, field
 from collections import Counter, OrderedDict
 from .abstract_values import Value, UNKNOWN, BOTTOM, MAX_ITEMS, known, constant, join_all, truth, binary, unary, compare
-from .resolution import module_name, global_bindings, lexical_nodes
+from .resolution import (module_name, global_bindings, lexical_nodes, transparent_functions,
+                         importable_modules, literal_import)
 from .points import index_classes, qualified
 from .heap_flow import Program, run as run_cfg
 from .heap_exceptions import EXCEPTION_BUILTINS
@@ -19,7 +20,7 @@ MAX_CACHED_CFGS = 64
 MAX_RECURSIVE_HEAP_SLOTS = 32
 BOOL_TEST_BUILTINS = frozenset({"NoneType", "bool", "int", "float", "complex", "str", "bytes",
                                "list", "tuple", "dict"})
-CONTAINER_BUILTINS = frozenset({"len", "range", "tuple"})
+CONTAINER_BUILTINS = frozenset({"len", "range", "tuple", "int"})
 OBJECT_BUILTINS = CONTAINER_BUILTINS | EXCEPTION_BUILTINS
 
 
@@ -61,6 +62,17 @@ class CallableRef:
 class LocalFunction:
     node: ast.FunctionDef
     owner: object
+
+
+@dataclass(frozen=True)
+class IntChoices:
+    values: frozenset[int]
+
+
+@dataclass(frozen=True)
+class YieldSequence:
+    items: tuple
+    creation: ast.Call
 
 
 def identities(value):
@@ -119,6 +131,10 @@ class Heap:
             record.precise = False
 
     def scalar(self, value):
+        if isinstance(value, IntChoices):
+            return known("int")
+        if isinstance(value, YieldSequence):
+            return known("generator")
         if isinstance(value, LocalFunction):
             return known("function")
         if isinstance(value, CallableRef):
@@ -210,8 +226,10 @@ class ObjectAnalysis:
         self.explanation = HeapExplanation(explain_function, explain_max_events) if include_explain else None
         self.class_index = index_classes(sources)
         counts = Counter(module_name(s.path) for s in sources)
+        self.importable = importable_modules(counts, sources)
         class_keys = {c.rpartition(".")[0]+":"+c.rpartition(".")[2]: None for c in self.class_index.classes}
         self.classes = set()
+        self.properties = {}
         modified = set()
         modules = {}
         for source in sources:
@@ -227,8 +245,7 @@ class ObjectAnalysis:
                 elif isinstance(node, ast.ImportFrom) and any(a.name == "*" for a in node.names):
                     wildcard = True
             if mod and counts[mod] == 1:
-                direct = {f"{mod}:{n.name}": n for n in source.tree.body
-                          if isinstance(n, ast.FunctionDef) and not n.decorator_list}
+                direct = transparent_functions(source, mod)
                 bindings = global_bindings(mod, source, {**direct, **class_keys}, lexical=lexical)
                 modules[source.path] = (mod, direct, bindings, wildcard)
         for cls,(source,node) in self.class_index.classes.items():
@@ -238,9 +255,21 @@ class ObjectAnalysis:
                         isinstance(n,ast.Expr) and isinstance(n.value,ast.Constant) and isinstance(n.value.value,str))
                    for n in node.body):
                 continue
-            if any(isinstance(n,ast.FunctionDef) and (n.decorator_list or
-                   n.name.startswith("__") and n.name != "__init__") for n in node.body):
+            methods = [n for n in node.body if isinstance(n, ast.FunctionDef)]
+            if any(n.name.startswith("__") and n.name != "__init__" for n in methods):
                 continue
+            decorated = [n for n in methods if n.decorator_list]
+            if decorated:
+                # Only a unique, unshadowed builtin getter. Never infer setter,
+                # custom descriptor or decorator-stack behavior.
+                names = Counter(n.name for n in methods)
+                if (source.path not in modules or modules[source.path][3] or "property" in names
+                        or "property" in source.lexical_table.get_identifiers()
+                        or any(names[n.name] != 1 or n.name == "__init__" or len(n.decorator_list) != 1
+                               or not isinstance(n.decorator_list[0], ast.Name)
+                               or n.decorator_list[0].id != "property" for n in decorated)):
+                    continue
+                self.properties.update({f"{cls}:{n.name}": n for n in decorated})
             self.classes.add(cls)
         self.classes = {c for c in self.classes if set(self.class_index.mro[c]) <= self.classes}
         for source in sources:
@@ -269,6 +298,9 @@ class ObjectAnalysis:
                              if name not in mutated_globals}
             methods={k:n for k,(s,n,c) in self.class_index.methods.items()
                      if s is source and c in self.classes and isinstance(n,ast.FunctionDef)}
+            methods.update({k: n for k, n in self.properties.items()
+                            if k.rpartition(":")[0] in self.classes
+                            and self.class_index.classes[k.rpartition(":")[0]][0] is source})
             for key,node in {**direct,**methods}.items():
                 if key not in methods and bindings.get(node.name)!=f"{mod}.{node.name}":
                     continue
@@ -376,6 +408,9 @@ class ObjectAnalysis:
                     return None
             return None
         value = self.expr(node, env, heap, fn, depth)
+        if isinstance(value, YieldSequence) and value.creation is node:
+            # Only consume a fresh call. Stored iterators may already be exhausted.
+            return value.items
         record = heap.objects.get(value.identity) if isinstance(value, Ref) else None
         if record and record.kind == "tuple" and record.precise and record.items is not None:
             return tuple(record.items)
@@ -470,7 +505,7 @@ class ObjectAnalysis:
             return self.allocate(heap,"dict",fn,node,fields=fields)
         if isinstance(node,ast.Attribute):
             ref=self.expr(node.value,env,heap,fn,depth)
-            return self.read_attribute(ref,node.attr,heap,fn,node)
+            return self.read_attribute(ref,node.attr,heap,fn,node,depth)
         if isinstance(node,ast.Subscript):
             ref=self.expr(node.value,env,heap,fn,depth)
             key=self.key(self.expr(node.slice,env,heap,fn,depth),heap)
@@ -479,6 +514,10 @@ class ObjectAnalysis:
             left=heap.scalar(self.expr(node.left,env,heap,fn,depth))
             right=heap.scalar(self.expr(node.right,env,heap,fn,depth))
             result=binary(node.op,left,right)
+            if (isinstance(node.op, ast.Mod) and result == known("int")
+                    and right.literal is not None and right.literal[0] == "int"
+                    and 1 <= right.literal[1] <= MAX_ITEMS):
+                return IntChoices(frozenset(range(right.literal[1])))
             if result==UNKNOWN:
                 self.unknown_effect(heap, "unsupported-operator", fn, node)
             return result
@@ -530,16 +569,29 @@ class ObjectAnalysis:
             return self.invoke(node,env,heap,fn,depth)
         return self.unknown_effect(heap, "unsupported-expression", fn, node)
 
-    def read_attribute(self,ref,name,heap,fn=None,node=None):
+    def getter(self, kind, name):
+        if self.properties:
+            for owner in self.class_index.mro.get(kind, ()):
+                if name in self.class_index.blocked[owner]:
+                    key = f"{owner}:{name}"
+                    return key if key in self.properties else None
+        return None
+
+    def read_attribute(self,ref,name,heap,fn=None,node=None,depth=0):
         if isinstance(ref,MayRef):
             self.split()
             outcomes=[]
             for ident in sorted(ref.identities):
                 branch=heap.clone()
-                outcomes.append((self.read_attribute(Ref(ident),name,branch,fn,node),branch))
+                outcomes.append((self.read_attribute(Ref(ident),name,branch,fn,node,depth),branch))
             return heap.merge(outcomes)
         record=heap.objects.get(ref.identity) if isinstance(ref,Ref) else None
         if record and record.precise and record.kind in self.classes:
+            getter = self.getter(record.kind, name)
+            if getter:
+                if getter not in self.functions:
+                    return self.unknown_effect(heap, "opaque-field-read", fn, node)
+                return self.call(getter, [ref], {}, heap, depth + 1, fn, node)
             if name not in record.fields:
                 target = self.class_index.method(record.kind, name)
                 if target in self.functions:
@@ -604,6 +656,9 @@ class ObjectAnalysis:
             return all(statuses)
         record=heap.objects.get(ref.identity) if isinstance(ref,Ref) else None
         if record and record.precise:
+            if attribute and self.getter(record.kind, key):
+                self.unknown_effect(heap, "opaque-slot-write", fn, node)
+                return False
             if (attribute and record.kind in self.classes or not attribute and record.kind=="dict") and key is not _MISSING and (key in record.fields or len(record.fields)<MAX_FIELDS):
                 record.fields[key]=value
                 self.explain("heap", "weak-slot-write" if weak else "precise-slot-write", fn, node)
@@ -660,18 +715,36 @@ class ObjectAnalysis:
         if any(isinstance(a,ast.Starred) for a in node.args) or any(k.arg is None for k in node.keywords):
             return self.unknown_effect(heap, "unsupported-call-arguments", fn, node)
         receiver=None
+        imported = None
         if isinstance(node.func,ast.Attribute):
+            imported = literal_import(node.func.value, fn, self.importable)
             root=node.func
             while isinstance(root,ast.Attribute): root=root.value
-            if not (isinstance(root,ast.Name) and root.id not in fn.local_names and qualified(node.func,fn.bindings)):
+            if imported:
+                # Import hooks and top-level statements can invalidate the heap.
+                self.unknown_effect(heap, "opaque-effect", fn, node.func.value)
+            elif not (isinstance(root,ast.Name) and root.id not in fn.local_names and qualified(node.func,fn.bindings)):
                 receiver=self.expr(node.func.value,env,heap,fn,depth)
         args=[self.expr(a,env,heap,fn,depth) for a in node.args]
         kwargs={k.arg:self.expr(k.value,env,heap,fn,depth) for k in node.keywords}
         if len(kwargs)!=len(node.keywords): return self.unknown_effect(heap, "unresolved-call", fn, node)
+        if imported:
+            key = f"{imported}:{node.func.attr}"
+            if key in self.functions and key not in self.volatile_targets:
+                return self.call(key, args, kwargs, heap, depth + 1, fn, node)
+            return self.unknown_effect(heap, "unresolved-call", fn, node)
         if identities(receiver):
             return self.invoke_method(receiver,node,args,kwargs,heap,fn,depth)
         if isinstance(node.func, ast.Name):
             alias = env.get(node.func.id)
+            if node.func.id == "int" and "int" in fn.builtins and not kwargs and len(args) == 1:
+                scalar = heap.scalar(args[0])
+                if scalar.literal is not None and scalar.literal[0] in {"int", "bool"}:
+                    return constant(int(scalar.literal[1]))
+                if not scalar.types or not scalar.types <= {"int", "bool", "float", "str", "bytes"}:
+                    # Conversion hooks may mutate any reachable object.
+                    self.unknown_effect(heap, "opaque-effect", fn, node)
+                return known("int")
             if isinstance(alias, LocalFunction):
                 return self.invoke_local(alias, args, kwargs, env, heap, fn, depth, node)
             if isinstance(alias, CallableRef):
@@ -941,6 +1014,21 @@ class ObjectAnalysis:
             # Calling a plain generator creates the iterator. Its body runs
             # only on consumption, never at this point.
             self.explain("return", "generator-body-not-entered", fn, fn.node)
+            if isinstance(node, ast.Call) and len(fn.node.body) <= MAX_ITEMS:
+                items = []
+                for stmt in fn.node.body:
+                    self.tick()
+                    if not isinstance(stmt, ast.Expr) or not isinstance(stmt.value, ast.Yield):
+                        break
+                    value = stmt.value.value
+                    if isinstance(value, ast.Name) and value.id in env:
+                        items.append(env[value.id])
+                    elif value is None or isinstance(value, ast.Constant):
+                        items.append(constant(None if value is None else value.value))
+                    else:
+                        break
+                else:
+                    return YieldSequence(tuple(items), node)
             return known("generator")
         if self.tail_cycle(key, env, heap, node):
             self.explain("flow", "repeated-tail-context-cut", caller, node)
@@ -990,6 +1078,19 @@ class ObjectAnalysis:
                    for i in ids)
 
     def edge_env(self, test, taken, env, heap):
+        if (isinstance(test, ast.Compare) and len(test.ops) == 1
+                and isinstance(test.ops[0], (ast.Eq, ast.NotEq))
+                and isinstance(test.left, ast.Name) and isinstance(test.comparators[0], ast.Constant)
+                and type(test.comparators[0].value) is int):
+            name, literal = test.left.id, test.comparators[0].value
+            value = env.get(name)
+            if isinstance(value, IntChoices):
+                equal = taken == isinstance(test.ops[0], ast.Eq)
+                remaining = value.values & {literal} if equal else value.values - {literal}
+                if not remaining:
+                    return None
+                narrowed = constant(next(iter(remaining))) if len(remaining) == 1 else IntChoices(remaining)
+                return {**env, name: narrowed}
         if not (isinstance(test, ast.Compare) and len(test.ops) == 1
                 and isinstance(test.ops[0], (ast.Is, ast.IsNot))
                 and isinstance(test.left, ast.Name) and isinstance(test.comparators[0], ast.Name)):

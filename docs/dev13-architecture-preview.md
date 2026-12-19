@@ -1,8 +1,13 @@
 # Architecture intelligence: opt-in dev13 preview
 
 This experimental read-only view works alongside the existing `architecture`
-audit check (DC601). It does not change default audits, package versions or the
-dev12 release gates.
+audit check (DC601). It does not change the default audit's rule scope,
+package versions or the dev12 release gates. Native DC601 findings, including
+those surfaced by `flowtrellis verify --scope code`, now locate an observed
+import in the canonical primary module and carry one located cycle in the
+standard finding trace. The rule's schema-1 baseline fingerprint remains
+unchanged for the same component, severity and message. A changed-path gate
+can use files in the representative trace, not just the primary file.
 
     flowtrellis architecture-preview . --format json
     flowtrellis architecture-preview . --layers myapp.ui,myapp.domain,myapp.storage
@@ -23,7 +28,9 @@ below are additive.
   index in `cycles` and gives one deterministic, closed chain of actual imports
   with file/line/phase. Where possible the chain uses only module-scope edges,
   even if other members of the larger component are only connected by lazy
-  imports. The chain is representative, not a list of all possible cycles.
+  imports. In the chosen cyclic component, the chain is shortest through its
+  first canonical module, with deterministic tie-breaking. It can omit other
+  SCC members; it is representative, not a list of all possible cycles.
 - **Coupling**: `coupling.modules` counts unique local importers (fan-in) and
   dependencies (fan-out) per module, excluding self-imports. Multiple sites for
   the same pair count once. Both phases count. Each optional maximum gates

@@ -10,6 +10,7 @@ from pathlib import Path, PurePosixPath
 from .architecture_policy import check_boundaries, read_boundaries
 from .architecture_typing import has_type_checking_mutation, type_checking_branches
 
+from deadcode_suite.checks.import_cycles import component_index, components as _components, cycle_pairs
 from deadcode_suite.config import Config
 from deadcode_suite.discovery import Source, discover
 from deadcode_suite.model import ScanError
@@ -115,44 +116,6 @@ def _targets(node, package, names, source_name):
     return matched | ({base} if include_base else set())
 
 
-def _components(graph):
-    """Iterative Kosaraju, including true self-loops, without recursion limits."""
-    reverse = {name: set() for name in graph}
-    for source, targets in graph.items():
-        for target in targets:
-            reverse[target].add(source)
-    order, seen = [], set()
-    for start in graph:
-        if start in seen:
-            continue
-        pending = [(start, False)]
-        while pending:
-            name, finished = pending.pop()
-            if finished:
-                order.append(name)
-            elif name not in seen:
-                seen.add(name)
-                pending.append((name, True))
-                pending.extend((other, False) for other in graph[name] if other not in seen)
-    seen.clear()
-    result = []
-    for start in reversed(order):
-        if start in seen:
-            continue
-        members, pending = [], [start]
-        seen.add(start)
-        while pending:
-            name = pending.pop()
-            members.append(name)
-            for other in reverse[name]:
-                if other not in seen:
-                    seen.add(other)
-                    pending.append(other)
-        if len(members) > 1 or start in graph[start]:
-            result.append(tuple(sorted(members)))
-    return sorted(result)
-
-
 def _layers(layers):
     if isinstance(layers, str):
         raise ValueError("layers must be a sequence of dotted module prefixes")
@@ -164,28 +127,7 @@ def _layers(layers):
 
 
 def _cycle_witness(component, graph, sites):
-    """Choose one deterministic simple cycle made exclusively of observed edges."""
-    start = component[0]
-    members = set(component)
-    if len(members) == 1:
-        return [asdict(sites[start, start])]
-    first = min((graph[start] & members) - {start})
-    predecessors = {first: start}
-    queue = deque([first])
-    while queue:
-        node = queue.popleft()
-        if start in graph[node]:
-            path = [(node, start)]
-            while node != start:
-                before = predecessors[node]
-                path.append((before, node))
-                node = before
-            return [asdict(sites[pair]) for pair in reversed(path)]
-        for candidate in sorted(graph[node] & members):
-            if candidate not in predecessors:
-                predecessors[candidate] = node
-                queue.append(candidate)
-    raise AssertionError("a strongly connected component must contain a cycle")
+    return [asdict(sites[pair]) for pair in cycle_pairs(component, graph)]
 
 
 def _root_modules(roots):
@@ -331,8 +273,7 @@ def architecture_report(path: str | Path, *, layers=(), roots=(),
         a, b = owners[edge.source], owners[edge.target]
         if a is not None and b is not None and rank[a] > rank[b]:
             violations.append({**asdict(edge), "source_layer": a, "target_layer": b})
-    eager_components = {name: component for component in _components(module_scope)
-                        for name in component}
+    eager_components = component_index(module_scope)
     sites.update(eager_sites)  # Prefer module-scope evidence when both phases exist.
     boundary_rules, boundary_errors = check_boundaries(rules, graph, module_scope, sites, eager_sites)
     errors.extend(ScanError(".", message) for message in boundary_errors)

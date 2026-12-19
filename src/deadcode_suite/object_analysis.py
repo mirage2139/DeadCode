@@ -662,27 +662,28 @@ class ObjectAnalysis:
         plan = self.tail_plan(fn)
         if id(node) not in plan.calls:
             return False
-        if not any(store.argument is not None for store in plan.stores):
+        ref_store = any(store.argument is not None for store in plan.stores)
+        if not ref_store and not plan.reads:
             return True
-        # A forwarding caller is not necessarily in the cut cycle. Its own
-        # reference writes still need a liveness proof before dropping a path.
+        # A forwarding caller need not belong to the cut cycle. Check its
+        # reference lifetimes and read addresses before dropping its path.
         if not self.frames or self.frames[-1].fn is not fn:
             return False
-        roots = self.rooted_tail_refs(self.frames[-1])
+        roots = self.rooted_tail_refs(self.frames[-1]) if ref_store else None
         return self.tail_footprint(len(self.frames) - 1, node, roots) is not None
 
     @staticmethod
-    def tail_slot(frame, store):
-        receiver = frame.env[store.receiver]
+    def tail_slot(frame, access, *, read=False):
+        receiver = frame.env[access.receiver]
         if not isinstance(receiver, Ref):
             return None
         record = frame.entry_heap.objects.get(receiver.identity)
         if record is None or not record.precise:
             return None
-        key = store.key
+        key = access.key
         if record.kind == "dict" and key in record.fields:
             return receiver.identity, record.kind, key
-        if (record.kind == "list" and record.items is not None
+        if ((record.kind == "list" or read and record.kind == "tuple") and record.items is not None
                 and type(key) in (int, bool) and -len(record.items) <= key < len(record.items)):
             return receiver.identity, record.kind, int(key) % len(record.items)
         return None
@@ -715,6 +716,7 @@ class ObjectAnalysis:
 
     def tail_footprint(self, start, node, roots=None):
         slots = {}
+        reads = set()
         ref_store = False
         for index in range(start, len(self.frames)):
             self.tick()
@@ -723,6 +725,18 @@ class ObjectAnalysis:
             plan = self.tail_plan(frame.fn)
             if id(site) not in plan.calls:
                 return None
+            # This read proof applies only to a completely read-only
+            # corridor, not to an order-sensitive combination with stores.
+            if (plan.reads and (slots or plan.stores)) or (plan.stores and reads):
+                return None
+            for access in plan.reads:
+                self.tick()
+                location = self.tail_slot(frame, access, read=True)
+                if location is None:
+                    return None
+                reads.add(location)
+                if len(reads) > MAX_RECURSIVE_HEAP_SLOTS:
+                    self.limit("recursive-heap-slots")
             for store in plan.stores:
                 self.tick()
                 location = self.tail_slot(frame, store)

@@ -15,6 +15,29 @@ def _output(result):
     print(json.dumps(result, indent=2, ensure_ascii=True))
 
 
+def _changed_review(root, changed, parsed):
+    """Distinguish parsed Python, deleted Python, other paths, and unknowns."""
+    summary = {"parsed_python": [], "removed_python": [], "non_python": [], "unreviewed_python": []}
+    for path in sorted(changed):
+        if not path.endswith(".py"):
+            kind = "non_python"
+        elif path in parsed:
+            kind = "parsed_python"
+        else:
+            try:
+                # lstat observes a symlink without treating a dangling one as a deletion.
+                os.lstat(root / path)
+            except (FileNotFoundError, NotADirectoryError):
+                kind = "removed_python"
+            except OSError:
+                # Access denied or I/O errors don't prove that the file is absent.
+                kind = "unreviewed_python"
+            else:
+                kind = "unreviewed_python"
+        summary[kind].append(path)
+    return summary
+
+
 def _explain_heap(analyzer, result, code, function, max_events):
     report, errors = analyzer.explain_heap(function=function, max_events=max_events)
     evidence = report["heap_explanation"]
@@ -70,13 +93,13 @@ def main(argv=None):
             raise ValueError("invalid native baseline: expected a JSON object")
         observed = set()
         report = analyzer.run(on_source=(lambda source: observed.add(source.path)) if paths is not None else None)
-        if paths is not None:
-            # Removed Python files need no AST; an existing excluded, symlinked
-            # or unreadable Python file must not slip through a changed-file gate.
-            observed.update(path for path in paths if not path.endswith(".py")
-                            or not os.path.lexists(analyzer.root / path))
+        coverage = _changed_review(analyzer.root, paths, observed) if paths is not None else None
+        reviewed = (set(paths).difference(coverage["unreviewed_python"])
+                    if coverage is not None else None)
         code, result = quality_gate(report, baseline=baseline, paths=paths, fail_on=args.fail_on,
-                                    analyzed_paths=observed if paths is not None else None)
+                                    analyzed_paths=reviewed)
+        if coverage is not None:
+            result["changed_coverage"] = coverage
         result["kind"] = "flowtrellis.verify"
         result["offline"] = True
         result["executed_target"] = False

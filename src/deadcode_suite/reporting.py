@@ -51,8 +51,12 @@ def filter_paths(report, paths):
 
 def fingerprint(finding):
     # No raw source, no line: occurrence counts survive line shifts.
+    # DC601 identifies a cyclic component by its canonical path, phase/severity
+    # and member list. A newly located representative cycle is presentation
+    # evidence, not a change to that component's legacy baseline identity.
+    trace = [] if finding.rule == "DC601" else [(s.path, s.label) for s in finding.trace]
     fields = [finding.rule, finding.path, finding.message, finding.severity, finding.confidence,
-              list(finding.taint_kinds), [(s.path, s.label) for s in finding.trace]]
+              list(finding.taint_kinds), trace]
     return hashlib.sha256(json.dumps(fields, ensure_ascii=True, separators=(",", ":")).encode()).hexdigest()
 
 

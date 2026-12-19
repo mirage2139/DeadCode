@@ -3,7 +3,8 @@ import ast
 from pathlib import PurePosixPath
 
 from ..discovery import Source
-from ..model import Finding
+from ..model import Finding, TraceStep
+from .import_cycles import component_index, components, cycle_pairs
 
 
 def analyze(sources: list[Source]):
@@ -19,6 +20,7 @@ def analyze(sources: list[Source]):
     unique = {name: items[0] for name, items in modules.items() if len(items) == 1}
     graph = {name: set() for name in unique}
     eager = {name: set() for name in unique}
+    sites, eager_sites = {}, {}
     for name, source in unique.items():
         package = name.split(".") if source.path.endswith("/__init__.py") else name.split(".")[:-1]
         # Function-local imports need not run while importing a module.
@@ -48,49 +50,35 @@ def analyze(sources: list[Source]):
                     targets.append(base)
             for target in targets:
                 if target in unique and target != name:
+                    pair = (name, target)
                     graph[name].add(target)
+                    sites[pair] = min(sites.get(pair, node.lineno), node.lineno)
                     if id(node) in startup:
                         eager[name].add(target)
+                        eager_sites[pair] = min(eager_sites.get(pair, node.lineno), node.lineno)
 
-    # Iterative Kosaraju: one finding per strongly connected component.
-    seen, order = set(), []
-    for start in sorted(graph):
-        if start in seen:
-            continue
-        stack = [(start, False)]
-        while stack:
-            name, finished = stack.pop()
-            if finished:
-                order.append(name)
-            elif name not in seen:
-                seen.add(name)
-                stack.append((name, True))
-                stack.extend((n, False) for n in sorted(graph[name], reverse=True) if n not in seen)
-    reverse = {name: set() for name in graph}
-    for name, targets in graph.items():
-        for target in targets:
-            reverse[target].add(name)
-    seen.clear()
-    for start in reversed(order):
-        if start in seen:
-            continue
-        component, stack = [], [start]
-        while stack:
-            name = stack.pop()
-            if name in seen:
-                continue
-            seen.add(name)
-            component.append(name)
-            stack.extend(reverse[name] - seen)
-        if len(component) > 1:
-            members = sorted(component)
-            # Topological elimination on startup edges within this component.
-            remaining = set(members)
-            while remaining:
-                leaves = {n for n in remaining if not eager[n] & remaining}
-                if not leaves:
-                    break
-                remaining -= leaves
-            yield Finding("DC601", "architecture", "medium" if remaining else "low", unique[members[0]].path, 1,
-                          ("Potential import cycle among: " if remaining else "Potential deferred import cycle among: ") + ", ".join(members),
-                          "Review dependencies and extract shared interfaces if appropriate.", "medium")
+    eager_components = component_index(eager)
+    for members in components(graph):
+        # Keep the canonical finding path, classification and message stable.
+        # The representative witness prefers an entirely module-scope cycle.
+        eager_subset = next((eager_components[n] for n in members if n in eager_components), None)
+        witness = cycle_pairs(eager_subset or members, eager if eager_subset else graph)
+        trace = []
+        for source, target in witness:
+            pair = source, target
+            phase = "Module-scope" if pair in eager_sites else "Function-local"
+            trace.append(TraceStep(unique[source].path, eager_sites.get(pair, sites[pair]),
+                                   f"{phase} import: {source} -> {target}"))
+        anchor = members[0]
+        if witness[0][0] == anchor:
+            line = trace[0].line
+        else:
+            # The eager cycle can start elsewhere in the larger SCC. Locate
+            # the stable primary module's first internal edge independently.
+            linked = graph[anchor] & set(members)
+            line = min(eager_sites.get((anchor, n), sites[anchor, n]) for n in linked)
+        yield Finding("DC601", "architecture", "medium" if eager_subset else "low",
+                      unique[anchor].path, line,
+                      ("Potential import cycle among: " if eager_subset
+                       else "Potential deferred import cycle among: ") + ", ".join(members),
+                      "Review dependencies and extract shared interfaces if appropriate.", "medium", tuple(trace))

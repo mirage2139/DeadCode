@@ -10,6 +10,7 @@ from unittest.mock import patch
 from deadcode_suite.engine import Analyzer
 from deadcode_suite.reporting import write_baseline
 from flowtrellis.cli import main
+from flowtrellis.verify_cli import _changed_review
 
 
 def invoke(*args):
@@ -68,6 +69,25 @@ class VerifyCliTests(unittest.TestCase):
             code, result = invoke(self.root, "--scope", "code", "--changed", "HEAD")
         self.assertEqual(code, 2)
         self.assertEqual(result["gate"]["unreviewed_paths"], ["excluded.py"])
+        self.assertEqual(result["changed_coverage"], {
+            "parsed_python": [], "removed_python": ["removed.py"],
+            "non_python": ["README.md"], "unreviewed_python": ["excluded.py"],
+        })
+
+    def test_changed_inaccessible_python_is_not_counted_as_deleted(self):
+        changed = {"private.py", "gone.py", "checked.py", "README.md"}
+        def stat_path(path):
+            if path.name == "gone.py":
+                raise FileNotFoundError
+            if path.name == "private.py":
+                raise PermissionError
+            self.fail(f"unexpected call for {path.name}")
+        with patch("flowtrellis.verify_cli.os.lstat", side_effect=stat_path):
+            coverage = _changed_review(self.root, changed, {"checked.py"})
+        self.assertEqual(coverage, {
+            "parsed_python": ["checked.py"], "removed_python": ["gone.py"],
+            "non_python": ["README.md"], "unreviewed_python": ["private.py"],
+        })
 
     def test_baseline_selects_only_additional_findings(self):
         self.write("old.py", "import os\n")

@@ -62,6 +62,8 @@ The first command scans the project but only reports findings that touch
 changed paths. The second runs the full native audit. Both emit JSON for
 an agent or a person to interpret: `0` means clear at the configured threshold,
 `1` means findings meet the threshold, and `2` means incomplete or invalid.
+With `--changed`, the JSON `changed_coverage` separates parsed Python, verified
+removals, non-Python paths, and Python paths the analyzer could not review.
 Lower-severity findings remain visible. Add `--baseline FILE` to compare with
 a trusted native report baseline, not to hide unresolved new findings.
 On a known pre-change snapshot, create one with

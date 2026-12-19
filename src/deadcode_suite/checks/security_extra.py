@@ -3,6 +3,36 @@ import ast
 from ..model import Finding
 
 RULES = {
+    "paramiko.AutoAddPolicy": ("DC229", "medium", "Unknown SSH host keys accepted automatically.", "Verify host keys against a trusted store."),
+    "paramiko.WarningPolicy": ("DC229", "medium", "Unknown SSH host keys accepted with a warning.", "Reject unknown host keys."),
+    "django.utils.safestring.mark_safe": ("DC230", "low", "HTML escaping bypassed.", "Review input trust and escape untrusted values."),
+    "markupsafe.Markup": ("DC230", "low", "Value explicitly marked as safe HTML.", "Escape untrusted values."),
+    "flask.render_template_string": ("DC231", "low", "Dynamic template source requires review.", "Use trusted templates and separate data arguments."),
+    "logging.config.listen": ("DC232", "medium", "Logging configuration listener requires trust review.", "Avoid exposing configuration listeners."),
+    "shelve.open": ("DC233", "low", "Shelf data uses pickle deserialization.", "Open trusted shelf files only."),
+    "torch.load": ("DC234", "low", "Model deserialization requires trust review.", "Use trusted artifacts and weights_only where supported."),
+    "pickle.Unpickler": ("DC203", "high", "Pickle deserialization API.", "Deserialize trusted data only."),
+    "jsonpickle.decode": ("DC238", "medium", "Object deserialization requires trust review.", "Use validated JSON data without object reconstruction."),
+    "pandas.read_pickle": ("DC238", "medium", "Pickle-backed data loading.", "Load trusted artifacts only."),
+    "joblib.load": ("DC238", "medium", "Pickle-backed object loading.", "Load trusted artifacts only."),
+    "xml.sax.parse": ("DC224", "low", "XML parser requires untrusted-input review.", "Limit resources and use hardened parsing."),
+    "xml.sax.parseString": ("DC224", "low", "XML parser requires untrusted-input review.", "Limit resources and use hardened parsing."),
+    "cryptography.hazmat.primitives.ciphers.algorithms.TripleDES": ("DC222", "medium", "Legacy TripleDES cipher.", "Use modern authenticated encryption."),
+    "Crypto.Cipher.DES3.new": ("DC222", "medium", "Legacy TripleDES cipher.", "Use modern authenticated encryption."),
+    "os.execvp": ("DC239", "low", "Executable lookup uses PATH.", "Use a trusted absolute executable path."),
+    "os.execlp": ("DC239", "low", "Executable lookup uses PATH.", "Use a trusted absolute executable path."),
+    "os.execvpe": ("DC239", "low", "Executable lookup uses PATH.", "Use a trusted absolute executable path."),
+    "os.execlpe": ("DC239", "low", "Executable lookup uses PATH.", "Use a trusted absolute executable path."),
+    "os.spawnvp": ("DC239", "low", "Executable lookup uses PATH.", "Use a trusted absolute executable path."),
+    "os.spawnvpe": ("DC239", "low", "Executable lookup uses PATH.", "Use a trusted absolute executable path."),
+    "http.server.HTTPServer": ("DC240", "low", "Basic HTTP server is not production hardened.", "Use a production server for untrusted traffic."),
+    "http.server.ThreadingHTTPServer": ("DC240", "low", "Basic HTTP server is not production hardened.", "Use a production server for untrusted traffic."),
+    "werkzeug.debug.DebuggedApplication": ("DC241", "medium", "Interactive debug middleware requires isolation.", "Disable debug middleware in production."),
+    "pdb.set_trace": ("DC242", "low", "Interactive debugger breakpoint.", "Remove production breakpoints."),
+    "builtins.breakpoint": ("DC242", "low", "Interactive debugger breakpoint.", "Remove production breakpoints."),
+    "breakpoint": ("DC242", "low", "Interactive debugger breakpoint.", "Remove production breakpoints."),
+    "ssl._create_stdlib_context": ("DC243", "medium", "Private TLS context factory requires verification review.", "Use ssl.create_default_context."),
+    "os.chroot": ("DC244", "low", "chroot alone is not a security sandbox.", "Use layered isolation and least privilege."),
     "os.system": ("DC219", "medium", "Shell command execution.", "Prefer subprocess with an explicit argument list."),
     "os.popen": ("DC219", "medium", "Shell command execution.", "Prefer subprocess with an explicit argument list."),
     "subprocess.getoutput": ("DC219", "medium", "Shell command execution.", "Prefer subprocess with an explicit argument list."),
@@ -52,6 +82,25 @@ def analyze(source, resolve):
                 rule = ("DC227", "medium", "World-writable permission requested.", "Grant only necessary file permissions.")
         if name == "jinja2.Environment" and any(k.arg == "autoescape" and isinstance(k.value, ast.Constant) and k.value.value is False for k in node.keywords):
             rule = ("DC228", "medium", "Template autoescaping explicitly disabled.", "Enable appropriate autoescaping for HTML templates.")
+        if name == "jwt.decode":
+            for keyword in node.keywords:
+                if keyword.arg == "options" and isinstance(keyword.value, ast.Dict):
+                    if any(isinstance(k, ast.Constant) and k.value == "verify_signature" and isinstance(v, ast.Constant) and v.value is False for k, v in zip(keyword.value.keys, keyword.value.values)):
+                        rule = ("DC235", "high", "JWT signature verification explicitly disabled.", "Verify signatures with trusted keys and allowed algorithms.")
+        if name == "uvicorn.run" and any(k.arg == "reload" and isinstance(k.value, ast.Constant) and k.value.value is True for k in node.keywords):
+            rule = ("DC236", "low", "Development auto-reload enabled.", "Disable reload in production.")
+        if name == "torch.load" and any(k.arg == "weights_only" and isinstance(k.value, ast.Constant) and k.value.value is False for k in node.keywords):
+            rule = ("DC234", "high", "Full model object deserialization explicitly enabled.", "Use weights_only=True where supported.")
+        if name == "lxml.etree.XMLParser" and any(k.arg == "resolve_entities" and isinstance(k.value, ast.Constant) and k.value.value is True for k in node.keywords):
+            rule = ("DC237", "medium", "XML entity resolution explicitly enabled.", "Disable entity resolution for untrusted XML.")
+        if name in {"uvicorn.run", "flask.Flask.run"} and any(k.arg == "host" and isinstance(k.value, ast.Constant) and k.value.value in {"0.0.0.0", "::"} for k in node.keywords):
+            rule = ("DC245", "low", "Server explicitly bound to all interfaces.", "Restrict network exposure as appropriate.")
+        if name == "hashlib.new" and node.args and isinstance(node.args[0], ast.Constant) and node.args[0].value in ("md5", "sha1"):
+            rule = ("DC246", "low", "Legacy hash algorithm selected by name.", "Use modern hashes for security-sensitive operations.")
+        if name == "subprocess.Popen" and any(k.arg == "preexec_fn" for k in node.keywords):
+            rule = ("DC247", "low", "preexec_fn can deadlock in threaded applications.", "Use supported subprocess configuration arguments.")
+        if name == "tarfile.TarFile.extractall" and not any(k.arg in {"filter", None} for k in node.keywords):
+            rule = ("DC248", "low", "Archive extraction without explicit filter; defaults depend on Python version.", "Use filter='data' where supported and validate archive limits.")
         if rule:
             identifier, severity, message, recommendation = rule
             yield Finding(identifier, "security", severity, source.path, node.lineno, message, recommendation, "medium")

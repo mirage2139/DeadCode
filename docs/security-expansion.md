@@ -18,3 +18,31 @@ DC214 unsafe deserialization, DC215 temporary filename race, DC216 non-cryptogra
 | DC228 | Explicitly disabled Jinja2 autoescaping |
 
 These are syntactic review signals; unknown arguments and dynamic aliases are not fully resolved. No claim of Bandit parity.
+
+## Extended security review rules
+
+- DC229: medium — Unknown SSH host keys accepted with a warning.
+- DC230: low — Value explicitly marked as safe HTML.
+- DC231: low — Dynamic template source requires review.
+- DC232: medium — Logging configuration listener requires trust review.
+- DC233: low — Shelf data uses pickle deserialization.
+- DC234: low — Model deserialization requires trust review.
+- DC203: high — Pickle deserialization API.
+- DC238: medium — Pickle-backed object loading.
+- DC224: low — XML parser requires untrusted-input review.
+- DC222: medium — Legacy TripleDES cipher.
+- DC239: low — Executable lookup uses PATH.
+- DC240: low — Basic HTTP server is not production hardened.
+- DC241: medium — Interactive debug middleware requires isolation.
+- DC242: low — Interactive debugger breakpoint.
+- DC243: medium — Private TLS context factory requires verification review.
+- DC244: low — chroot alone is not a security sandbox.
+- DC235: disabled JWT signature verification.
+- DC236: development reload.
+- DC237: explicit XML entity resolution.
+- DC245: explicit all-interface bind.
+- DC246: legacy hash selected by name.
+- DC247: subprocess preexec_fn.
+- DC248: explicit TarFile.extractall without filter (limited to qualified API; instance calls not modeled).
+
+These are review signals, not proof of vulnerability. Python and library version differences matter. No claim of Bandit parity.

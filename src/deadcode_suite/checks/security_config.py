@@ -10,6 +10,21 @@ IMPORTS = {
     "xmlrpc.server": ("DC251", "low", "XML-RPC server imported; review exposure and parser limits."),
 }
 
+# Adapted from PyCQA/Bandit 1.9.4 bandit/blacklists/calls.py (Apache-2.0).
+# Modified for DeadCode qualified-name resolution and finding model.
+BANDIT_CALL_REVIEW = (
+    ("DC710", "medium", ["urllib.request.urlopen","urllib.request.urlretrieve","urllib.request.URLopener","urllib.request.FancyURLopener","six.moves.urllib.request.urlopen","six.moves.urllib.request.urlretrieve","six.moves.urllib.request.URLopener","six.moves.urllib.request.FancyURLopener"], "URL opener requires scheme validation."),  # B310
+    ("DC711", "high", ["telnetlib.Telnet"], "Plaintext Telnet connection requires review."),  # B312
+    ("DC712", "medium", ["xml.etree.cElementTree.parse","xml.etree.cElementTree.iterparse","xml.etree.cElementTree.fromstring","xml.etree.cElementTree.XMLParser"], "XML parser requires review for untrusted input."),  # B313
+    ("DC713", "medium", ["xml.etree.ElementTree.parse","xml.etree.ElementTree.iterparse","xml.etree.ElementTree.fromstring","xml.etree.ElementTree.XMLParser"], "XML parser requires review for untrusted input."),  # B314
+    ("DC714", "medium", ["xml.sax.expatreader.create_parser"], "XML parser requires review for untrusted input."),  # B315
+    ("DC715", "medium", ["xml.dom.expatbuilder.parse","xml.dom.expatbuilder.parseString"], "XML parser requires review for untrusted input."),  # B316
+    ("DC716", "medium", ["xml.sax.parse","xml.sax.parseString","xml.sax.make_parser"], "XML parser requires review for untrusted input."),  # B317
+    ("DC717", "medium", ["xml.dom.minidom.parse","xml.dom.minidom.parseString"], "XML parser requires review for untrusted input."),  # B318
+    ("DC718", "medium", ["xml.dom.pulldom.parse","xml.dom.pulldom.parseString"], "XML parser requires review for untrusted input."),  # B319
+    ("DC719", "high", ["ftplib.FTP"], "FTP connection may transmit credentials without encryption."),  # B321
+)
+
 def analyze(source, resolve):
     def issue(rule, node, severity, message, recommendation):
         return Finding(rule, "security", severity, source.path, node.lineno, message, recommendation, "medium")
@@ -34,6 +49,9 @@ def analyze(source, resolve):
             yield issue("DC252", node, "low", "Assertion can be removed by optimized Python execution.", "Do not use assert for security enforcement.")
         if isinstance(node, ast.Call):
             name = resolve(node.func)
+            for rule, severity, names, message in BANDIT_CALL_REVIEW:
+                if name in names:
+                    yield issue(rule, node, severity, message, "Review input trust and use an appropriate secure API or configuration.")
             kw = {k.arg: k.value for k in node.keywords}
             # Adapted from PyCQA/Bandit 1.9.4, B702 (Apache-2.0).
             # Modified to use DeadCode's qualified-name resolver and Finding model.

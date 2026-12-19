@@ -1,0 +1,505 @@
+{
+  "bandit_version": "1.9.4",
+  "rules": [
+    {
+      "id": "B101",
+      "kind": "plugin",
+      "name": "assert_used"
+    },
+    {
+      "id": "B102",
+      "kind": "plugin",
+      "name": "exec_used"
+    },
+    {
+      "id": "B103",
+      "kind": "plugin",
+      "name": "set_bad_file_permissions"
+    },
+    {
+      "id": "B104",
+      "kind": "plugin",
+      "name": "hardcoded_bind_all_interfaces"
+    },
+    {
+      "id": "B105",
+      "kind": "plugin",
+      "name": "hardcoded_password_string"
+    },
+    {
+      "id": "B106",
+      "kind": "plugin",
+      "name": "hardcoded_password_funcarg"
+    },
+    {
+      "id": "B107",
+      "kind": "plugin",
+      "name": "hardcoded_password_default"
+    },
+    {
+      "id": "B108",
+      "kind": "plugin",
+      "name": "hardcoded_tmp_directory"
+    },
+    {
+      "id": "B110",
+      "kind": "plugin",
+      "name": "try_except_pass"
+    },
+    {
+      "id": "B112",
+      "kind": "plugin",
+      "name": "try_except_continue"
+    },
+    {
+      "id": "B113",
+      "kind": "plugin",
+      "name": "request_without_timeout"
+    },
+    {
+      "id": "B201",
+      "kind": "plugin",
+      "name": "flask_debug_true"
+    },
+    {
+      "id": "B202",
+      "kind": "plugin",
+      "name": "tarfile_unsafe_members"
+    },
+    {
+      "id": "B301",
+      "kind": "blacklist",
+      "name": "pickle",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B302",
+      "kind": "blacklist",
+      "name": "marshal",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B303",
+      "kind": "blacklist",
+      "name": "md5",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B304",
+      "kind": "blacklist",
+      "name": "ciphers",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B305",
+      "kind": "blacklist",
+      "name": "cipher_modes",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B306",
+      "kind": "blacklist",
+      "name": "mktemp_q",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B307",
+      "kind": "blacklist",
+      "name": "eval",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B308",
+      "kind": "blacklist",
+      "name": "mark_safe",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B310",
+      "kind": "blacklist",
+      "name": "urllib_urlopen",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B311",
+      "kind": "blacklist",
+      "name": "random",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B312",
+      "kind": "blacklist",
+      "name": "telnetlib",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B313",
+      "kind": "blacklist",
+      "name": "xml_bad_cElementTree",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B314",
+      "kind": "blacklist",
+      "name": "xml_bad_ElementTree",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B315",
+      "kind": "blacklist",
+      "name": "xml_bad_expatreader",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B316",
+      "kind": "blacklist",
+      "name": "xml_bad_expatbuilder",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B317",
+      "kind": "blacklist",
+      "name": "xml_bad_sax",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B318",
+      "kind": "blacklist",
+      "name": "xml_bad_minidom",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B319",
+      "kind": "blacklist",
+      "name": "xml_bad_pulldom",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B321",
+      "kind": "blacklist",
+      "name": "ftplib",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B323",
+      "kind": "blacklist",
+      "name": "unverified_context",
+      "node_types": [
+        "Call"
+      ]
+    },
+    {
+      "id": "B324",
+      "kind": "plugin",
+      "name": "hashlib_insecure_functions"
+    },
+    {
+      "id": "B401",
+      "kind": "blacklist",
+      "name": "import_telnetlib",
+      "node_types": [
+        "Call",
+        "Import",
+        "ImportFrom"
+      ]
+    },
+    {
+      "id": "B402",
+      "kind": "blacklist",
+      "name": "import_ftplib",
+      "node_types": [
+        "Call",
+        "Import",
+        "ImportFrom"
+      ]
+    },
+    {
+      "id": "B403",
+      "kind": "blacklist",
+      "name": "import_pickle",
+      "node_types": [
+        "Call",
+        "Import",
+        "ImportFrom"
+      ]
+    },
+    {
+      "id": "B404",
+      "kind": "blacklist",
+      "name": "import_subprocess",
+      "node_types": [
+        "Call",
+        "Import",
+        "ImportFrom"
+      ]
+    },
+    {
+      "id": "B405",
+      "kind": "blacklist",
+      "name": "import_xml_etree",
+      "node_types": [
+        "Call",
+        "Import",
+        "ImportFrom"
+      ]
+    },
+    {
+      "id": "B406",
+      "kind": "blacklist",
+      "name": "import_xml_sax",
+      "node_types": [
+        "Call",
+        "Import",
+        "ImportFrom"
+      ]
+    },
+    {
+      "id": "B407",
+      "kind": "blacklist",
+      "name": "import_xml_expat",
+      "node_types": [
+        "Call",
+        "Import",
+        "ImportFrom"
+      ]
+    },
+    {
+      "id": "B408",
+      "kind": "blacklist",
+      "name": "import_xml_minidom",
+      "node_types": [
+        "Call",
+        "Import",
+        "ImportFrom"
+      ]
+    },
+    {
+      "id": "B409",
+      "kind": "blacklist",
+      "name": "import_xml_pulldom",
+      "node_types": [
+        "Call",
+        "Import",
+        "ImportFrom"
+      ]
+    },
+    {
+      "id": "B411",
+      "kind": "blacklist",
+      "name": "import_xmlrpclib",
+      "node_types": [
+        "Call",
+        "Import",
+        "ImportFrom"
+      ]
+    },
+    {
+      "id": "B412",
+      "kind": "blacklist",
+      "name": "import_httpoxy",
+      "node_types": [
+        "Call",
+        "Import",
+        "ImportFrom"
+      ]
+    },
+    {
+      "id": "B413",
+      "kind": "blacklist",
+      "name": "import_pycrypto",
+      "node_types": [
+        "Call",
+        "Import",
+        "ImportFrom"
+      ]
+    },
+    {
+      "id": "B415",
+      "kind": "blacklist",
+      "name": "import_pyghmi",
+      "node_types": [
+        "Call",
+        "Import",
+        "ImportFrom"
+      ]
+    },
+    {
+      "id": "B501",
+      "kind": "plugin",
+      "name": "request_with_no_cert_validation"
+    },
+    {
+      "id": "B502",
+      "kind": "plugin",
+      "name": "ssl_with_bad_version"
+    },
+    {
+      "id": "B503",
+      "kind": "plugin",
+      "name": "ssl_with_bad_defaults"
+    },
+    {
+      "id": "B504",
+      "kind": "plugin",
+      "name": "ssl_with_no_version"
+    },
+    {
+      "id": "B505",
+      "kind": "plugin",
+      "name": "weak_cryptographic_key"
+    },
+    {
+      "id": "B506",
+      "kind": "plugin",
+      "name": "yaml_load"
+    },
+    {
+      "id": "B507",
+      "kind": "plugin",
+      "name": "ssh_no_host_key_verification"
+    },
+    {
+      "id": "B508",
+      "kind": "plugin",
+      "name": "snmp_insecure_version"
+    },
+    {
+      "id": "B509",
+      "kind": "plugin",
+      "name": "snmp_weak_cryptography"
+    },
+    {
+      "id": "B601",
+      "kind": "plugin",
+      "name": "paramiko_calls"
+    },
+    {
+      "id": "B602",
+      "kind": "plugin",
+      "name": "subprocess_popen_with_shell_equals_true"
+    },
+    {
+      "id": "B603",
+      "kind": "plugin",
+      "name": "subprocess_without_shell_equals_true"
+    },
+    {
+      "id": "B604",
+      "kind": "plugin",
+      "name": "any_other_function_with_shell_equals_true"
+    },
+    {
+      "id": "B605",
+      "kind": "plugin",
+      "name": "start_process_with_a_shell"
+    },
+    {
+      "id": "B606",
+      "kind": "plugin",
+      "name": "start_process_with_no_shell"
+    },
+    {
+      "id": "B607",
+      "kind": "plugin",
+      "name": "start_process_with_partial_path"
+    },
+    {
+      "id": "B608",
+      "kind": "plugin",
+      "name": "hardcoded_sql_expressions"
+    },
+    {
+      "id": "B609",
+      "kind": "plugin",
+      "name": "linux_commands_wildcard_injection"
+    },
+    {
+      "id": "B610",
+      "kind": "plugin",
+      "name": "django_extra_used"
+    },
+    {
+      "id": "B611",
+      "kind": "plugin",
+      "name": "django_rawsql_used"
+    },
+    {
+      "id": "B612",
+      "kind": "plugin",
+      "name": "logging_config_insecure_listen"
+    },
+    {
+      "id": "B613",
+      "kind": "plugin",
+      "name": "trojansource"
+    },
+    {
+      "id": "B614",
+      "kind": "plugin",
+      "name": "pytorch_load"
+    },
+    {
+      "id": "B615",
+      "kind": "plugin",
+      "name": "huggingface_unsafe_download"
+    },
+    {
+      "id": "B701",
+      "kind": "plugin",
+      "name": "jinja2_autoescape_false"
+    },
+    {
+      "id": "B702",
+      "kind": "plugin",
+      "name": "use_of_mako_templates"
+    },
+    {
+      "id": "B703",
+      "kind": "plugin",
+      "name": "django_mark_safe"
+    },
+    {
+      "id": "B704",
+      "kind": "plugin",
+      "name": "markupsafe_markup_xss"
+    }
+  ]
+}

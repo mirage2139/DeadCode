@@ -139,7 +139,7 @@ class Analyzer:
             stage("Checking security patterns")
             for source in sources:
                 if not only_taint:
-                    findings.extend(security.analyze(source))
+                    findings.extend(security.analyze(source, bandit_review=self.config.bandit_review))
             stage("Tracing possible untrusted data flows")
             taint_findings, taint_errors = self._taint(sources, graphs, errors)
             self.last_metrics["summary_cache"] = self.summary_memo.stats() if self.summary_memo is not None else None

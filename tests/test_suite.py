@@ -48,10 +48,10 @@ class SuiteTests(unittest.TestCase):
 
     def test_security_rules_and_aliases(self):
         self.write("app.py", "import subprocess as sp\nfrom pickle import loads as load\nimport hashlib\neval('1')\nsp.run('x', shell=True)\nload(b'x')\nhashlib.md5(b'x')\ntry: pass\nexcept: pass\n")
-        self.assertEqual(self.rules("security"), {"DC201", "DC202", "DC203", "DC204", "DC205", "DC210", "DC250"})
+        self.assertEqual(self.rules("security"), {"DC201", "DC202", "DC203", "DC204", "DC205", "DC210", "DC250", "DC769"})
 
     def test_security_negative(self):
-        self.write("app.py", "import subprocess\nsubprocess.run(['echo', 'x'], shell=False)\n")
+        self.write("app.py", "import subprocess\nsubprocess.run(['/usr/bin/echo', 'x'], shell=False)\n")
         self.assertEqual(self.rules("security"), set())
 
     def test_no_execution_and_exclusion(self):

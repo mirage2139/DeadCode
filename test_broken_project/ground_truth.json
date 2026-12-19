@@ -29,7 +29,17 @@
     "DC2704",
     "DC2719",
     "DC2782",
-    "DC271"
+    "DC271",
+    "DC784",
+    "DC204",
+    "DC215",
+    "DC736",
+    "DC238",
+    "DC230",
+    "DC746",
+    "DC2839",
+    "DC750",
+    "DC2810"
   ],
   "cases": [
     {
@@ -482,6 +492,150 @@
       "absent": [
         "DC271"
       ]
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "tls_legacy",
+      "present": [
+        "DC784"
+      ],
+      "absent": [],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "tls_modern",
+      "present": [],
+      "absent": [
+        "DC784"
+      ],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "hash_weak",
+      "present": [
+        "DC204"
+      ],
+      "absent": [],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "hash_nonsecurity",
+      "present": [],
+      "absent": [
+        "DC204"
+      ],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "tempfile_unsafe",
+      "present": [
+        "DC215"
+      ],
+      "absent": [],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "tempfile_safe",
+      "present": [],
+      "absent": [
+        "DC215"
+      ],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "template_default",
+      "present": [
+        "DC736"
+      ],
+      "absent": [],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "template_safe",
+      "present": [],
+      "absent": [
+        "DC736"
+      ],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "decode_unsafe",
+      "present": [
+        "DC238"
+      ],
+      "absent": [],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "html_trust",
+      "present": [
+        "DC230"
+      ],
+      "absent": [],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "ssh_unsafe",
+      "present": [
+        "DC746"
+      ],
+      "absent": [],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "ssh_safe",
+      "present": [],
+      "absent": [
+        "DC746"
+      ],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "ssh_command",
+      "present": [
+        "DC2839"
+      ],
+      "absent": [],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "hub_unpinned",
+      "present": [
+        "DC750"
+      ],
+      "absent": [],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "hub_pinned",
+      "present": [],
+      "absent": [
+        "DC750"
+      ],
+      "note": "Static security review fixture; signal, not exploit proof."
+    },
+    {
+      "path": "static_cases/bandit_regression.py",
+      "anchor": "url_review",
+      "present": [
+        "DC2810"
+      ],
+      "absent": [],
+      "note": "Static security review fixture; signal, not exploit proof."
     }
   ],
   "graph_edges": [

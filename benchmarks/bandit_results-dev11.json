@@ -1,0 +1,1028 @@
+{
+  "bandit_version": "1.9.4",
+  "bandit_review": true,
+  "reference_ids": 75,
+  "policy_excluded": 0,
+  "scored": 75,
+  "reference_fixture_invalid": [],
+  "tp": 75,
+  "fp": 0,
+  "fn": 0,
+  "precision": 1.0,
+  "recall": 1.0,
+  "rows": [
+    {
+      "bandit": "B101",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC252"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B102",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC201"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B103",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC227"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B104",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC753"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B105",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC208"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B106",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC208"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B107",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC208"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B108",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC709"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B110",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC210"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B112",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC707"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B113",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC225"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B201",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC279"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B202",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC248"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B301",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC203"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC250"
+      ]
+    },
+    {
+      "bandit": "B302",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC214"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC250"
+      ]
+    },
+    {
+      "bandit": "B303",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2823"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC2838"
+      ]
+    },
+    {
+      "bandit": "B304",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC222"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC2838"
+      ]
+    },
+    {
+      "bandit": "B305",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC223"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B306",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC215"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B307",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC201"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B308",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC230"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B310",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2810"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B311",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2828"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B312",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC220"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC249"
+      ]
+    },
+    {
+      "bandit": "B313",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2812"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC2831"
+      ]
+    },
+    {
+      "bandit": "B314",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC224"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC2831"
+      ]
+    },
+    {
+      "bandit": "B315",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2814"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC2832"
+      ]
+    },
+    {
+      "bandit": "B316",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2815"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC2833"
+      ]
+    },
+    {
+      "bandit": "B317",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC224"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC2832"
+      ]
+    },
+    {
+      "bandit": "B318",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC224"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC2834"
+      ]
+    },
+    {
+      "bandit": "B319",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC284"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC2835"
+      ]
+    },
+    {
+      "bandit": "B321",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC220"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC2830"
+      ]
+    },
+    {
+      "bandit": "B323",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC206"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B324",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC204"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B401",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC249"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B402",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2830"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B403",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC250"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B404",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2843"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B405",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2831"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B406",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2832"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B407",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2833"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B408",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2834"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B409",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2835"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B411",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC251"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B412",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2836"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B413",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2838"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B415",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2837"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B501",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC206"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B502",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC739"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC221"
+      ]
+    },
+    {
+      "bandit": "B503",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC743"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B504",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC221"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B505",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC734"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B506",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC214"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B507",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC746"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B508",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC730"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B509",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC731"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B601",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2839"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B602",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC202"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC2843",
+        "DC2844"
+      ]
+    },
+    {
+      "bandit": "B603",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2844"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC2843"
+      ]
+    },
+    {
+      "bandit": "B604",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2840"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B605",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC219"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B606",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC2841"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B607",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC759"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC2843",
+        "DC2844"
+      ]
+    },
+    {
+      "bandit": "B608",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC207"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B609",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC758"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": [
+        "DC219"
+      ]
+    },
+    {
+      "bandit": "B610",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC733"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B611",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC732"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B612",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC232"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B613",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC773"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B614",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC234"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B615",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC750"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B701",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC228"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B702",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC708"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B703",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC230"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    },
+    {
+      "bandit": "B704",
+      "scope": "candidate",
+      "reference_positive": true,
+      "reference_negative": true,
+      "native_positive": true,
+      "native_negative": true,
+      "native_positive_rules": [
+        "DC230"
+      ],
+      "native_negative_rules": [],
+      "other_native_findings": []
+    }
+  ]
+}

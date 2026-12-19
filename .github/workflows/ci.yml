@@ -39,3 +39,15 @@ jobs:
       - run: deadcode-suite --version
       - run: deadcode-suite benchmark --workers 2
       - run: python test_broken_project/run_benchmark.py --strict
+  bandit-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install . bandit==1.9.4
+      - run: python benchmarks/rule_registry.py --check
+      - run: python benchmarks/bandit_inventory.py > bandit-inventory.json
+      - run: python -c "import json; from pathlib import Path; assert json.loads(Path('bandit-inventory.json').read_text()) == json.loads(Path('benchmarks/bandit_reference.json').read_text())"
+      - run: python benchmarks/bandit_parity.py --strict

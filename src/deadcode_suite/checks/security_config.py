@@ -7,41 +7,58 @@ IMPORTS = {
     "pickle": ("DC250", "low", "Pickle module imported; review deserialization trust."),
     "dill": ("DC250", "low", "Object deserialization module imported."),
     "marshal": ("DC250", "low", "Marshal module imported; review input trust."),
-    "xmlrpc.server": ("DC251", "low", "XML-RPC server imported; review exposure and parser limits."),
+    "xmlrpc": ("DC251", "low", "XML-RPC module imported; review exposure and parser limits."),
+    "ftplib": ("DC2830", "low", "FTP module imported; review transport security."),
+    "cPickle": ("DC250", "low", "Object deserialization module imported."),
+    "shelve": ("DC250", "low", "Object deserialization module imported."),
+    "xml.etree.cElementTree": ("DC2831", "low", "XML parser module imported; review untrusted input."),
+    "xml.etree.ElementTree": ("DC2831", "low", "XML parser module imported; review untrusted input."),
+    "xml.sax": ("DC2832", "low", "XML SAX parser imported; review untrusted input."),
+    "xml.dom.expatbuilder": ("DC2833", "low", "XML parser imported; review untrusted input."),
+    "xml.dom.minidom": ("DC2834", "low", "XML DOM parser imported; review untrusted input."),
+    "xml.dom.pulldom": ("DC2835", "low", "XML DOM parser imported; review untrusted input."),
+    "wsgiref.handlers.CGIHandler": ("DC2836", "low", "CGI handler imported; review request environment trust."),
+    "twisted.web.twcgi.CGIScript": ("DC2836", "low", "CGI handler imported; review request environment trust."),
+    "twisted.web.twcgi.CGIDirectory": ("DC2836", "low", "CGI handler imported; review request environment trust."),
+    "pyghmi": ("DC2837", "low", "IPMI module imported; review transport security."),
 }
 
 # Adapted from PyCQA/Bandit 1.9.4 bandit/blacklists/calls.py (Apache-2.0).
 # Modified for DeadCode qualified-name resolution and finding model.
 BANDIT_CALL_REVIEW = (
-    ("DC710", "medium", ["urllib.request.urlopen","urllib.request.urlretrieve","urllib.request.URLopener","urllib.request.FancyURLopener","six.moves.urllib.request.urlopen","six.moves.urllib.request.urlretrieve","six.moves.urllib.request.URLopener","six.moves.urllib.request.FancyURLopener"], "URL opener requires scheme validation."),  # B310
-    ("DC711", "high", ["telnetlib.Telnet"], "Plaintext Telnet connection requires review."),  # B312
-    ("DC712", "medium", ["xml.etree.cElementTree.parse","xml.etree.cElementTree.iterparse","xml.etree.cElementTree.fromstring","xml.etree.cElementTree.XMLParser"], "XML parser requires review for untrusted input."),  # B313
-    ("DC713", "medium", ["xml.etree.ElementTree.parse","xml.etree.ElementTree.iterparse","xml.etree.ElementTree.fromstring","xml.etree.ElementTree.XMLParser"], "XML parser requires review for untrusted input."),  # B314
-    ("DC714", "medium", ["xml.sax.expatreader.create_parser"], "XML parser requires review for untrusted input."),  # B315
-    ("DC715", "medium", ["xml.dom.expatbuilder.parse","xml.dom.expatbuilder.parseString"], "XML parser requires review for untrusted input."),  # B316
-    ("DC716", "medium", ["xml.sax.parse","xml.sax.parseString","xml.sax.make_parser"], "XML parser requires review for untrusted input."),  # B317
-    ("DC717", "medium", ["xml.dom.minidom.parse","xml.dom.minidom.parseString"], "XML parser requires review for untrusted input."),  # B318
-    ("DC718", "medium", ["xml.dom.pulldom.parse","xml.dom.pulldom.parseString"], "XML parser requires review for untrusted input."),  # B319
-    ("DC719", "high", ["ftplib.FTP"], "FTP connection may transmit credentials without encryption."),  # B321
+    ("DC2810", "medium", ['urllib.request.urlopen', 'urllib.request.urlretrieve', 'urllib.request.URLopener', 'urllib.request.FancyURLopener', 'six.moves.urllib.request.urlopen', 'six.moves.urllib.request.urlretrieve', 'six.moves.urllib.request.URLopener', 'six.moves.urllib.request.FancyURLopener'], "URL opener requires scheme validation."),  # B310
+    ("DC2812", "medium", ['xml.etree.cElementTree.parse', 'xml.etree.cElementTree.iterparse', 'xml.etree.cElementTree.fromstring', 'xml.etree.cElementTree.XMLParser'], "XML parser requires review for untrusted input."),  # B313
+    ("DC2813", "medium", ['xml.etree.ElementTree.iterparse', 'xml.etree.ElementTree.XMLParser'], "XML parser requires review for untrusted input."),  # B314
+    ("DC2814", "medium", ['xml.sax.expatreader.create_parser'], "XML parser requires review for untrusted input."),  # B315
+    ("DC2815", "medium", ['xml.dom.expatbuilder.parse', 'xml.dom.expatbuilder.parseString'], "XML parser requires review for untrusted input."),  # B316
+    ("DC2816", "medium", ['xml.sax.make_parser'], "XML parser requires review for untrusted input."),  # B317
+    ("DC2818", "medium", ['xml.dom.pulldom.parseString'], "XML parser requires review for untrusted input."),  # B319
     # Copyright 2016 Hewlett-Packard Development Company, L.P.
     # Adapted from Bandit 1.9.4 (Apache-2.0).
-    ("DC720", "medium", ["shelve.open", "shelve.DbfilenameShelf", "jsonpickle.decode", "jsonpickle.unpickler.decode", "jsonpickle.unpickler.Unpickler", "pandas.read_pickle"], "Object deserialization requires trusted input."),  # B301 subset
-    ("DC721", "medium", ["marshal.load", "marshal.loads"], "Marshal deserialization requires trusted input."),  # B302
-    ("DC722", "medium", ["ssl._create_unverified_context"], "TLS context disables certificate verification."),  # B323
-    ("DC723", "medium", ["Crypto.Hash.MD2.new","Crypto.Hash.MD4.new","Crypto.Hash.MD5.new","Crypto.Hash.SHA.new","Cryptodome.Hash.MD2.new","Cryptodome.Hash.MD4.new","Cryptodome.Hash.MD5.new","Cryptodome.Hash.SHA.new","cryptography.hazmat.primitives.hashes.MD5","cryptography.hazmat.primitives.hashes.SHA1"], "Weak cryptographic hash requires review."),  # B303
-    ("DC724", "high", ["Crypto.Cipher.ARC2.new","Crypto.Cipher.ARC4.new","Crypto.Cipher.Blowfish.new","Crypto.Cipher.DES.new","Crypto.Cipher.XOR.new","Cryptodome.Cipher.ARC2.new","Cryptodome.Cipher.ARC4.new","Cryptodome.Cipher.Blowfish.new","Cryptodome.Cipher.DES.new","Cryptodome.Cipher.XOR.new","cryptography.hazmat.primitives.ciphers.algorithms.ARC4","cryptography.hazmat.primitives.ciphers.algorithms.Blowfish","cryptography.hazmat.primitives.ciphers.algorithms.CAST5","cryptography.hazmat.primitives.ciphers.algorithms.IDEA","cryptography.hazmat.primitives.ciphers.algorithms.SEED","cryptography.hazmat.primitives.ciphers.algorithms.TripleDES"], "Legacy cipher requires replacement with modern cryptography."),  # B304
-    ("DC725", "medium", ["cryptography.hazmat.primitives.ciphers.modes.ECB"], "ECB mode exposes repeated plaintext patterns."),  # B305
-    ("DC726", "medium", ["tempfile.mktemp"], "Temporary filename generation is vulnerable to races."),  # B306
-    ("DC727", "medium", ["django.utils.safestring.mark_safe"], "HTML escaping bypass requires review."),  # B308
-    ("DC728", "low", ["random.Random","random.random","random.randrange","random.randint","random.choice","random.choices","random.uniform","random.triangular","random.randbytes","random.sample","random.getrandbits"], "Noncryptographic randomness requires review in security contexts."),  # B311
-    ("DC729", "medium", ["pickle.loads","pickle.load","pickle.Unpickler","dill.loads","dill.load","dill.Unpickler"], "Object deserialization requires trusted input."),  # B301 remaining
+    ("DC2820", "medium", ['shelve.DbfilenameShelf', 'jsonpickle.unpickler.decode', 'jsonpickle.unpickler.Unpickler'], "Object deserialization requires trusted input."),  # B301 subset
+    ("DC2823", "medium", ['Crypto.Hash.MD2.new', 'Crypto.Hash.MD4.new', 'Crypto.Hash.MD5.new', 'Crypto.Hash.SHA.new', 'Cryptodome.Hash.MD2.new', 'Cryptodome.Hash.MD4.new', 'Cryptodome.Hash.MD5.new', 'Cryptodome.Hash.SHA.new', 'cryptography.hazmat.primitives.hashes.MD5', 'cryptography.hazmat.primitives.hashes.SHA1'], "Weak cryptographic hash requires review."),  # B303
+    ("DC2824", "high", ['Crypto.Cipher.ARC2.new', 'Crypto.Cipher.Blowfish.new', 'Crypto.Cipher.XOR.new', 'Cryptodome.Cipher.ARC2.new', 'Cryptodome.Cipher.ARC4.new', 'Cryptodome.Cipher.Blowfish.new', 'Cryptodome.Cipher.DES.new', 'Cryptodome.Cipher.XOR.new', 'cryptography.hazmat.primitives.ciphers.algorithms.Blowfish', 'cryptography.hazmat.primitives.ciphers.algorithms.CAST5', 'cryptography.hazmat.primitives.ciphers.algorithms.IDEA', 'cryptography.hazmat.primitives.ciphers.algorithms.SEED'], "Legacy cipher requires replacement with modern cryptography."),  # B304
+    ("DC2828", "low", ['random.Random', 'random.random', 'random.randrange', 'random.randint', 'random.choice', 'random.choices', 'random.uniform', 'random.triangular', 'random.sample', 'random.getrandbits'], "Noncryptographic randomness requires review in security contexts."),  # B311
+    ("DC729", "medium", ['dill.Unpickler'], "Object deserialization requires trusted input."),  # B301 remaining
 )
 
-def analyze(source, resolve):
+def analyze(source, resolve, *, bandit_review=False):
     def issue(rule, node, severity, message, recommendation):
         return Finding(rule, "security", severity, source.path, node.lineno, message, recommendation, "medium")
 
+    parents = {child: node for node in source.nodes for child in ast.iter_child_nodes(node)}
+    def direct_sql_sink(node):
+        parent = parents.get(node)
+        return isinstance(parent, ast.Call) and isinstance(parent.func, ast.Attribute) and parent.func.attr in {"execute", "executemany"} and bool(parent.args) and parent.args[0] is node
+
     test_functions = [fn for fn in source.nodes if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and (fn.name.startswith("test_") or fn.name == "self_test")]
+    # B613: inspect original source, including comments, not decoded string values.
+    test_nodes = {node for fn in test_functions for node in ast.walk(fn)}
+    for number, line in enumerate(getattr(source, "text", "").splitlines(), 1):
+        if any(chr(c) in line for c in (0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069, 0x200F)):
+            yield Finding("DC773", "security", "high", source.path, number,
+                          "Source contains bidirectional control characters.",
+                          "Review potentially misleading source text.", "medium")
     for node in source.nodes:
         # Adapted from Bandit 1.9.4 B108 (Apache-2.0).
         # Copyright 2014 Hewlett-Packard Development Company, L.P.
@@ -50,43 +67,44 @@ def analyze(source, resolve):
             if any(node.value == root or node.value.startswith(root + "/") for root in ("/tmp", "/var/tmp", "/dev/shm")):
                 yield issue("DC709", node, "medium", "Hardcoded shared temporary path requires review.", "Use tempfile APIs and avoid predictable shared temporary filenames.")
         if isinstance(node, (ast.Import, ast.ImportFrom)):
-            names = [a.name for a in node.names] if isinstance(node, ast.Import) else [node.module] if not node.level else []
-            for name in set(names):
-                if name in IMPORTS:
-                    rule, severity, message = IMPORTS[name]
-                    yield issue(rule, node, severity, message, "Review usage and prefer safer alternatives where appropriate.")
+            names = [a.name for a in node.names] if isinstance(node, ast.Import) else [f"{node.module}.{a.name}" for a in node.names] if not node.level and node.module else []
+            emitted = set()
+            if bandit_review and any(name == "subprocess" or name.startswith("subprocess.") for name in names):
+                yield issue("DC2843", node, "low", "Subprocess module imported (broad review policy).", "Review process calls and argument trust.")  # B404
+            for name in sorted(set(names)):
+                for prefix, (rule, severity, message) in IMPORTS.items():
+                    if (name == prefix or name.startswith(prefix + ".")) and rule not in emitted:
+                        emitted.add(rule)
+                        yield issue(rule, node, severity, message, "Review usage and prefer safer alternatives where appropriate.")
+                if name.startswith(tuple("Crypto." + suffix for suffix in ("Cipher", "Hash", "IO", "Protocol", "PublicKey", "Random", "Signature", "Util"))) and "DC2838" not in emitted:
+                    emitted.add("DC2838")
+                    yield issue("DC2838", node, "low", "Crypto namespace imported; verify the installed distribution is maintained.", "Prefer maintained cryptography packages; do not infer PyCrypto from namespace alone.")
         if isinstance(node, ast.ExceptHandler) and node.body and all(isinstance(stmt, ast.Continue) for stmt in node.body):
             yield issue("DC707", node, "low", "Exception handler silently continues the loop.", "Handle expected failures explicitly or record them safely.")
-        # Bandit B110 (Apache-2.0), Hewlett-Packard Development Company, L.P. 2014.
-        if isinstance(node, ast.ExceptHandler) and len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
-            if node.type is None or resolve(node.type) in ("Exception", "builtins.Exception"):
-                yield issue("DC742", node, "low", "Broad exception silently ignored.", "Handle or log expected exceptions.")
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             defaults = list(node.args.defaults) + [v for v in node.args.kw_defaults if v is not None]
             if any(resolve(v) in ("ssl.PROTOCOL_SSLv2", "ssl.PROTOCOL_SSLv3", "ssl.PROTOCOL_TLSv1", "ssl.PROTOCOL_TLSv1_1", "OpenSSL.SSL.SSLv2_METHOD", "OpenSSL.SSL.SSLv3_METHOD", "OpenSSL.SSL.TLSv1_METHOD", "OpenSSL.SSL.TLSv1_1_METHOD") for v in defaults):
                 yield issue("DC743", node, "medium", "Obsolete TLS protocol used as function default.", "Default to modern TLS.")  # B503
         # Bandit B104-inspired literal review.
-        if isinstance(node, ast.Constant) and node.value == "0.0.0.0":
+        if isinstance(node, ast.Constant) and node.value == "0.0.0.0" and not (isinstance(parents.get(node), ast.keyword) and parents[node].arg == "host" and isinstance(parents.get(parents[node]), ast.Call) and resolve(parents[parents[node]].func) in ("uvicorn.run", "flask.Flask.run")):
             yield issue("DC753", node, "medium", "Wildcard IPv4 address may expose a service.", "Review network binding and access controls.")
         # B608 subset: interpolated SQL expressions, not plain query literals.
-        if isinstance(node, ast.JoinedStr) and any(isinstance(v, ast.FormattedValue) for v in node.values):
+        if isinstance(node, ast.JoinedStr) and not direct_sql_sink(node) and any(isinstance(v, ast.FormattedValue) for v in node.values):
             import re
             sql_text = " ".join(v.value for v in node.values if isinstance(v, ast.Constant) and isinstance(v.value, str))
             if re.search(r"\b(?:select\s+.*\bfrom|delete\s+from|insert\s+into|update\s+.*\bset)\b", sql_text, re.I | re.S):
                 yield issue("DC763", node, "medium", "Interpolated SQL expression requires review.", "Use parameterized SQL queries.")
-        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Mod)):
+        if isinstance(node, ast.BinOp) and not direct_sql_sink(node) and isinstance(node.op, (ast.Add, ast.Mod)):
             import re
             fragments = [v.value for v in ast.walk(node) if isinstance(v, ast.Constant) and isinstance(v.value, str)]
             if re.search(r"\b(?:select\s+.*\bfrom|delete\s+from|insert\s+into|update\s+.*\bset)\b", " ".join(fragments), re.I | re.S) and (isinstance(node.op, ast.Mod) or any(isinstance(v, (ast.Name, ast.Call, ast.Attribute)) for v in ast.walk(node))):
                 yield issue("DC772", node, "medium", "SQL assembled through string operators.", "Use parameterized SQL.")  # B608
-        if isinstance(node, ast.Constant) and isinstance(node.value, str) and any(chr(c) in node.value for c in (0x202A, 0x202B, 0x202C, 0x202D, 0x202E, 0x2066, 0x2067, 0x2068, 0x2069, 0x200F)):
-            yield issue("DC773", node, "high", "String contains bidirectional control characters.", "Review potentially misleading text.")  # B613 AST subset
-        if isinstance(node, ast.Assert) and not any(node in ast.walk(fn) for fn in test_functions):
+        if isinstance(node, ast.Assert) and node not in test_nodes:
             yield issue("DC252", node, "low", "Assertion can be removed by optimized Python execution.", "Do not use assert for security enforcement.")
         if isinstance(node, ast.Call):
             name = resolve(node.func)
             for rule, severity, names, message in BANDIT_CALL_REVIEW:
-                if name in names:
+                if name in names and not (name == "jsonpickle.unpickler.decode" and any(k.arg == "safe" and isinstance(k.value, ast.Constant) and k.value.value is False for k in node.keywords)) and not (rule == "DC2810" and name == "urllib.request.urlopen" and any(k.arg == "context" and isinstance(k.value, ast.Call) and resolve(k.value.func) == "ssl._create_unverified_context" for k in node.keywords)):
                     yield issue(rule, node, severity, message, "Review input trust and use an appropriate secure API or configuration.")
             kw = {k.arg: k.value for k in node.keywords}
             # Adapted from Bandit 1.9.4 plugins (Apache-2.0).
@@ -100,7 +118,7 @@ def analyze(source, resolve):
                 return isinstance(value, ast.Constant) and isinstance(value.value, str)
             if name == "pysnmp.hlapi.CommunityData":
                 version = arg("mpModel", 2)
-                if isinstance(version, ast.Constant) and type(version.value) is int and version.value in (0, 1):
+                if (version is None and None not in kw and not any(isinstance(a, ast.Starred) for a in node.args)) or (isinstance(version, ast.Constant) and type(version.value) is int and version.value in (0, 1)):
                     yield issue("DC730", node, "medium", "Legacy SNMP version selected.", "Use authenticated and encrypted SNMPv3.")  # B508
             if name == "pysnmp.hlapi.UsmUserData" and not any(isinstance(a, ast.Starred) for a in node.args) and None not in kw:
                 privacy = arg("privKey", 2)
@@ -110,7 +128,7 @@ def analyze(source, resolve):
                 sql = arg("sql", 0)
                 if sql is not None and not string_literal(sql):
                     yield issue("DC732", node, "medium", "Dynamic RawSQL expression requires review.", "Use parameterized SQL.")  # B611
-            if isinstance(node.func, ast.Attribute) and node.func.attr == "extra":
+            if isinstance(node.func, ast.Attribute) and node.func.attr == "extra" and any(isinstance(n, (ast.Import, ast.ImportFrom)) and (any(a.name.startswith("django") for a in n.names) if isinstance(n, ast.Import) else (n.module or "").startswith("django")) for n in source.nodes):
                 where, tables, select = arg("where", 1), arg("tables", 3), arg("select", 0)
                 unsafe = any(v is not None and not (isinstance(v, ast.List) and all(string_literal(e) for e in v.elts)) for v in (where, tables))
                 unsafe = unsafe or (select is not None and not (isinstance(select, ast.Dict) and all(string_literal(e) for e in select.keys + select.values)))
@@ -128,20 +146,18 @@ def analyze(source, resolve):
                 size = arg(*key_apis[name])
                 if isinstance(size, ast.Constant) and type(size.value) is int and size.value < 2048:
                     yield issue("DC734", node, "high" if size.value < 1024 else "medium", "Weak RSA or DSA key size.", "Use appropriate modern key sizes.")  # B505 subset
-            if name == "ssl.wrap_socket" and "ssl_version" not in kw and len(node.args) <= 5 and None not in kw and not any(isinstance(a, ast.Starred) for a in node.args):
-                yield issue("DC735", node, "low", "Legacy TLS wrapper relies on default protocol.", "Use a verified SSLContext with modern TLS settings.")  # B504
             if name in ("jinja2.Environment", "jinja2.environment.Environment"):
                 escaping = arg("autoescape", 16)
-                if (escaping is None and None not in kw and not any(isinstance(a, ast.Starred) for a in node.args)) or (isinstance(escaping, ast.Constant) and escaping.value is False):
+                if (escaping is None and None not in kw and not any(isinstance(a, ast.Starred) for a in node.args)) or (isinstance(escaping, ast.Constant) and (escaping.value is None or escaping.value is False and (name != "jinja2.Environment" or "autoescape" not in kw))):
                     yield issue("DC736", node, "high", "Jinja2 autoescaping absent or disabled.", "Enable context-appropriate autoescaping.")  # B701 subset
             # Bandit 1.9.4 adaptations (Apache-2.0); YAML: Rackspace, Inc. 2016.
             if name in ("yaml.load", "yaml.load_all"):
                 loader = arg("Loader", 1)
-                if loader is None or resolve(loader) not in ("yaml.SafeLoader", "yaml.CSafeLoader"):
+                if (loader is None or resolve(loader) not in ("yaml.SafeLoader", "yaml.CSafeLoader")) and not (name == "yaml.load" and loader is not None and resolve(loader) in ("yaml.Loader", "yaml.UnsafeLoader", "yaml.CLoader", "yaml.CUnsafeLoader")):
                     yield issue("DC737", node, "medium", "YAML loader is not explicitly safe.", "Use safe_load or SafeLoader.")  # B506
             if name == "tarfile.TarFile.extractall":
                 archive_filter = kw.get("filter")
-                if not (isinstance(archive_filter, ast.Constant) and archive_filter.value in ("data", "fully_trusted")) and not (archive_filter is not None and resolve(archive_filter) == "tarfile.data_filter"):
+                if ("filter" in kw or None in kw) and not (isinstance(archive_filter, ast.Constant) and archive_filter.value in ("data", "fully_trusted")) and not (archive_filter is not None and resolve(archive_filter) == "tarfile.data_filter"):
                     members = arg("members", 1)
                     severity = "high" if members is None else "low" if isinstance(members, ast.Call) else "medium"
                     yield issue("DC738", node, severity, "Archive extraction requires member validation.", "Use the data filter and validate archive members.")  # B202
@@ -159,10 +175,6 @@ def analyze(source, resolve):
                 if value is not None and not string_literal(value):
                     yield issue("DC741", node, "medium", "Dynamic value marked HTML-safe.", "Escape untrusted content.")  # B703 subset
             # Additional Bandit-inspired checks, adapted to qualified AST calls.
-            if name in ("eval", "builtins.eval"):
-                yield issue("DC744", node, "medium", "Dynamic evaluation requires review.", "Use literal parsing where possible.")  # B307
-            if name in ("exec", "builtins.exec"):
-                yield issue("DC745", node, "medium", "Dynamic code execution requires review.", "Avoid executing untrusted code.")  # B102
             if isinstance(node.func, ast.Attribute) and node.func.attr == "set_missing_host_key_policy":
                 policy = arg("policy", 0)
                 if isinstance(policy, ast.Call):
@@ -171,11 +183,9 @@ def analyze(source, resolve):
                     yield issue("DC746", node, "high", "SSH policy accepts unknown host keys.", "Use RejectPolicy and trusted host keys.")  # B507
             security_flag = kw.get("usedforsecurity")
             nonsecurity = isinstance(security_flag, ast.Constant) and security_flag.value is False
-            if name in ("hashlib.md5", "hashlib.sha1") and not nonsecurity:
-                yield issue("DC747", node, "high", "Weak hash used without explicit nonsecurity intent.", "Use a modern hash for security.")  # B324
             if name == "hashlib.new" and not nonsecurity:
                 algorithm = arg("name", 0)
-                if string_literal(algorithm) and algorithm.value.lower() in ("md4", "md5", "sha1"):
+                if string_literal(algorithm) and algorithm.value.lower() in ("md4", "md5", "sha1") and not (node.args and string_literal(node.args[0]) and node.args[0].value in ("md5", "sha1")):
                     yield issue("DC748", node, "high", "Weak hash algorithm selected.", "Use a modern hash for security.")  # B324
             if name in ("crypt.crypt", "crypt.mksalt"):
                 method = arg("salt", 1) if name == "crypt.crypt" else arg("method", 0)
@@ -186,24 +196,22 @@ def analyze(source, resolve):
                 model = arg("pretrained_model_name_or_path", 0)
                 local = string_literal(model) and model.value.startswith(("./", "../", "/"))
                 pinned = string_literal(revision) and 7 <= len(revision.value) <= 40 and all(c in "0123456789abcdefABCDEF" for c in revision.value)
-                if not local and not pinned and (revision is None or isinstance(revision, ast.Constant)) and None not in kw:
+                if string_literal(model) and not local and not pinned and (revision is None or isinstance(revision, ast.Constant)) and None not in kw:
                     yield issue("DC750", node, "medium", "Model or Hub download lacks a pinned commit.", "Pin downloads to a reviewed commit.")  # Hugging Face plugin subset
             if name in ("jinja2.Environment", "jinja2.environment.Environment"):
                 escaping = arg("autoescape", 16)
                 if escaping is not None and not isinstance(escaping, ast.Constant) and not (isinstance(escaping, ast.Call) and resolve(escaping.func) in ("jinja2.select_autoescape", "jinja2.utils.select_autoescape")):
                     yield issue("DC751", node, "medium", "Jinja2 autoescaping cannot be verified statically.", "Review the autoescape configuration.")  # B701 additional case
-            if name == "ssl.SSLContext":
+            if name == "ssl.SSLContext" and "protocol" in kw:
                 protocol = arg("protocol", 0)
                 if protocol is not None and resolve(protocol) in ("ssl.PROTOCOL_SSLv2", "ssl.PROTOCOL_SSLv3", "ssl.PROTOCOL_TLSv1_1"):
                     yield issue("DC752", node, "high", "Obsolete SSLContext protocol.", "Use modern TLS contexts.")  # B502-inspired
             # Additional native adaptations of Bandit 1.9.4 (Apache-2.0).
             # PyTorch check: Copyright (c) 2024 Stacklok, Inc.
-            if name in ("torch.load", "torch.serialization.load"):
+            if name == "torch.serialization.load":
                 weights = kw.get("weights_only")
                 if not (isinstance(weights, ast.Constant) and weights.value is True) and None not in kw:
                     yield issue("DC754", node, "medium", "PyTorch load lacks explicit weights-only restriction.", "Use weights_only=True or safetensors.")  # B614
-            if name in ("requests.get", "requests.post", "requests.put", "requests.patch", "requests.delete", "requests.head", "requests.options") and "timeout" not in kw and None not in kw:
-                yield issue("DC755", node, "medium", "HTTP request lacks an explicit timeout.", "Configure bounded timeouts.")  # B113
             if name in ("httpx.put", "httpx.patch", "httpx.delete", "httpx.head", "httpx.options", "httpx.stream", "requests.put", "requests.patch", "requests.delete", "requests.head", "requests.options"):
                 timeout = kw.get("timeout")
                 if isinstance(timeout, ast.Constant) and timeout.value is None:
@@ -213,7 +221,7 @@ def analyze(source, resolve):
                 dataset = arg("path", 0)
                 local = string_literal(dataset) and dataset.value.startswith(("./", "../", "/"))
                 pinned = string_literal(revision) and 7 <= len(revision.value) <= 40 and all(c in "0123456789abcdefABCDEF" for c in revision.value)
-                if not local and not pinned and (revision is None or isinstance(revision, ast.Constant)) and None not in kw:
+                if string_literal(dataset) and not local and not pinned and (revision is None or isinstance(revision, ast.Constant)) and None not in kw:
                     yield issue("DC757", node, "medium", "Dataset download lacks a pinned revision.", "Pin to a reviewed commit.")  # B615
             process_apis = {"subprocess.Popen", "subprocess.run", "subprocess.call", "subprocess.check_call", "subprocess.check_output"}
             shell_apis = {"os.system", "os.popen", "subprocess.getoutput", "subprocess.getstatusoutput"}
@@ -228,22 +236,14 @@ def analyze(source, resolve):
                 executable = command.elts[0].value
                 if executable and not executable.startswith("/") and not (len(executable) > 2 and executable[1] == ":"):
                     yield issue("DC759", node, "low", "Process uses a nonabsolute executable path.", "Use a trusted executable path.")  # B607 subset
-            if name in shell_apis and command is not None and not string_literal(command):
-                yield issue("DC760", node, "high", "Dynamic shell command requires review.", "Avoid shell interpretation of untrusted input.")  # B605 subset
-            if name in process_apis and shell_enabled and command is not None and not string_literal(command):
-                yield issue("DC761", node, "high", "Dynamic subprocess command with shell enabled.", "Pass an argument list without a shell.")  # B602 subset
-            if name in ("os.execvp", "os.execvpe", "os.execlp", "os.execlpe", "os.spawnvp", "os.spawnvpe", "os.spawnlp", "os.spawnlpe"):
+            if name in ("os.spawnlp", "os.spawnlpe"):
                 executable = arg("file", 1 if name.startswith("os.spawn") else 0)
                 if string_literal(executable) and not executable.value.startswith("/"):
                     yield issue("DC762", node, "low", "Executable lookup depends on PATH.", "Use a trusted absolute executable path.")  # B607 additional APIs
             # Additional variants of Bandit 1.9.4 checks (Apache-2.0).
-            if name in ("httpx.Client", "httpx.AsyncClient", "httpx.request", "httpx.get", "httpx.post"):
-                timeout = kw.get("timeout")
-                if isinstance(timeout, ast.Constant) and timeout.value is None:
-                    yield issue("DC764", node, "medium", "HTTPX timeout explicitly disabled.", "Configure bounded timeouts.")  # B113
-            if name in ("requests.request", "requests.api.request") and "timeout" not in kw and None not in kw:
+            if name == "requests.api.request" and "timeout" not in kw and None not in kw:
                 yield issue("DC765", node, "medium", "Generic HTTP request lacks timeout.", "Configure bounded timeouts.")  # B113 extension
-            if name in ("requests.request", "requests.api.request"):
+            if name == "requests.api.request":
                 timeout = kw.get("timeout")
                 if isinstance(timeout, ast.Constant) and timeout.value is None:
                     yield issue("DC766", node, "medium", "Generic HTTP request disables timeout.", "Configure bounded timeouts.")  # B113 extension
@@ -263,71 +263,69 @@ def analyze(source, resolve):
                 command_text = " ".join(e.value for e in command.elts)
                 if "*" in command_text and re.search(r"(?<![\w-])(?:chown|chmod|tar|rsync)\b", command_text):
                     yield issue("DC770", node, "high", "Shell command arguments contain a risky wildcard.", "Avoid shell expansion of untrusted filenames.")  # B609
-            if isinstance(node.func, ast.Attribute) and node.func.attr in ("format", "replace") and string_literal(node.func.value):
+            if (not direct_sql_sink(node) or getattr(node.func, "attr", None) == "replace") and isinstance(node.func, ast.Attribute) and node.func.attr in ("format", "replace") and string_literal(node.func.value):
                 import re
                 if re.search(r"\b(?:select\s+.*\bfrom|delete\s+from|insert\s+into|update\s+.*\bset)\b", node.func.value.value, re.I | re.S):
                     yield issue("DC771", node, "medium", "SQL constructed using string substitution.", "Use parameterized SQL.")  # B608
             # Additional native variants of Bandit security categories.
-            if name in ("httpx.Client", "httpx.AsyncClient", "httpx.request", "httpx.stream"):
-                verify = kw.get("verify")
-                if isinstance(verify, ast.Constant) and verify.value is False:
-                    yield issue("DC774", node, "high", "HTTPX certificate verification disabled.", "Enable certificate verification.")  # B501 extension
-            if name in ("requests.request", "requests.api.request", "requests.put", "requests.patch", "requests.delete", "requests.head", "requests.options"):
-                verify = kw.get("verify")
-                if isinstance(verify, ast.Constant) and verify.value is False:
-                    yield issue("DC775", node, "high", "HTTP certificate verification disabled.", "Enable certificate verification.")  # B501
-            if name in ("yaml.unsafe_load", "yaml.unsafe_load_all"):
+            if name == "yaml.unsafe_load_all":
                 yield issue("DC776", node, "medium", "Unsafe YAML deserialization API.", "Use safe_load or safe_load_all.")  # B506 extension
             if name in ("cryptography.hazmat.decrepit.ciphers.algorithms.ARC4", "cryptography.hazmat.decrepit.ciphers.algorithms.TripleDES", "cryptography.hazmat.decrepit.ciphers.algorithms.Blowfish", "cryptography.hazmat.decrepit.ciphers.algorithms.CAST5", "cryptography.hazmat.decrepit.ciphers.algorithms.IDEA", "cryptography.hazmat.decrepit.ciphers.algorithms.SEED"):
                 yield issue("DC777", node, "high", "Deprecated cipher implementation selected.", "Use modern authenticated encryption.")  # B304 extension
-            if name in ("numpy.load", "numpy.lib.npyio.load"):
+            if name == "numpy.lib.npyio.load":
                 allow = kw.get("allow_pickle")
                 if isinstance(allow, ast.Constant) and allow.value is True:
                     yield issue("DC778", node, "medium", "NumPy loading permits pickle deserialization.", "Disable pickle for untrusted arrays.")  # B301 extension
-            if name in ("joblib.load", "joblib.numpy_pickle.load"):
+            if name == "joblib.numpy_pickle.load":
                 yield issue("DC779", node, "medium", "Joblib deserialization requires trusted input.", "Load only authenticated trusted artifacts.")  # B301 extension
-            if name in ("ssl.SSLContext", "ssl._SSLContext"):
+            if name == "ssl._SSLContext":
                 protocol = arg("protocol", 0)
                 if protocol is not None and resolve(protocol) == "ssl.PROTOCOL_TLSv1":
                     yield issue("DC780", node, "high", "SSLContext explicitly selects TLS 1.0.", "Use modern TLS.")  # B502 extension
-            if name in ("flask.Flask.run", "flask.app.Flask.run"):
+            if name == "flask.app.Flask.run":
                 debug = kw.get("debug")
                 if isinstance(debug, ast.Constant) and debug.value is True:
                     yield issue("DC781", node, "high", "Flask debugger explicitly enabled.", "Disable debugging in deployed applications.")  # B201 subset
-            if name in ("lxml.etree.XMLParser", "lxml.etree.ETCompatXMLParser"):
+            if name == "lxml.etree.ETCompatXMLParser":
                 entities = kw.get("resolve_entities")
                 if isinstance(entities, ast.Constant) and entities.value is True:
                     yield issue("DC782", node, "medium", "XML parser explicitly resolves entities.", "Disable entity resolution for untrusted XML.")  # XML blacklist extension
-            if name in ("tarfile.TarFile.extract", "tarfile.TarFile.extractall"):
-                archive_filter = kw.get("filter")
-                if string_literal(archive_filter) and archive_filter.value == "fully_trusted":
-                    yield issue("DC783", node, "high", "Archive extraction explicitly bypasses safety filtering.", "Use the data filter and validate members.")  # B202 extension
+            # Broad review is opt-in to preserve existing actionable-audit defaults.
+            if bandit_review and name in process_apis and None not in kw and (shell is None or isinstance(shell, ast.Constant) and shell.value is False):
+                yield issue("DC2844", node, "low", "Process started without a shell (broad review policy).", "Review executable and argument trust.")  # B603
+            # Missing reference families. Keep process review separate from injection.
+            if name in ("paramiko.exec_command", "paramiko.SSHClient.exec_command", "paramiko.client.SSHClient.exec_command"):
+                yield issue("DC2839", node, "medium", "Remote SSH command requires shell input review.", "Avoid building remote commands from untrusted input.")  # B601
+            if name and name not in process_apis and isinstance(shell, ast.Constant) and shell.value is True:
+                yield issue("DC2840", node, "low", "Explicit shell option on a non-subprocess API requires review.", "Check the called API and avoid shell interpretation.")  # B604
+            if name in ("os.execl", "os.execle", "os.execv", "os.execve", "os.spawnl", "os.spawnle", "os.spawnv", "os.spawnve"):
+                executable = arg("path", 1 if name.startswith("os.spawn") else 0)
+                if executable is not None and (bandit_review or not string_literal(executable)):
+                    yield issue("DC2841", node, "low", "Dynamic process executable requires trust review.", "Use a reviewed executable and validated arguments.")  # B606 subset
+            if name == "flask.Markup" and arg("s", 0) is not None and not string_literal(arg("s", 0)):
+                yield issue("DC2842", node, "medium", "Dynamic value marked as HTML-safe.", "Escape untrusted content.")  # B704
             # Native extensions of Bandit security categories.
-            if name in ("ssl.SSLContext", "ssl._SSLContext") and isinstance(kw.get("protocol"), ast.Constant) and kw["protocol"].value in (0, 1, 3, 4, 5):
+            if name in ("ssl.SSLContext", "ssl._SSLContext") and isinstance(arg("protocol", 0), ast.Constant) and type(arg("protocol", 0).value) is int and arg("protocol", 0).value in (0, 1, 3, 4):
                 yield issue("DC784", node, "medium", "Numeric legacy TLS protocol requires review.", "Use named modern TLS constants.")
             if name in ("urllib3.PoolManager", "urllib3.ProxyManager"):
                 certs = kw.get("cert_reqs")
-                if (string_literal(certs) and certs.value == "CERT_NONE") or (certs is not None and resolve(certs) == "ssl.CERT_NONE"):
+                if certs is not None and resolve(certs) == "ssl.CERT_NONE":
                     yield issue("DC785", node, "high", "urllib3 certificate validation disabled.", "Require certificate validation.")
-            if name in ("aiohttp.TCPConnector", "aiohttp.ClientSession.get", "aiohttp.ClientSession.post"):
-                ssl_arg = kw.get("ssl")
-                if isinstance(ssl_arg, ast.Constant) and ssl_arg.value is False:
-                    yield issue("DC786", node, "high", "aiohttp TLS verification disabled.", "Use verified TLS.")
             if name == "ssl.wrap_socket":
                 certs = kw.get("cert_reqs")
                 if certs is not None and resolve(certs) == "ssl.CERT_NONE":
                     yield issue("DC787", node, "high", "TLS wrapper disables certificate validation.", "Use a verified SSLContext.")
-            if name in ("lxml.etree.XMLParser", "lxml.etree.ETCompatXMLParser"):
+            if name == "lxml.etree.ETCompatXMLParser":
                 network = kw.get("no_network")
                 if isinstance(network, ast.Constant) and network.value is False:
                     yield issue("DC788", node, "medium", "XML parser permits network access.", "Disable external network access.")
-            if name in ("lxml.etree.XMLParser", "lxml.etree.ETCompatXMLParser"):
+            if name == "lxml.etree.ETCompatXMLParser":
                 huge = kw.get("huge_tree")
                 if isinstance(huge, ast.Constant) and huge.value is True:
                     yield issue("DC789", node, "medium", "XML parser relaxes resource limits.", "Keep parser limits for untrusted XML.")
             if name in ("cloudpickle.load", "cloudpickle.loads"):
                 yield issue("DC790", node, "medium", "Cloudpickle deserialization requires trusted input.", "Use authenticated trusted artifacts.")
-            if name in ("jsonpickle.decode", "jsonpickle.unpickler.decode"):
+            if name == "jsonpickle.unpickler.decode":
                 safe = kw.get("safe")
                 if isinstance(safe, ast.Constant) and safe.value is False:
                     yield issue("DC791", node, "high", "JSONpickle safe mode explicitly disabled.", "Avoid unsafe object reconstruction.")
@@ -335,7 +333,7 @@ def analyze(source, resolve):
                 mode = arg("mode", 1)
                 if mode is not None and resolve(mode) in ("Crypto.Cipher.AES.MODE_ECB", "Cryptodome.Cipher.AES.MODE_ECB"):
                     yield issue("DC792", node, "medium", "AES uses ECB mode.", "Use authenticated encryption.")
-            if name in ("werkzeug.serving.run_simple", "werkzeug.run_simple"):
+            if name == "werkzeug.run_simple":
                 debugger = kw.get("use_debugger")
                 if isinstance(debugger, ast.Constant) and debugger.value is True:
                     yield issue("DC793", node, "high", "Werkzeug interactive debugger enabled.", "Disable debugger in deployed services.")

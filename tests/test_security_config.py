@@ -86,7 +86,7 @@ class SecurityConfigTests(unittest.TestCase):
             ("requests.Session.send(verify=False)", "DC2708"),
             ("urllib3.disable_warnings(category=urllib3.exceptions.InsecureRequestWarning)", "DC2709"),
             ("django.core.files.storage.FileSystemStorage(file_permissions_mode=511)", "DC2710"),
-            ("jinja2.Environment(auto_reload=True)", "DC2711"),
+            ("jinja2.Environment(auto_reload=True, autoescape=True)", "DC2711"),
             ("os.open(mode=511)", "DC2712"),
             ("os.mkdir(mode=511)", "DC2713"),
             ("torch.hub.load(trust_repo=True)", "DC2714"),

@@ -5,23 +5,9 @@ from ..discovery import Source
 from ..model import Finding
 
 
-def analyze(source: Source):
-    aliases = {}
-    for node in source.tree.body:
-        if isinstance(node, ast.Import):
-            for item in node.names:
-                aliases[item.asname or item.name.split(".")[0]] = (
-                    item.name if item.asname else item.name.split(".")[0])
-        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
-            for item in node.names:
-                aliases[item.asname or item.name] = f"{node.module}.{item.name}"
-
-    def resolve(node):
-        if isinstance(node, ast.Name):
-            return aliases.get(node.id, node.id)
-        if isinstance(node, ast.Attribute):
-            return f"{resolve(node.value)}.{node.attr}"
-        return ""
+def analyze(source: Source, *, bandit_review=False):
+    from .security_resolution import make_resolver
+    resolve = make_resolver(source)
 
     def issue(rule, node, message, recommendation, severity="medium"):
         return Finding(rule, "security", severity, source.path, node.lineno,
@@ -39,10 +25,7 @@ def analyze(source: Source):
             ):
                 yield issue("DC202", node, "Subprocess invoked with shell=True.",
                             "Pass an argument list and use shell=False.")
-            if name in {"pickle.load", "pickle.loads", "dill.load", "dill.loads"}:
-                yield issue("DC203", node, "Deserialization may execute arbitrary code.",
-                            "Only deserialize trusted data or use a safe interchange format.", "high")
-            if name in {"hashlib.md5", "hashlib.sha1"}:
+            if name in {"hashlib.md5", "hashlib.sha1"} and not any(k.arg == "usedforsecurity" and isinstance(k.value, ast.Constant) and k.value.value is False for k in node.keywords):
                 names = {child.id.lower() for child in ast.walk(node) if isinstance(child, ast.Name)}
                 names.update(child.attr.lower() for child in ast.walk(node) if isinstance(child, ast.Attribute))
                 if any(n in {"password", "passwd", "pwd", "passphrase"} or n.endswith(("_password", "_passwd", "_passphrase")) for n in names):
@@ -80,4 +63,4 @@ def analyze(source: Source):
     yield from findings(source)
 
     from .security_extra import analyze as extra_analyze
-    yield from extra_analyze(source, resolve)
+    yield from extra_analyze(source, resolve, bandit_review=bandit_review)

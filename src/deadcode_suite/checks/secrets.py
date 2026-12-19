@@ -52,6 +52,12 @@ def findings(source):
             for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
                 key = target.id if isinstance(target, ast.Name) else target.attr if isinstance(target, ast.Attribute) else None
                 bind(node.value, key)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            positional = [*node.args.posonlyargs, *node.args.args]
+            for argument, value in zip(positional[len(positional) - len(node.args.defaults):], node.args.defaults):
+                bind(value, argument.arg)
+            for argument, value in zip(node.args.kwonlyargs, node.args.kw_defaults):
+                bind(value, argument.arg)
         elif isinstance(node, ast.Dict):
             for key, value in zip(node.keys, node.values):
                 bind(value, key.value if isinstance(key, ast.Constant) else None)

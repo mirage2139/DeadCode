@@ -144,3 +144,10 @@ The old profile CLI default of three checks remains compatible.
 ## Security expansion audit
 
 The static-only security_matrix.py adds 12 positive and 12 negative labeled configuration examples using real import aliases. It is not imported by the shop and must not be executed. Run the existing strict benchmark to score the new labels alongside the original corpus. Optional SDKs are not required for static analysis.
+
+## Expanded security benchmark (dev11 candidate)
+
+`static_cases/bandit_regression.py` adds static-only alias, TLS, template,
+credential-deserialization, SSH, model revision and URL control examples. These
+fixtures must not be imported by the application. The manually labeled strict
+benchmark now scores 59 positives, 30 negative controls and 7 graph edges.

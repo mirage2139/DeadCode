@@ -1,0 +1,725 @@
+[
+  {
+    "bandit": "B101",
+    "deadcode": [
+      "DC252"
+    ],
+    "positive": "assert allowed",
+    "negative": "if not allowed: raise ValueError()",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B102",
+    "deadcode": [
+      "DC201"
+    ],
+    "positive": "exec(code)",
+    "negative": "compile(code, \"x\", \"exec\")",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B103",
+    "deadcode": [
+      "DC227"
+    ],
+    "positive": "import os\nos.chmod(path, 0o777)",
+    "negative": "import os\nos.chmod(path, 0o600)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B104",
+    "deadcode": [
+      "DC753"
+    ],
+    "positive": "host = \"0.0.0.0\"",
+    "negative": "host = \"127.0.0.1\"",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B105",
+    "deadcode": [
+      "DC208"
+    ],
+    "positive": "password = \"synthetic_credential\"",
+    "negative": "password = getenv(\"PASSWORD\")",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B106",
+    "deadcode": [
+      "DC208"
+    ],
+    "positive": "connect(password=\"synthetic_credential\")",
+    "negative": "connect(password=getenv(\"PASSWORD\"))",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B107",
+    "deadcode": [
+      "DC208"
+    ],
+    "positive": "def connect(password=\"synthetic_credential\"): pass",
+    "negative": "def connect(password=None): pass",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B108",
+    "deadcode": [
+      "DC709"
+    ],
+    "positive": "path = \"/tmp/shared\"",
+    "negative": "path = \"/opt/app/unique\"",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B110",
+    "deadcode": [
+      "DC210"
+    ],
+    "positive": "try: work()\nexcept Exception: pass",
+    "negative": "try: work()\nexcept Exception: raise",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B112",
+    "deadcode": [
+      "DC707"
+    ],
+    "positive": "for x in xs:\n    try: work(x)\n    except Exception: continue",
+    "negative": "for x in xs:\n    try: work(x)\n    except Exception: raise",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B113",
+    "deadcode": [
+      "DC225",
+      "DC255",
+      "DC756",
+      "DC765",
+      "DC766"
+    ],
+    "positive": "import requests\nrequests.get(url)",
+    "negative": "import requests\nrequests.get(url, timeout=5)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B201",
+    "deadcode": [
+      "DC279",
+      "DC781"
+    ],
+    "positive": "from flask import Flask\napp = Flask(__name__)\napp.run(debug=True)",
+    "negative": "from flask import Flask\napp = Flask(__name__)\napp.run(debug=False)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B202",
+    "deadcode": [
+      "DC248",
+      "DC278",
+      "DC738"
+    ],
+    "positive": "import tarfile\narchive = tarfile.TarFile(path)\narchive.extractall()",
+    "negative": "import tarfile\narchive = tarfile.TarFile(path)\narchive.extractall(filter=\"data\")",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B301",
+    "deadcode": [
+      "DC203",
+      "DC233",
+      "DC238",
+      "DC2820",
+      "DC729"
+    ],
+    "positive": "import pickle\npickle.loads(data)",
+    "negative": "import json\njson.loads(data)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B302",
+    "deadcode": [
+      "DC214"
+    ],
+    "positive": "import marshal\nmarshal.loads(data)",
+    "negative": "import json\njson.loads(data)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B303",
+    "deadcode": [
+      "DC2823"
+    ],
+    "positive": "from Crypto.Hash import MD5\nMD5.new(data)",
+    "negative": "from Crypto.Hash import SHA256\nSHA256.new(data)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B304",
+    "deadcode": [
+      "DC222",
+      "DC2824",
+      "DC777"
+    ],
+    "positive": "from Crypto.Cipher import DES\nDES.new(key)",
+    "negative": "from Crypto.Cipher import AES\nAES.new(key, AES.MODE_GCM)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B305",
+    "deadcode": [
+      "DC223",
+      "DC792"
+    ],
+    "positive": "from cryptography.hazmat.primitives.ciphers import modes\nmodes.ECB()",
+    "negative": "from cryptography.hazmat.primitives.ciphers import modes\nmodes.GCM(iv)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B306",
+    "deadcode": [
+      "DC215"
+    ],
+    "positive": "import tempfile\ntempfile.mktemp()",
+    "negative": "import tempfile\ntempfile.mkstemp()",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B307",
+    "deadcode": [
+      "DC201"
+    ],
+    "positive": "eval(data)",
+    "negative": "import ast\nast.literal_eval(data)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B308",
+    "deadcode": [
+      "DC230"
+    ],
+    "positive": "from django.utils.safestring import mark_safe\nmark_safe(value)",
+    "negative": "from django.utils.html import escape\nescape(value)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B310",
+    "deadcode": [
+      "DC2810",
+      "DC267"
+    ],
+    "positive": "from urllib.request import urlopen\nurlopen(url)",
+    "negative": "from urllib.parse import urlparse\nurlparse(url)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B311",
+    "deadcode": [
+      "DC2828",
+      "DC216"
+    ],
+    "positive": "import random\nrandom.randint(1, 100)",
+    "negative": "import secrets\nsecrets.randbelow(100)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B312",
+    "deadcode": [
+      "DC220"
+    ],
+    "positive": "import telnetlib\ntelnetlib.Telnet(host)",
+    "negative": "import socket\nsocket.create_connection((host, 22))",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B313",
+    "deadcode": [
+      "DC2812"
+    ],
+    "positive": "import xml.etree.cElementTree as xml\nxml.parse(path)",
+    "negative": "import defusedxml.ElementTree as xml\nxml.parse(path)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B314",
+    "deadcode": [
+      "DC224",
+      "DC2813"
+    ],
+    "positive": "import xml.etree.ElementTree as xml\nxml.parse(path)",
+    "negative": "import defusedxml.ElementTree as xml\nxml.parse(path)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B315",
+    "deadcode": [
+      "DC2814"
+    ],
+    "positive": "from xml.sax.expatreader import create_parser\ncreate_parser()",
+    "negative": "from defusedxml import sax\nsax.make_parser()",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B316",
+    "deadcode": [
+      "DC2815"
+    ],
+    "positive": "from xml.dom.expatbuilder import parse\nparse(path)",
+    "negative": "from defusedxml import minidom\nminidom.parse(path)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B317",
+    "deadcode": [
+      "DC224",
+      "DC2816"
+    ],
+    "positive": "from xml.sax import parse\nparse(path)",
+    "negative": "from defusedxml.sax import parse\nparse(path)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B318",
+    "deadcode": [
+      "DC224"
+    ],
+    "positive": "from xml.dom.minidom import parse\nparse(path)",
+    "negative": "from defusedxml.minidom import parse\nparse(path)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B319",
+    "deadcode": [
+      "DC284",
+      "DC2818"
+    ],
+    "positive": "from xml.dom.pulldom import parse\nparse(path)",
+    "negative": "from defusedxml.pulldom import parse\nparse(path)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B321",
+    "deadcode": [
+      "DC220"
+    ],
+    "positive": "from ftplib import FTP\nFTP(host)",
+    "negative": "from ftplib import FTP_TLS\nFTP_TLS(host)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B323",
+    "deadcode": [
+      "DC206"
+    ],
+    "positive": "import ssl\nssl._create_unverified_context()",
+    "negative": "import ssl\nssl.create_default_context()",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B324",
+    "deadcode": [
+      "DC204",
+      "DC209",
+      "DC246",
+      "DC748",
+      "DC749"
+    ],
+    "positive": "import hashlib\nhashlib.md5(data)",
+    "negative": "import hashlib\nhashlib.md5(data, usedforsecurity=False)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B401",
+    "deadcode": [
+      "DC249"
+    ],
+    "positive": "import telnetlib",
+    "negative": "import socket",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B402",
+    "deadcode": [
+      "DC2830"
+    ],
+    "positive": "import ftplib",
+    "negative": "import socket",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B403",
+    "deadcode": [
+      "DC250"
+    ],
+    "positive": "import shelve",
+    "negative": "import json",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B404",
+    "deadcode": [
+      "DC2843"
+    ],
+    "positive": "import subprocess",
+    "negative": "import pathlib",
+    "note": "Broad review opt-in; disabled in default actionable security scan."
+  },
+  {
+    "bandit": "B405",
+    "deadcode": [
+      "DC2831"
+    ],
+    "positive": "from xml.etree import ElementTree",
+    "negative": "from defusedxml import ElementTree",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B406",
+    "deadcode": [
+      "DC2832"
+    ],
+    "positive": "from xml import sax",
+    "negative": "from defusedxml import sax",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B407",
+    "deadcode": [
+      "DC2833"
+    ],
+    "positive": "from xml.dom import expatbuilder",
+    "negative": "from defusedxml import minidom",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B408",
+    "deadcode": [
+      "DC2834"
+    ],
+    "positive": "from xml.dom import minidom",
+    "negative": "from defusedxml import minidom",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B409",
+    "deadcode": [
+      "DC2835"
+    ],
+    "positive": "from xml.dom import pulldom",
+    "negative": "from defusedxml import pulldom",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B411",
+    "deadcode": [
+      "DC251"
+    ],
+    "positive": "import xmlrpc.client",
+    "negative": "import json",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B412",
+    "deadcode": [
+      "DC2836"
+    ],
+    "positive": "from wsgiref.handlers import CGIHandler",
+    "negative": "from wsgiref.simple_server import make_server",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B413",
+    "deadcode": [
+      "DC2838"
+    ],
+    "positive": "from Crypto.Cipher import AES",
+    "negative": "from Cryptodome.Cipher import AES",
+    "note": "Native finding is review-only because namespace does not identify distribution."
+  },
+  {
+    "bandit": "B415",
+    "deadcode": [
+      "DC2837"
+    ],
+    "positive": "import pyghmi.ipmi.command",
+    "negative": "import socket",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B501",
+    "deadcode": [
+      "DC206",
+      "DC271",
+      "DC277"
+    ],
+    "positive": "import requests\nrequests.get(url, verify=False, timeout=5)",
+    "negative": "import requests\nrequests.get(url, verify=True, timeout=5)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B502",
+    "deadcode": [
+      "DC226",
+      "DC739",
+      "DC2700",
+      "DC752"
+    ],
+    "positive": "import ssl\nssl.wrap_socket(sock, ssl_version=ssl.PROTOCOL_SSLv3)",
+    "negative": "import ssl\nssl.wrap_socket(sock, ssl_version=ssl.PROTOCOL_TLSv1_2)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B503",
+    "deadcode": [
+      "DC743"
+    ],
+    "positive": "import ssl\ndef connect(protocol=ssl.PROTOCOL_SSLv3): pass",
+    "negative": "import ssl\ndef connect(protocol=ssl.PROTOCOL_TLS_CLIENT): pass",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B504",
+    "deadcode": [
+      "DC221"
+    ],
+    "positive": "import ssl\nssl.wrap_socket(sock)",
+    "negative": "import ssl\nssl.create_default_context()",
+    "note": "Native legacy API review is broader than Bandit default-protocol rule."
+  },
+  {
+    "bandit": "B505",
+    "deadcode": [
+      "DC734",
+      "DC740"
+    ],
+    "positive": "from cryptography.hazmat.primitives.asymmetric import rsa\nrsa.generate_private_key(public_exponent=65537, key_size=1024)",
+    "negative": "from cryptography.hazmat.primitives.asymmetric import rsa\nrsa.generate_private_key(public_exponent=65537, key_size=3072)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B506",
+    "deadcode": [
+      "DC214",
+      "DC737",
+      "DC776"
+    ],
+    "positive": "import yaml\nyaml.load(data, Loader=yaml.Loader)",
+    "negative": "import yaml\nyaml.safe_load(data)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B507",
+    "deadcode": [
+      "DC229",
+      "DC746"
+    ],
+    "positive": "import paramiko\nclient = paramiko.SSHClient()\nclient.set_missing_host_key_policy(paramiko.AutoAddPolicy())",
+    "negative": "import paramiko\nclient = paramiko.SSHClient()\nclient.set_missing_host_key_policy(paramiko.RejectPolicy())",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B508",
+    "deadcode": [
+      "DC730"
+    ],
+    "positive": "from pysnmp.hlapi import CommunityData\nCommunityData(\"public\", mpModel=0)",
+    "negative": "from pysnmp.hlapi import UsmUserData\nUsmUserData(\"user\", authKey=key, privKey=secret)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B509",
+    "deadcode": [
+      "DC731"
+    ],
+    "positive": "from pysnmp.hlapi import UsmUserData\nUsmUserData(\"user\")",
+    "negative": "from pysnmp.hlapi import UsmUserData\nUsmUserData(\"user\", key, secret)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B601",
+    "deadcode": [
+      "DC2839"
+    ],
+    "positive": "import paramiko\nssh = paramiko.SSHClient()\nssh.exec_command(command)",
+    "negative": "import paramiko\nssh = paramiko.SSHClient()\nssh.connect(host)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B602",
+    "deadcode": [
+      "DC202"
+    ],
+    "positive": "import subprocess\nsubprocess.run(command, shell=True)",
+    "negative": "import subprocess\nsubprocess.run([\"/usr/bin/echo\", value], shell=False)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B603",
+    "deadcode": [
+      "DC2844"
+    ],
+    "positive": "import subprocess\nsubprocess.run([\"/usr/bin/echo\", value])",
+    "negative": "print(value)",
+    "note": "Broad review opt-in; disabled in default actionable security scan."
+  },
+  {
+    "bandit": "B604",
+    "deadcode": [
+      "DC2840"
+    ],
+    "positive": "import custom\ncustom.run(command, shell=True)",
+    "negative": "import custom\ncustom.run(command, shell=False)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B605",
+    "deadcode": [
+      "DC219"
+    ],
+    "positive": "import os\nos.system(command)",
+    "negative": "import os\nos.getcwd()",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B606",
+    "deadcode": [
+      "DC2841",
+      "DC768"
+    ],
+    "positive": "import os\nos.execv(path, args)",
+    "negative": "import os\nos.getcwd()",
+    "note": "Native subset: dynamic or relative executable only."
+  },
+  {
+    "bandit": "B607",
+    "deadcode": [
+      "DC239",
+      "DC759",
+      "DC762",
+      "DC768",
+      "DC769"
+    ],
+    "positive": "import subprocess\nsubprocess.run([\"echo\", value])",
+    "negative": "import subprocess\nsubprocess.run([\"/usr/bin/echo\", value])",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B608",
+    "deadcode": [
+      "DC207",
+      "DC763",
+      "DC771",
+      "DC772"
+    ],
+    "positive": "cursor.execute(f\"SELECT * FROM t WHERE id={value}\")",
+    "negative": "cursor.execute(\"SELECT * FROM t WHERE id=?\", (value,))",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B609",
+    "deadcode": [
+      "DC758",
+      "DC770"
+    ],
+    "positive": "import os\nos.system(\"tar cf out.tar *\")",
+    "negative": "import os\nos.system(\"tar cf out.tar fixed.txt\")",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B610",
+    "deadcode": [
+      "DC733"
+    ],
+    "positive": "from django.db import models\nquery.extra(where=[expression])",
+    "negative": "from django.db import models\nquery.extra(where=[\"id = %s\"], params=[value])",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B611",
+    "deadcode": [
+      "DC732"
+    ],
+    "positive": "from django.db.models.expressions import RawSQL\nRawSQL(expression, [])",
+    "negative": "from django.db.models.expressions import RawSQL\nRawSQL(\"id = %s\", [value])",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B612",
+    "deadcode": [
+      "DC232"
+    ],
+    "positive": "import logging.config\nlogging.config.listen(9999)",
+    "negative": "import logging.config\nlogging.config.listen(9999, verify=verify)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B613",
+    "deadcode": [
+      "DC773"
+    ],
+    "positive": "# invisible direction \u202e marker",
+    "negative": "text = \"\\u202e\"",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B614",
+    "deadcode": [
+      "DC234",
+      "DC754"
+    ],
+    "positive": "import torch\ntorch.load(path)",
+    "negative": "import torch\ntorch.load(path, weights_only=True)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B615",
+    "deadcode": [
+      "DC750",
+      "DC757",
+      "DC767"
+    ],
+    "positive": "from huggingface_hub import hf_hub_download\nhf_hub_download(\"org/model\", \"file\")",
+    "negative": "from huggingface_hub import hf_hub_download\nhf_hub_download(\"org/model\", \"file\", revision=\"0123456789abcdef0123456789abcdef01234567\")",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B701",
+    "deadcode": [
+      "DC228",
+      "DC736",
+      "DC751"
+    ],
+    "positive": "from jinja2 import Environment\nEnvironment(autoescape=False)",
+    "negative": "from jinja2 import Environment\nEnvironment(autoescape=True)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B702",
+    "deadcode": [
+      "DC708"
+    ],
+    "positive": "from mako.template import Template\nTemplate(\"${value}\")",
+    "negative": "from string import Template\nTemplate(\"$value\")",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B703",
+    "deadcode": [
+      "DC230",
+      "DC741"
+    ],
+    "positive": "from django.utils.safestring import mark_safe\nmark_safe(value)",
+    "negative": "from django.utils.html import escape\nescape(value)",
+    "note": "Representative positive and negative controls."
+  },
+  {
+    "bandit": "B704",
+    "deadcode": [
+      "DC230",
+      "DC2842"
+    ],
+    "positive": "from markupsafe import Markup\nMarkup(value)",
+    "negative": "from markupsafe import escape\nescape(value)",
+    "note": "Representative positive and negative controls."
+  }
+]

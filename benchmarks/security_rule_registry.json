@@ -1,0 +1,1670 @@
+{
+  "scope": "native syntactic security, infrastructure, supply chain and secret rules; excludes semantic taint and non-security checks",
+  "rules": {
+    "DC201": {
+      "owner": "src/deadcode_suite/checks/security.py",
+      "bandit": [
+        "B102",
+        "B307"
+      ],
+      "broad_review_only": false
+    },
+    "DC202": {
+      "owner": "src/deadcode_suite/checks/security.py",
+      "bandit": [
+        "B602"
+      ],
+      "broad_review_only": false
+    },
+    "DC203": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B301"
+      ],
+      "broad_review_only": false
+    },
+    "DC204": {
+      "owner": "src/deadcode_suite/checks/security.py",
+      "bandit": [
+        "B324"
+      ],
+      "broad_review_only": false
+    },
+    "DC205": {
+      "owner": "src/deadcode_suite/checks/security.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC206": {
+      "owner": "src/deadcode_suite/checks/security.py",
+      "bandit": [
+        "B323",
+        "B501"
+      ],
+      "broad_review_only": false
+    },
+    "DC207": {
+      "owner": "src/deadcode_suite/checks/security.py",
+      "bandit": [
+        "B608"
+      ],
+      "broad_review_only": false
+    },
+    "DC208": {
+      "owner": "src/deadcode_suite/checks/secrets.py",
+      "bandit": [
+        "B105",
+        "B106",
+        "B107"
+      ],
+      "broad_review_only": false
+    },
+    "DC209": {
+      "owner": "src/deadcode_suite/checks/security.py",
+      "bandit": [
+        "B324"
+      ],
+      "broad_review_only": false
+    },
+    "DC210": {
+      "owner": "src/deadcode_suite/checks/security.py",
+      "bandit": [
+        "B110"
+      ],
+      "broad_review_only": false
+    },
+    "DC214": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B302",
+        "B506"
+      ],
+      "broad_review_only": false
+    },
+    "DC215": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B306"
+      ],
+      "broad_review_only": false
+    },
+    "DC216": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B311"
+      ],
+      "broad_review_only": false
+    },
+    "DC217": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC218": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC219": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B605"
+      ],
+      "broad_review_only": false
+    },
+    "DC220": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B312",
+        "B321"
+      ],
+      "broad_review_only": false
+    },
+    "DC221": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B504"
+      ],
+      "broad_review_only": false
+    },
+    "DC222": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B304"
+      ],
+      "broad_review_only": false
+    },
+    "DC223": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B305"
+      ],
+      "broad_review_only": false
+    },
+    "DC224": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B314",
+        "B317",
+        "B318"
+      ],
+      "broad_review_only": false
+    },
+    "DC225": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B113"
+      ],
+      "broad_review_only": false
+    },
+    "DC226": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B502"
+      ],
+      "broad_review_only": false
+    },
+    "DC227": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B103"
+      ],
+      "broad_review_only": false
+    },
+    "DC228": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B701"
+      ],
+      "broad_review_only": false
+    },
+    "DC229": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B507"
+      ],
+      "broad_review_only": false
+    },
+    "DC230": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B308",
+        "B703",
+        "B704"
+      ],
+      "broad_review_only": false
+    },
+    "DC231": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC232": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B612"
+      ],
+      "broad_review_only": false
+    },
+    "DC233": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B301"
+      ],
+      "broad_review_only": false
+    },
+    "DC234": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B614"
+      ],
+      "broad_review_only": false
+    },
+    "DC235": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC236": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC237": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC238": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B301"
+      ],
+      "broad_review_only": false
+    },
+    "DC239": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B607"
+      ],
+      "broad_review_only": false
+    },
+    "DC240": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC241": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC242": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC243": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC244": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC245": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC246": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B324"
+      ],
+      "broad_review_only": false
+    },
+    "DC247": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC248": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B202"
+      ],
+      "broad_review_only": false
+    },
+    "DC249": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B401"
+      ],
+      "broad_review_only": false
+    },
+    "DC250": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B403"
+      ],
+      "broad_review_only": false
+    },
+    "DC251": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B411"
+      ],
+      "broad_review_only": false
+    },
+    "DC252": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B101"
+      ],
+      "broad_review_only": false
+    },
+    "DC253": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC255": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B113"
+      ],
+      "broad_review_only": false
+    },
+    "DC257": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC258": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC259": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC260": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC261": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC262": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC263": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC264": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC265": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC266": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC267": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B310"
+      ],
+      "broad_review_only": false
+    },
+    "DC268": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC269": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC270": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC271": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B501"
+      ],
+      "broad_review_only": false
+    },
+    "DC272": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC273": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC274": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC275": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC276": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC277": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B501"
+      ],
+      "broad_review_only": false
+    },
+    "DC278": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B202"
+      ],
+      "broad_review_only": false
+    },
+    "DC279": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B201"
+      ],
+      "broad_review_only": false
+    },
+    "DC280": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC281": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC282": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC283": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC284": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [
+        "B319"
+      ],
+      "broad_review_only": false
+    },
+    "DC285": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC286": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC287": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC288": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC289": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC290": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC291": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC292": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC293": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC294": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC295": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC296": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC297": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC298": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC299": {
+      "owner": "src/deadcode_suite/checks/security_extra.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC700": {
+      "owner": "src/deadcode_suite/checks/supply_chain.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC701": {
+      "owner": "src/deadcode_suite/checks/supply_chain.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC702": {
+      "owner": "src/deadcode_suite/checks/supply_chain.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC703": {
+      "owner": "src/deadcode_suite/checks/supply_chain.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC704": {
+      "owner": "src/deadcode_suite/checks/supply_chain.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC705": {
+      "owner": "src/deadcode_suite/checks/supply_chain.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC706": {
+      "owner": "src/deadcode_suite/checks/supply_chain.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC707": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B112"
+      ],
+      "broad_review_only": false
+    },
+    "DC708": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B702"
+      ],
+      "broad_review_only": false
+    },
+    "DC709": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B108"
+      ],
+      "broad_review_only": false
+    },
+    "DC710": {
+      "owner": "src/deadcode_suite/checks/infrastructure.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC711": {
+      "owner": "src/deadcode_suite/checks/infrastructure.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC712": {
+      "owner": "src/deadcode_suite/checks/infrastructure.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC713": {
+      "owner": "src/deadcode_suite/checks/infrastructure.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC714": {
+      "owner": "src/deadcode_suite/checks/infrastructure.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC715": {
+      "owner": "src/deadcode_suite/checks/infrastructure.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC716": {
+      "owner": "src/deadcode_suite/checks/infrastructure.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC720": {
+      "owner": "src/deadcode_suite/checks/infrastructure_yaml.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC721": {
+      "owner": "src/deadcode_suite/checks/infrastructure_yaml.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC722": {
+      "owner": "src/deadcode_suite/checks/infrastructure_yaml.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC723": {
+      "owner": "src/deadcode_suite/checks/infrastructure_yaml.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC724": {
+      "owner": "src/deadcode_suite/checks/infrastructure_yaml.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC725": {
+      "owner": "src/deadcode_suite/checks/infrastructure_yaml.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC726": {
+      "owner": "src/deadcode_suite/checks/infrastructure_yaml.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC727": {
+      "owner": "src/deadcode_suite/checks/infrastructure_yaml.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC728": {
+      "owner": "src/deadcode_suite/checks/infrastructure_yaml.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC729": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B301"
+      ],
+      "broad_review_only": false
+    },
+    "DC730": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B508"
+      ],
+      "broad_review_only": false
+    },
+    "DC731": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B509"
+      ],
+      "broad_review_only": false
+    },
+    "DC732": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B611"
+      ],
+      "broad_review_only": false
+    },
+    "DC733": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B610"
+      ],
+      "broad_review_only": false
+    },
+    "DC734": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B505"
+      ],
+      "broad_review_only": false
+    },
+    "DC736": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B701"
+      ],
+      "broad_review_only": false
+    },
+    "DC737": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B506"
+      ],
+      "broad_review_only": false
+    },
+    "DC738": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B202"
+      ],
+      "broad_review_only": false
+    },
+    "DC739": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B502"
+      ],
+      "broad_review_only": false
+    },
+    "DC740": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B505"
+      ],
+      "broad_review_only": false
+    },
+    "DC741": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B703"
+      ],
+      "broad_review_only": false
+    },
+    "DC743": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B503"
+      ],
+      "broad_review_only": false
+    },
+    "DC746": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B507"
+      ],
+      "broad_review_only": false
+    },
+    "DC748": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B324"
+      ],
+      "broad_review_only": false
+    },
+    "DC749": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B324"
+      ],
+      "broad_review_only": false
+    },
+    "DC750": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B615"
+      ],
+      "broad_review_only": false
+    },
+    "DC751": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B701"
+      ],
+      "broad_review_only": false
+    },
+    "DC752": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B502"
+      ],
+      "broad_review_only": false
+    },
+    "DC753": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B104"
+      ],
+      "broad_review_only": false
+    },
+    "DC754": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B614"
+      ],
+      "broad_review_only": false
+    },
+    "DC756": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B113"
+      ],
+      "broad_review_only": false
+    },
+    "DC757": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B615"
+      ],
+      "broad_review_only": false
+    },
+    "DC758": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B609"
+      ],
+      "broad_review_only": false
+    },
+    "DC759": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B607"
+      ],
+      "broad_review_only": false
+    },
+    "DC762": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B607"
+      ],
+      "broad_review_only": false
+    },
+    "DC763": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B608"
+      ],
+      "broad_review_only": false
+    },
+    "DC765": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B113"
+      ],
+      "broad_review_only": false
+    },
+    "DC766": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B113"
+      ],
+      "broad_review_only": false
+    },
+    "DC767": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B615"
+      ],
+      "broad_review_only": false
+    },
+    "DC768": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B606",
+        "B607"
+      ],
+      "broad_review_only": false
+    },
+    "DC769": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B607"
+      ],
+      "broad_review_only": false
+    },
+    "DC770": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B609"
+      ],
+      "broad_review_only": false
+    },
+    "DC771": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B608"
+      ],
+      "broad_review_only": false
+    },
+    "DC772": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B608"
+      ],
+      "broad_review_only": false
+    },
+    "DC773": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B613"
+      ],
+      "broad_review_only": false
+    },
+    "DC776": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B506"
+      ],
+      "broad_review_only": false
+    },
+    "DC777": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B304"
+      ],
+      "broad_review_only": false
+    },
+    "DC778": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC779": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC780": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC781": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B201"
+      ],
+      "broad_review_only": false
+    },
+    "DC782": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC784": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC785": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC787": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC788": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC789": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC790": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC791": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC792": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B305"
+      ],
+      "broad_review_only": false
+    },
+    "DC793": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2700": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B502"
+      ],
+      "broad_review_only": false
+    },
+    "DC2701": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2702": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2703": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2704": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2705": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2706": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2707": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2708": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2709": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2710": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2711": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2712": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2713": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2714": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2715": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2716": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2717": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2718": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2719": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2720": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2721": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2722": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2723": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2724": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2725": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2726": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2727": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2728": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2729": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2730": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2731": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2732": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2733": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2734": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2735": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2736": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2737": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2738": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2739": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2740": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2741": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2742": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2743": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2744": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2745": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2746": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2747": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2748": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2749": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2750": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2751": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2752": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2753": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2754": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2755": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2756": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2757": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2758": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2759": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2760": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2761": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2762": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2763": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2764": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2765": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2766": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2767": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2768": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2769": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2770": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2771": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2772": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2773": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2774": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2775": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2776": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2777": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2778": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2779": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2780": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2781": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2782": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2783": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2784": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2785": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2786": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2787": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [],
+      "broad_review_only": false
+    },
+    "DC2810": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B310"
+      ],
+      "broad_review_only": false
+    },
+    "DC2812": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B313"
+      ],
+      "broad_review_only": false
+    },
+    "DC2813": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B314"
+      ],
+      "broad_review_only": false
+    },
+    "DC2814": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B315"
+      ],
+      "broad_review_only": false
+    },
+    "DC2815": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B316"
+      ],
+      "broad_review_only": false
+    },
+    "DC2816": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B317"
+      ],
+      "broad_review_only": false
+    },
+    "DC2818": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B319"
+      ],
+      "broad_review_only": false
+    },
+    "DC2820": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B301"
+      ],
+      "broad_review_only": false
+    },
+    "DC2823": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B303"
+      ],
+      "broad_review_only": false
+    },
+    "DC2824": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B304"
+      ],
+      "broad_review_only": false
+    },
+    "DC2828": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B311"
+      ],
+      "broad_review_only": false
+    },
+    "DC2830": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B402"
+      ],
+      "broad_review_only": false
+    },
+    "DC2831": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B405"
+      ],
+      "broad_review_only": false
+    },
+    "DC2832": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B406"
+      ],
+      "broad_review_only": false
+    },
+    "DC2833": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B407"
+      ],
+      "broad_review_only": false
+    },
+    "DC2834": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B408"
+      ],
+      "broad_review_only": false
+    },
+    "DC2835": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B409"
+      ],
+      "broad_review_only": false
+    },
+    "DC2836": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B412"
+      ],
+      "broad_review_only": false
+    },
+    "DC2837": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B415"
+      ],
+      "broad_review_only": false
+    },
+    "DC2838": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B413"
+      ],
+      "broad_review_only": false
+    },
+    "DC2839": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B601"
+      ],
+      "broad_review_only": false
+    },
+    "DC2840": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B604"
+      ],
+      "broad_review_only": false
+    },
+    "DC2841": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B606"
+      ],
+      "broad_review_only": false
+    },
+    "DC2842": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B704"
+      ],
+      "broad_review_only": false
+    },
+    "DC2843": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B404"
+      ],
+      "broad_review_only": true
+    },
+    "DC2844": {
+      "owner": "src/deadcode_suite/checks/security_config.py",
+      "bandit": [
+        "B603"
+      ],
+      "broad_review_only": true
+    }
+  }
+}

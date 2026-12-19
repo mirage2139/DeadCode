@@ -376,3 +376,17 @@ python -m deadcode_suite audit . --format json --fail-on never
 - [Contributing](CONTRIBUTING.md)
 
 Licensed under [Apache 2.0](LICENSE).
+
+### Bandit compatibility (dev11 development)
+
+Native Python security checks do not require Bandit at runtime. To include broad
+process-review signals equivalent in intent to Bandit B404/B603, configure:
+
+```toml
+[tool.deadcode-suite]
+bandit_review = true
+```
+
+The pinned reference inventory, representative positive/negative matrix and
+release criteria are in [docs/bandit-parity.md](docs/bandit-parity.md).
+Representative matches do not establish full semantic, severity, or API parity.

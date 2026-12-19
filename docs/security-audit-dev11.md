@@ -1,8 +1,7 @@
-# Security audit — dev11 work in progress
+# dev11 security stabilization audit
 
-## First integration corrections
+Original regression baseline: commit `9ad8d26`, CI #55, 180 tests and 54 failure entries. Fixes preserve original infrastructure identifiers and the historical Python IDs when detectors already existed. New Python blacklist variants moved from DC710–DC728 to DC2810–DC2828; colliding IDs must not be reused. Duplicate variants were consolidated or restricted to genuinely new APIs; the old IDs for exact duplicates were retired rather than recording two findings for the same signal. The broad B404/B603 signals are native but opt-in. Baselines from the unreleased colliding range should be regenerated; automatic mapping is ambiguous by design.
 
-- Specific TLS API rules take precedence over generic DC206 for the same option.
-- DC252 excludes assertions inside conventionally named test functions and self_test; this is a heuristic, not a proof of test-only execution.
-- Remaining audit: validate SDK signatures, scope-aware resolution, multiple findings per call, review-only severity, full independent positive/negative coverage.
-- Supply chain, infrastructure files and competitive benchmark remain outstanding. Version is unchanged until validation.
+Additional corrections: qualified lexical resolution, selected local constructors, duplicate SQL sink reporting, explicit nonsecurity hash flag, source-level bidi controls, password defaults, safe model loads, logging verification, numeric TLS protocol handling, and conservative import reviews. Existing test expectations changed only for new intentional path review, explicit autoescape, or dynamic Markup semantics. Dedicated regression tests cover both positive and negative cases.
+
+Bandit copyright and Apache-2.0 license are packaged in the source and wheel; see `licenses/`. The version stays `0.1.0.dev10` until the release gate is confirmed. No claim is made that every Bandit option or every vulnerability is covered.

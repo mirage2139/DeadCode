@@ -58,3 +58,15 @@
 - Native acceleration only if profiling and benchmarks substantiate the need.
 
 Milestones are proposals, not delivery dates or existing features.
+
+## dev11 — Bandit compatibility stabilization
+
+- [x] Pin and inventory Bandit 1.9.4 (75 active IDs).
+- [x] Map all reference families to native checks; opt-in broad review for B404/B603.
+- [x] Remove confirmed duplicate signals and infrastructure ID collisions.
+- [x] Add lexical import/alias resolution and selected local constructor tracking.
+- [x] Add representative positive/negative tests and an executable parity gate.
+- [x] Expand Broken Shop with labeled static cases; preserve its strict gate.
+- [x] Run focused comparison with Bandit on the existing independent corpus.
+- [ ] Review remaining parameter, framework, alias, severity and real-project edge cases.
+- [ ] Confirm full release CI and explicitly review broader semantic parity before version bump.

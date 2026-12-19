@@ -56,7 +56,7 @@ class SecurityExtraTests(unittest.TestCase):
             ("paramiko.AutoAddPolicy()", "DC229"),
             ("paramiko.WarningPolicy()", "DC229"),
             ("django.utils.safestring.mark_safe()", "DC230"),
-            ("markupsafe.Markup()", "DC230"),
+            ("markupsafe.Markup(value)", "DC230"),
             ("flask.render_template_string()", "DC231"),
             ("logging.config.listen()", "DC232"),
             ("shelve.open()", "DC233"),

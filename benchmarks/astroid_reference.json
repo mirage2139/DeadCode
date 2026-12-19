@@ -1,0 +1,23 @@
+{
+  "version": "4.4.1",
+  "cases": {
+    "direct_read": null,
+    "inherited_dispatch": [
+      "str"
+    ],
+    "isolated_instances": null,
+    "update_through_alias": null,
+    "update_list": null,
+    "interprocedural_write": [
+      "int"
+    ],
+    "alternate_mutation": [
+      "int"
+    ],
+    "opaque_call": null,
+    "alias_identity": null,
+    "return_record": [
+      "static_cases.object_preview.Parcel"
+    ]
+  }
+}

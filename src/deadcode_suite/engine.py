@@ -64,6 +64,12 @@ class Analyzer:
             errors = tuple(errors) + graph.errors
         return report, tuple(errors)
 
+    def objects(self, *, budget=50000, depth=10):
+        """Experimental context-sensitive abstract heap analysis."""
+        from .object_analysis import ObjectAnalysis
+        sources, errors = discover(self.root, self.config, self.cache)
+        return ObjectAnalysis(sources, budget=budget, depth=depth).report(), tuple(errors)
+
     def flow(self):
         sources, errors = discover(self.root, self.config, self.cache)
         result = []

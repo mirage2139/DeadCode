@@ -98,3 +98,22 @@ Milestones are proposals, not delivery dates or existing features.
 
 dev13 (architecture intelligence) and dev14 (GhostTrace runtime evidence) remain
 subsequent milestones, not released features. They do not bypass the dev12 gate.
+
+### dev12 — Advanced Points-to / Astroid reference milestone
+
+- [x] Experimental AST-only per-instance heap, context-sensitive calls,
+  mutable list/dict slots, field-sensitive method effects, bounded may-alias
+  sets and weak updates with allocation-site evidence.
+- [x] Read-only `objects` CLI and `Analyzer.objects()` SDK, with explicit
+  resource limits and conservative unknown effects.
+- [x] Raise the scoped test and synthetic semantic inventory to at least
+  1500 automated tests and 1000 distinct rule-labelled scenarios.
+- [x] Add hand-labelled Broken Shop object cases and pinned Astroid 4.4.1
+  external inference comparison; differences remain visible and version-pinned.
+- [ ] Extend the reference corpus to independent real repositories; complete
+  Astroid parity scope across descriptors, decorators, generators, closures,
+  exceptions and dynamic imports. The current comparison is not full parity.
+- [ ] Integrate object may-alias states with CFG, recursive worklist and taint;
+  add path correlation and model unsupported dynamic effects.
+- [ ] Complete remaining dev12 release gates above; do not promote dev11
+  until independently verified.

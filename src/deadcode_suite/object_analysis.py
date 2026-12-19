@@ -1,0 +1,526 @@
+"""Experimental field-sensitive, context-sensitive abstract heap analysis.
+
+Only AST data is interpreted. Model allocations are finite identities, never
+Python instances of target code. Unknown effects invalidate heap precision.
+"""
+import ast
+from dataclasses import dataclass, field
+from collections import Counter
+from .abstract_values import Value, UNKNOWN, BOTTOM, known, constant, join_all, truth, binary, unary, compare
+from .resolution import module_name, global_bindings, lexical_nodes
+from .points import index_classes, qualified
+
+MAX_FIELDS = 32
+
+
+@dataclass(frozen=True)
+class Ref:
+    identity: int
+
+
+@dataclass(frozen=True)
+class MayRef:
+    identities: frozenset
+
+
+def identities(value):
+    if isinstance(value, Ref):
+        return frozenset({value.identity})
+    if isinstance(value, MayRef):
+        return value.identities
+    return frozenset()
+
+
+def join_values(outcomes):
+    values = [value for value, _ in outcomes]
+    if all(v == values[0] for v in values):
+        return values[0]
+    if all(identities(v) for v in values):
+        ids = frozenset().union(*(identities(v) for v in values))
+        if len(ids) <= MAX_FIELDS:
+            return MayRef(ids)
+    return join_all(h.scalar(v) for v, h in outcomes)
+
+
+@dataclass
+class Record:
+    kind: str
+    site: tuple
+    fields: dict = field(default_factory=dict)
+    items: list | None = None
+    precise: bool = True
+
+    def clone(self):
+        return Record(self.kind, self.site, dict(self.fields),
+                      None if self.items is None else list(self.items), self.precise)
+
+
+class Heap:
+    def __init__(self):
+        self.objects = {}
+
+    def clone(self):
+        other = Heap()
+        other.objects = {i:r.clone() for i,r in self.objects.items()}
+        return other
+
+    def invalidate(self):
+        for record in self.objects.values():
+            # Nominal identity survives an unknown effect, contents do not.
+            record.fields.clear()
+            record.items = None
+            record.precise = False
+
+    def scalar(self, value):
+        if isinstance(value, Ref):
+            record = self.objects.get(value.identity)
+            return known(record.kind) if record is not None else UNKNOWN
+        if isinstance(value, MayRef):
+            return join_all(self.scalar(Ref(i)) for i in value.identities)
+        return value
+
+    def merge(self, outcomes):
+        """Join alternative heap states. Missing slots become unknown."""
+        states = [heap for _, heap in outcomes]
+        if not states:
+            self.invalidate()
+            return UNKNOWN
+        result = join_values(outcomes)
+        combined = {}
+        for ident in set().union(*(h.objects.keys() for h in states)):
+            records = [h.objects.get(ident) for h in states]
+            existing = next(r for r in records if r is not None)
+            if any(r is None or not r.precise for r in records):
+                combined[ident] = Record(existing.kind, existing.site, precise=False)
+                continue
+            fields = {}
+            keys = set().union(*(r.fields.keys() for r in records))
+            for key in keys:
+                vals = [r.fields.get(key, UNKNOWN) for r in records]
+                fields[key] = join_values(list(zip(vals,states)))
+            items = None
+            if all(r.items is not None and len(r.items)==len(existing.items or []) for r in records):
+                items = []
+                for i in range(len(existing.items or [])):
+                    vals = [r.items[i] for r in records]
+                    items.append(join_values(list(zip(vals,states))))
+            combined[ident] = Record(existing.kind, existing.site, fields, items)
+        self.objects = combined
+        return result
+
+
+@dataclass
+class Function:
+    key: str
+    source: object
+    node: ast.FunctionDef
+    bindings: dict
+    local_names: set
+    builtins: set
+
+
+class Limit(Exception):
+    pass
+
+
+class ObjectAnalysis:
+    def __init__(self, sources, *, budget=50000, depth=10, allocations=5000, branches=256):
+        if min(budget, depth, allocations, branches) < 1:
+            raise ValueError("positive object analysis limits required")
+        self.budget, self.depth, self.allocations, self.branches = budget, depth, allocations, branches
+        self.steps = self.serial = self.splits = 0
+        self.limits = set()
+        self.current_limits = set()
+        self.functions = {}
+        self.calls = set()
+        self.class_index = index_classes(sources)
+        counts = Counter(module_name(s.path) for s in sources)
+        class_keys = {c.rpartition(".")[0]+":"+c.rpartition(".")[2]: None for c in self.class_index.classes}
+        self.classes = set()
+        modified = set()
+        for source in sources:
+            bindings = global_bindings(module_name(source.path),source,class_keys)
+            for node in lexical_nodes(source.tree.body):
+                if isinstance(node,ast.Attribute) and isinstance(node.ctx,(ast.Store,ast.Del)):
+                    owner = qualified(node.value,bindings)
+                    if owner in self.class_index.classes:
+                        modified.add(owner)
+        for cls,(source,node) in self.class_index.classes.items():
+            if cls in modified or cls != f"{module_name(source.path)}.{node.name}":
+                continue
+            if any(not (isinstance(n,(ast.FunctionDef,ast.Pass)) or
+                        isinstance(n,ast.Expr) and isinstance(n.value,ast.Constant) and isinstance(n.value.value,str))
+                   for n in node.body):
+                continue
+            if any(isinstance(n,ast.FunctionDef) and (n.decorator_list or
+                   n.name.startswith("__") and n.name != "__init__") for n in node.body):
+                continue
+            self.classes.add(cls)
+        self.classes = {c for c in self.classes if set(self.class_index.mro[c]) <= self.classes}
+        for source in sources:
+            mod=module_name(source.path)
+            if not mod or counts[mod]!=1:
+                continue
+            direct={f"{mod}:{n.name}":n for n in source.tree.body
+                    if isinstance(n,ast.FunctionDef) and not n.decorator_list}
+            methods={k:n for k,(s,n,c) in self.class_index.methods.items()
+                     if s is source and c in self.classes and isinstance(n,ast.FunctionDef)}
+            bindings=global_bindings(mod,source,{**direct,**class_keys})
+            wildcard=any(isinstance(n,ast.ImportFrom) and any(a.name=="*" for a in n.names)
+                         for n in lexical_nodes(source.tree.body))
+            for key,node in {**direct,**methods}.items():
+                if key not in methods and bindings.get(node.name)!=f"{mod}.{node.name}":
+                    continue
+                if any(isinstance(n,(ast.Yield,ast.YieldFrom,ast.Global,ast.Nonlocal)) for n in lexical_nodes(node.body)):
+                    continue
+                args=node.args
+                names={a.arg for a in (*args.posonlyargs,*args.args,*args.kwonlyargs)}
+                if args.vararg: names.add(args.vararg.arg)
+                if args.kwarg: names.add(args.kwarg.arg)
+                for n in lexical_nodes(node.body):
+                    if isinstance(n,ast.Name) and isinstance(n.ctx,(ast.Store,ast.Del)):
+                        names.add(n.id)
+                    elif isinstance(n,(ast.FunctionDef,ast.AsyncFunctionDef,ast.ClassDef)):
+                        names.add(n.name)
+                    elif isinstance(n,(ast.Import,ast.ImportFrom)):
+                        names.update(a.asname or a.name.split(".")[0] for a in n.names)
+                builtins=set()
+                if not wildcard:
+                    for name in ("len","range"):
+                        if name in names: continue
+                        try:
+                            symbol=source.lexical_table.lookup(name)
+                        except KeyError:
+                            builtins.add(name)
+                        except (SyntaxError,ValueError):
+                            pass
+                        else:
+                            if not(symbol.is_assigned() or symbol.is_imported() or symbol.is_namespace()):
+                                builtins.add(name)
+                self.functions[key]=Function(key,source,node,bindings,names,builtins)
+
+    def limit(self, reason):
+        self.limits.add(reason)
+        self.current_limits.add(reason)
+        raise Limit
+
+    def tick(self):
+        if self.steps>=self.budget:
+            self.limit("step-budget")
+        self.steps+=1
+
+    def allocate(self, heap, kind, fn, node, *, fields=None, items=None):
+        if self.serial>=self.allocations:
+            self.limit("allocations")
+        self.serial+=1
+        heap.objects[self.serial]=Record(kind,(fn.source.path,node.lineno,node.col_offset),
+                                        fields or {},items)
+        return Ref(self.serial)
+
+    @staticmethod
+    def unknown_effect(heap):
+        heap.invalidate()
+        return UNKNOWN
+
+    def key(self,value,heap):
+        value=heap.scalar(value)
+        if value.literal is not None and value.literal[0] in {"str","int","bool","NoneType","bytes"}:
+            return value.literal[1]
+        return _MISSING
+
+    def expr(self,node,env,heap,fn,depth):
+        self.tick()
+        if isinstance(node,ast.Constant): return constant(node.value)
+        if isinstance(node,ast.Name): return env.get(node.id,UNKNOWN)
+        if isinstance(node,(ast.List,ast.Tuple)):
+            if len(node.elts)>MAX_FIELDS or any(isinstance(e,ast.Starred) for e in node.elts):
+                return self.unknown_effect(heap)
+            vals=[self.expr(e,env,heap,fn,depth) for e in node.elts]
+            return self.allocate(heap,"list" if isinstance(node,ast.List) else "tuple",fn,node,items=vals)
+        if isinstance(node,ast.Dict):
+            if len(node.keys)>MAX_FIELDS or any(k is None for k in node.keys):
+                return self.unknown_effect(heap)
+            fields={}
+            for k,v in zip(node.keys,node.values):
+                key=self.key(self.expr(k,env,heap,fn,depth),heap)
+                value=self.expr(v,env,heap,fn,depth)
+                if key is _MISSING: return self.unknown_effect(heap)
+                fields[key]=value
+            return self.allocate(heap,"dict",fn,node,fields=fields)
+        if isinstance(node,ast.Attribute):
+            ref=self.expr(node.value,env,heap,fn,depth)
+            return self.read_attribute(ref,node.attr,heap)
+        if isinstance(node,ast.Subscript):
+            ref=self.expr(node.value,env,heap,fn,depth)
+            key=self.key(self.expr(node.slice,env,heap,fn,depth),heap)
+            return self.read_index(ref,key,heap)
+        if isinstance(node,ast.BinOp):
+            left=heap.scalar(self.expr(node.left,env,heap,fn,depth))
+            right=heap.scalar(self.expr(node.right,env,heap,fn,depth))
+            result=binary(node.op,left,right)
+            if result==UNKNOWN: heap.invalidate()
+            return result
+        if isinstance(node,ast.UnaryOp):
+            result=unary(node.op,heap.scalar(self.expr(node.operand,env,heap,fn,depth)))
+            if result==UNKNOWN: heap.invalidate()
+            return result
+        if isinstance(node,ast.Compare) and len(node.ops)==1:
+            left=self.expr(node.left,env,heap,fn,depth)
+            right=self.expr(node.comparators[0],env,heap,fn,depth)
+            if isinstance(node.ops[0],(ast.Is,ast.IsNot)) and isinstance(left,Ref) and isinstance(right,Ref):
+                if left!=right and (heap.scalar(left).types==frozenset({"tuple"}) or heap.scalar(right).types==frozenset({"tuple"})):
+                    return known("bool")
+                same=left==right
+                return constant(same if isinstance(node.ops[0],ast.Is) else not same)
+            if identities(left) or identities(right) or left==UNKNOWN or right==UNKNOWN:
+                return self.unknown_effect(heap)
+            return compare(node.ops[0],heap.scalar(left),heap.scalar(right))
+        if isinstance(node,ast.IfExp):
+            test=truth(heap.scalar(self.expr(node.test,env,heap,fn,depth)))
+            if test is not None:
+                return self.expr(node.body if test else node.orelse,env,heap,fn,depth)
+            self.split()
+            outcomes=[]
+            for arm in (node.body,node.orelse):
+                branch=heap.clone()
+                outcomes.append((self.expr(arm,dict(env),branch,fn,depth),branch))
+            return heap.merge(outcomes)
+        if isinstance(node,ast.Call):
+            return self.invoke(node,env,heap,fn,depth)
+        return self.unknown_effect(heap)
+
+    def read_attribute(self,ref,name,heap):
+        if isinstance(ref,MayRef):
+            self.split()
+            outcomes=[]
+            for ident in sorted(ref.identities):
+                branch=heap.clone()
+                outcomes.append((self.read_attribute(Ref(ident),name,branch),branch))
+            return heap.merge(outcomes)
+        record=heap.objects.get(ref.identity) if isinstance(ref,Ref) else None
+        if record and record.precise and record.kind in self.classes:
+            return record.fields.get(name,UNKNOWN)
+        return self.unknown_effect(heap)
+
+    def read_index(self,ref,key,heap):
+        if isinstance(ref,MayRef):
+            self.split()
+            outcomes=[]
+            for ident in sorted(ref.identities):
+                branch=heap.clone()
+                outcomes.append((self.read_index(Ref(ident),key,branch),branch))
+            return heap.merge(outcomes)
+        record=heap.objects.get(ref.identity) if isinstance(ref,Ref) else None
+        if record and record.precise:
+            if record.kind=="dict": return record.fields.get(key,UNKNOWN)
+            if record.kind in {"list","tuple"} and record.items is not None and isinstance(key,int):
+                if -len(record.items)<=key<len(record.items): return record.items[key]
+        return self.unknown_effect(heap)
+
+    def assign(self,target,value,env,heap,fn,depth):
+        if isinstance(target,ast.Name):
+            env[target.id]=value
+            return True
+        if isinstance(target,(ast.Tuple,ast.List)) and isinstance(value,Ref):
+            record=heap.objects.get(value.identity)
+            if record and record.precise and record.items is not None and len(record.items)==len(target.elts):
+                return all(self.assign(t,v,env,heap,fn,depth) for t,v in zip(target.elts,list(record.items)))
+        if isinstance(target,ast.Attribute):
+            ref=self.expr(target.value,env,heap,fn,depth)
+            return self.write_slot(ref,target.attr,value,heap,attribute=True)
+        if isinstance(target,ast.Subscript):
+            ref=self.expr(target.value,env,heap,fn,depth)
+            key=self.key(self.expr(target.slice,env,heap,fn,depth),heap)
+            return self.write_slot(ref,key,value,heap)
+        self.unknown_effect(heap)
+        return False
+
+    def write_slot(self,ref,key,value,heap,attribute=False):
+        if isinstance(ref,MayRef):
+            self.split()
+            outcomes=[]
+            statuses=[]
+            for ident in sorted(ref.identities):
+                branch=heap.clone()
+                statuses.append(self.write_slot(Ref(ident),key,value,branch,attribute))
+                outcomes.append((constant(None),branch))
+            heap.merge(outcomes)
+            return all(statuses)
+        record=heap.objects.get(ref.identity) if isinstance(ref,Ref) else None
+        if record and record.precise:
+            if (attribute and record.kind in self.classes or not attribute and record.kind=="dict") and key is not _MISSING and (key in record.fields or len(record.fields)<MAX_FIELDS):
+                record.fields[key]=value
+                return True
+            if not attribute and record.kind=="list" and record.items is not None and isinstance(key,int) and -len(record.items)<=key<len(record.items):
+                record.items[key]=value
+                return True
+        self.unknown_effect(heap)
+        return False
+
+    def invoke(self,node,env,heap,fn,depth):
+        if any(isinstance(a,ast.Starred) for a in node.args) or any(k.arg is None for k in node.keywords):
+            return self.unknown_effect(heap)
+        receiver=None
+        if isinstance(node.func,ast.Attribute):
+            root=node.func
+            while isinstance(root,ast.Attribute): root=root.value
+            if not (isinstance(root,ast.Name) and root.id not in fn.local_names and qualified(node.func,fn.bindings)):
+                receiver=self.expr(node.func.value,env,heap,fn,depth)
+        args=[self.expr(a,env,heap,fn,depth) for a in node.args]
+        kwargs={k.arg:self.expr(k.value,env,heap,fn,depth) for k in node.keywords}
+        if len(kwargs)!=len(node.keywords): return self.unknown_effect(heap)
+        if identities(receiver):
+            return self.invoke_method(receiver,node,args,kwargs,heap,fn,depth)
+        if isinstance(node.func,ast.Name) and node.func.id=="len" and "len" in fn.builtins and len(args)==1 and not kwargs:
+            value=args[0]
+            record=heap.objects.get(value.identity) if isinstance(value,Ref) else None
+            if record and record.precise:
+                if record.items is not None: return constant(len(record.items))
+                if record.kind=="dict": return constant(len(record.fields))
+            if isinstance(value,Value) and value.literal is not None and value.literal[0] in {"str","bytes"}:
+                return constant(len(value.literal[1]))
+            heap.invalidate()
+            return known("int")
+        target=node.func
+        while isinstance(target,ast.Attribute): target=target.value
+        if isinstance(target,ast.Name) and target.id not in fn.local_names:
+            dotted=qualified(node.func,fn.bindings)
+            if dotted in self.classes:
+                init=self.class_index.method(dotted,"__init__")
+                if init is None and (args or kwargs): return self.unknown_effect(heap)
+                result=self.allocate(heap,dotted,fn,node)
+                if init is not None:
+                    if init not in self.functions: return self.unknown_effect(heap)
+                    returned=self.call(init,[result,*args],kwargs,heap,depth+1,fn,node)
+                    if heap.scalar(returned)!=constant(None): return self.unknown_effect(heap)
+                return result
+            mod,_,name=dotted.rpartition(".")
+            key=f"{mod}:{name}"
+            if key in self.functions:
+                return self.call(key,args,kwargs,heap,depth+1,fn,node)
+        return self.unknown_effect(heap)
+
+    def invoke_method(self,receiver,node,args,kwargs,heap,fn,depth):
+        if isinstance(receiver,MayRef):
+            self.split()
+            outcomes=[]
+            for ident in sorted(receiver.identities):
+                branch=heap.clone()
+                outcomes.append((self.invoke_method(Ref(ident),node,args,kwargs,branch,fn,depth),branch))
+            return heap.merge(outcomes)
+        record=heap.objects.get(receiver.identity)
+        if record and record.precise:
+            method=node.func.attr
+            if record.kind=="list" and record.items is not None and not kwargs:
+                if method=="append" and len(args)==1 and len(record.items)<MAX_FIELDS:
+                    record.items.append(args[0]); return constant(None)
+                if method=="pop" and not args and record.items:
+                    return record.items.pop()
+                if method=="clear" and not args:
+                    record.items.clear(); return constant(None)
+            if record.kind=="dict" and not kwargs:
+                if method=="get" and len(args) in (1,2):
+                    key=self.key(args[0],heap)
+                    if key is not _MISSING:
+                        return record.fields.get(key,args[1] if len(args)==2 else constant(None))
+                if method=="clear" and not args:
+                    record.fields.clear(); return constant(None)
+            if record.kind in self.classes and method not in record.fields:
+                target=self.class_index.method(record.kind,method)
+                if target in self.functions:
+                    return self.call(target,[receiver,*args],kwargs,heap,depth+1,fn,node)
+        return self.unknown_effect(heap)
+
+    def call(self,key,args,kwargs,heap,depth,caller=None,node=None):
+        if depth>=self.depth: self.limit("call-depth")
+        fn=self.functions[key]
+        a=fn.node.args
+        positional=(*a.posonlyargs,*a.args)
+        names=[n.arg for n in positional]
+        allowed=names+[n.arg for n in a.kwonlyargs]
+        if a.vararg or a.kwarg or len(args)>len(names):
+            return self.unknown_effect(heap)
+        env=dict(zip(names,args))
+        for name,value in kwargs.items():
+            if name in env or name not in allowed or name in {n.arg for n in a.posonlyargs}:
+                return self.unknown_effect(heap)
+            env[name]=value
+        defaults=dict(zip(names[len(names)-len(a.defaults):],a.defaults))
+        defaults.update((n.arg,d) for n,d in zip(a.kwonlyargs,a.kw_defaults) if d is not None)
+        for name in allowed:
+            if name not in env:
+                if name not in defaults or not isinstance(defaults[name],ast.Constant):
+                    return self.unknown_effect(heap)
+                env[name]=constant(defaults[name].value)
+        if caller is not None:
+            self.calls.add((caller.key,key,node.lineno))
+        try:
+            outcomes=self.block(fn.node.body,env,heap.clone(),fn,depth)
+        except RecursionError:
+            self.limit("python-recursion")
+        return heap.merge(outcomes)
+
+    def split(self):
+        if self.splits>=self.branches: self.limit("branch-budget")
+        self.splits+=1
+
+    def block(self,body,env,heap,fn,depth):
+        for i,node in enumerate(body):
+            self.tick()
+            if isinstance(node,ast.Return):
+                return [(constant(None) if node.value is None else self.expr(node.value,env,heap,fn,depth),heap)]
+            if isinstance(node,ast.Raise):
+                # Exceptions are not modeled as normal flow.
+                return [(self.unknown_effect(heap),heap)]
+            if isinstance(node,ast.Pass): continue
+            if isinstance(node,ast.Expr):
+                self.expr(node.value,env,heap,fn,depth); continue
+            if isinstance(node,(ast.Assign,ast.AnnAssign)) and node.value is not None:
+                value=self.expr(node.value,env,heap,fn,depth)
+                targets=node.targets if isinstance(node,ast.Assign) else [node.target]
+                if not all(self.assign(t,value,env,heap,fn,depth) for t in targets):
+                    return [(UNKNOWN,heap)]
+                continue
+            if isinstance(node,ast.If):
+                test=truth(heap.scalar(self.expr(node.test,env,heap,fn,depth)))
+                if test is not None:
+                    return self.block([*(node.body if test else node.orelse),*body[i+1:]],env,heap,fn,depth)
+                self.split()
+                return [*self.block([*node.body,*body[i+1:]],dict(env),heap.clone(),fn,depth),
+                        *self.block([*node.orelse,*body[i+1:]],dict(env),heap.clone(),fn,depth)]
+            return [(self.unknown_effect(heap),heap)]
+        return [(constant(None),heap)]
+
+    def report(self):
+        rows=[]
+        for key,fn in sorted(self.functions.items()):
+            # Treat externally supplied parameters as unknown, never fabricate instances.
+            heap=Heap()
+            self.splits=0
+            self.current_limits=set()
+            try:
+                args=[UNKNOWN]*len((*fn.node.args.posonlyargs,*fn.node.args.args))
+                kwargs={a.arg:UNKNOWN for a in fn.node.args.kwonlyargs}
+                result=self.call(key,args,kwargs,heap,0)
+            except Limit:
+                result=UNKNOWN
+            value=heap.scalar(result)
+            record=heap.objects.get(result.identity) if isinstance(result,Ref) else None
+            row={"function":key,"path":fn.source.path,"line":fn.node.lineno,
+                 "return_types":sorted(value.types) if value.types else None,
+                 "return_sites":[],"returned_fields":{},
+                 "limit_reasons":sorted(self.current_limits)}
+            sites={heap.objects[i].site for i in identities(result) if i in heap.objects}
+            row["return_sites"]=[{"path":p,"line":l,"column":c} for p,l,c in sorted(sites)]
+            if record is not None:
+                if record.precise and record.kind in self.classes:
+                    row["returned_fields"]={k:sorted(heap.scalar(v).types) if heap.scalar(v).types else None
+                                            for k,v in sorted(record.fields.items())}
+            rows.append(row)
+        return {"functions":rows,"steps":self.steps,"allocations":self.serial,
+                "limited":bool(self.limits),"limit_reasons":sorted(self.limits),
+                "observed_calls":[{"caller":a,"callee":b,"line":l} for a,b,l in sorted(self.calls)],
+                "experimental":True}
+
+
+_MISSING=object()

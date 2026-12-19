@@ -404,3 +404,29 @@ a runtime dependency.
 
 Use `deadcode-suite semantic . --semantic-graph --format json` to correlate
 abstract call observations with the independent static call graph.
+
+### Experimental heap analysis (dev12 preview)
+
+```sh
+deadcode-suite objects . --format json
+deadcode-suite objects . --semantic-budget 50000 --semantic-depth 10
+```
+
+`Analyzer(path).objects()` returns an experimental report and discovery errors.
+It interprets ASTs without executing the target, allocating separate abstract
+objects per call, tracking selected list/dict slots and plain-class fields,
+and returning possible types, allocation sites and observed call edges.
+Branch-dependent references use bounded may-alias sets and weak updates.
+Unknown effects discard heap contents; resource exhaustion is reported and
+the CLI returns status 2. This is a separate preview, not a replacement for
+the existing semantic, CFG, taint or security checks. It is not a sound
+whole-Python analysis: reflection, arbitrary descriptors, external callbacks,
+exception paths, loops, dynamic imports, closure cells, custom truthiness and
+correlated branch aliases are not fully modeled.
+
+`benchmarks/object_matrix.py --strict` runs the deterministic typed-pair
+regression matrix; `benchmarks/object_preview.py --strict` scores the separate
+hand-labelled Broken Shop fixture. `benchmarks/astroid_parity.py --strict`
+requires Astroid 4.4.1 and reports native/reference agreement and independent
+expected labels; its gate protects the pinned reference and native labels,
+not a claim of full Astroid parity. Astroid is not a runtime dependency.

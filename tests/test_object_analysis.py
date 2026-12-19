@@ -1,0 +1,85 @@
+import ast
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from deadcode_suite import Analyzer
+from deadcode_suite.discovery import Source
+from deadcode_suite.object_analysis import ObjectAnalysis
+
+
+def analyze(source, **options):
+    return ObjectAnalysis([Source("example.py", ast.parse(source), source)], **options).report()
+
+
+def result(source):
+    return next(row for row in analyze(source)["functions"] if row["function"] == "example:probe")
+
+
+class ObjectAnalysisTests(unittest.TestCase):
+    def test_unknown_call_havoc(self):
+        self.assertIsNone(result("def probe(callback):\n x=[1]\n callback(x)\n return x[0]\n")["return_types"])
+
+    def test_branch_distinct_alias_mutation(self):
+        self.assertEqual(result("def probe(flag):\n a=[1]\n b=[2]\n x=a if flag else b\n x[0]='x'\n return a[0]\n")["return_types"], ["int", "str"])
+
+    def test_may_alias_method(self):
+        src = "class Box:\n def __init__(self,v):\n  self.v=v\n def set(self,v):\n  self.v=v\ndef probe(flag):\n a=Box(1)\n b=Box(2)\n x=a if flag else b\n x.set('x')\n return a.v\n"
+        self.assertEqual(result(src)["return_types"], ["int", "str"])
+
+    def test_may_alias_read(self):
+        src = "def probe(flag):\n a=[1]\n b=['x']\n x=a if flag else b\n return x[0]\n"
+        self.assertEqual(result(src)["return_types"], ["int", "str"])
+
+    def test_may_alias_return_sites(self):
+        row = result("def probe(flag):\n a=[1]\n b=['x']\n return a if flag else b\n")
+        self.assertEqual(row["return_types"], ["list"])
+        self.assertEqual([s["line"] for s in row["return_sites"]], [2, 3])
+
+    def test_definite_alias_across_branch(self):
+        self.assertEqual(result("def probe(flag):\n a=[1]\n x=a if flag else a\n x[0]='x'\n return a[0]\n")["return_types"], ["str"])
+
+    def test_unknown_method(self):
+        self.assertIsNone(result("def probe():\n x=[1]\n x.sort()\n return x[0]\n")["return_types"])
+
+    def test_branch_heap_join_interprocedural(self):
+        source = "def mutate(x,flag):\n if flag:\n  x[0]='x'\ndef probe(flag):\n a=[1]\n mutate(a,flag)\n return a[0]\n"
+        self.assertEqual(result(source)["return_types"], ["int", "str"])
+
+    def test_budget_status(self):
+        report = analyze("def a():\n return 1\ndef b():\n return 2\n", budget=1)
+        self.assertTrue(report["limited"])
+        self.assertEqual(report["functions"][1]["limit_reasons"], ["step-budget"])
+
+    def test_allocation_limit(self):
+        report = analyze("def probe():\n a=[]\n b=[]\n return a\n", allocations=1)
+        self.assertIn("allocations", report["limit_reasons"])
+
+    def test_depth_limit(self):
+        report = analyze("def probe():\n return probe()\n", depth=3)
+        self.assertIn("call-depth", report["limit_reasons"])
+
+    def test_generator_excluded(self):
+        self.assertFalse(analyze("def probe():\n return 1\n yield 2\n")["functions"])
+
+    def test_cross_module(self):
+        a = "def mutate(xs):\n xs[0]='s'\n"
+        b = "from a import mutate\ndef probe():\n x=[1]\n mutate(x)\n return x[0]\n"
+        report = ObjectAnalysis([Source("a.py", ast.parse(a), a), Source("b.py", ast.parse(b), b)]).report()
+        self.assertEqual(next(r for r in report["functions"] if r["function"]=="b:probe")["return_types"], ["str"])
+
+    def test_sdk_cli(self):
+        with tempfile.TemporaryDirectory() as temp:
+            Path(temp, "sample.py").write_text("def probe():\n return [1]\n", encoding="utf-8")
+            report, errors = Analyzer(temp).objects()
+            self.assertFalse(errors)
+            self.assertEqual(report["functions"][0]["return_types"], ["list"])
+            proc = subprocess.run([sys.executable, "-m", "deadcode_suite", "objects", temp, "--format", "json"], capture_output=True, text=True)
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            self.assertEqual(json.loads(proc.stdout)["functions"], report["functions"])
+
+    def test_unsupported_descriptors(self):
+        src = "class Box:\n @property\n def value(self):\n  return 1\ndef probe():\n return Box().value\n"
+        self.assertIsNone(result(src)["return_types"])

@@ -100,3 +100,51 @@ class SecurityConfigTests(unittest.TestCase):
                 self.assertEqual(self.scan(code), [expected])
         for code in ['asyncssh.connect(host, known_hosts=path)', 'aiohttp.TCPConnector(ssl=True)', 'torch.hub.load(repo, trust_repo=False)', 'fastapi.FastAPI(debug=False)', 'bcrypt.gensalt(rounds=12)']:
             self.assertEqual(self.scan(code), [])
+
+    def test_library_configuration_matrix(self):
+        for code, expected in [
+            ("ssl.SSLContext.wrap_socket(do_handshake_on_connect=False)", "DC2720"),
+            ("ssl.create_default_context(cafile=\"\")", "DC2721"),
+            ("aiohttp.ClientSession.get(ssl=False)", "DC2722"),
+            ("aiohttp.ClientSession.post(ssl=False)", "DC2723"),
+            ("aiohttp.ClientSession.request(ssl=False)", "DC2724"),
+            ("urllib3.HTTPSConnectionPool(cert_reqs=\"CERT_NONE\")", "DC2725"),
+            ("urllib3.HTTPSConnectionPool(assert_hostname=False)", "DC2726"),
+            ("urllib3.PoolManager(assert_hostname=False)", "DC2727"),
+            ("httpx.HTTPTransport(verify=False)", "DC2728"),
+            ("httpx.AsyncHTTPTransport(verify=False)", "DC2729"),
+            ("httpx.Client(trust_env=True)", "DC2730"),
+            ("httpx.AsyncClient(trust_env=True)", "DC2731"),
+            ("paramiko.SSHClient.connect(look_for_keys=True)", "DC2732"),
+            ("asyncssh.connect(agent_forwarding=True)", "DC2733"),
+            ("asyncssh.connect(server_host_key_algs=[])", "DC2734"),
+            ("docker.DockerClient(tls=False)", "DC2735"),
+            ("docker.APIClient(tls=False)", "DC2736"),
+            ("docker.tls.TLSConfig(verify=False)", "DC2737"),
+            ("redis.Redis(ssl_cert_reqs=\"none\")", "DC2738"),
+            ("redis.Redis(ssl_check_hostname=False)", "DC2739"),
+            ("pymongo.MongoClient(tlsAllowInvalidCertificates=True)", "DC2740"),
+            ("pymongo.MongoClient(tlsAllowInvalidHostnames=True)", "DC2741"),
+            ("pymongo.MongoClient(tlsInsecure=True)", "DC2742"),
+            ("psycopg.connect(sslmode=\"disable\")", "DC2743"),
+            ("psycopg2.connect(sslmode=\"allow\")", "DC2744"),
+            ("mysql.connector.connect(ssl_disabled=True)", "DC2745"),
+            ("mysql.connector.connect(ssl_verify_cert=False)", "DC2746"),
+            ("mysql.connector.connect(ssl_verify_identity=False)", "DC2747"),
+            ("starlette.responses.Response.set_cookie(httponly=False)", "DC2748"),
+            ("starlette.responses.Response.set_cookie(secure=False)", "DC2749"),
+            ("starlette.middleware.sessions.SessionMiddleware(https_only=False)", "DC2750"),
+            ("starlette.middleware.sessions.SessionMiddleware(same_site=\"none\")", "DC2751"),
+            ("starlette.middleware.trustedhost.TrustedHostMiddleware(allowed_hosts=[\"*\"])", "DC2752"),
+            ("starlette.middleware.cors.CORSMiddleware(allow_origins=[\"*\"])", "DC2753"),
+            ("flask_cors.CORS(supports_credentials=True)", "DC2754"),
+            ("werkzeug.wrappers.Response.set_cookie(httponly=False)", "DC2755"),
+            ("werkzeug.wrappers.Response.set_cookie(secure=False)", "DC2756"),
+            ("transformers.AutoConfig.from_pretrained(trust_remote_code=True)", "DC2757"),
+            ("transformers.AutoModelForCausalLM.from_pretrained(trust_remote_code=True)", "DC2758"),
+            ("onnxruntime.SessionOptions(enable_profiling=True)", "DC2759"),
+        ]:
+            with self.subTest(code=code):
+                self.assertEqual(self.scan(code), [expected])
+        for code in ['pymongo.MongoClient(tlsInsecure=False)', 'docker.tls.TLSConfig(verify=True)', 'httpx.HTTPTransport(verify=True)', 'starlette.middleware.trustedhost.TrustedHostMiddleware(allowed_hosts=["example.org"])', 'transformers.AutoConfig.from_pretrained(path, trust_remote_code=False)']:
+            self.assertEqual(self.scan(code), [])

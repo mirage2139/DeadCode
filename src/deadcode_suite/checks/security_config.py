@@ -133,3 +133,56 @@ def analyze(source, resolve):
             matches = resolve(value) == expected if isinstance(expected, str) and '.' in expected else isinstance(value, ast.Constant) and type(value.value) is type(expected) and value.value == expected
             if matches:
                 yield issue(rule, node, severity, message, 'Review the explicit option and enforce the appropriate security policy.')
+
+        # Library-specific literal configuration review.
+        for rule, api, key, expected, severity, message in (
+            ("DC2720", "ssl.SSLContext.wrap_socket", "do_handshake_on_connect", False, "low", "TLS handshake deferred; ensure it precedes application traffic."),
+            ("DC2721", "ssl.create_default_context", "cafile", "", "low", "Empty CA file path requires configuration review."),
+            ("DC2722", "aiohttp.ClientSession.get", "ssl", False, "high", "Request TLS verification disabled."),
+            ("DC2723", "aiohttp.ClientSession.post", "ssl", False, "high", "Request TLS verification disabled."),
+            ("DC2724", "aiohttp.ClientSession.request", "ssl", False, "high", "Request TLS verification disabled."),
+            ("DC2725", "urllib3.HTTPSConnectionPool", "cert_reqs", "CERT_NONE", "high", "HTTPS pool certificate verification disabled."),
+            ("DC2726", "urllib3.HTTPSConnectionPool", "assert_hostname", False, "high", "HTTPS pool hostname verification disabled."),
+            ("DC2727", "urllib3.PoolManager", "assert_hostname", False, "high", "Pool hostname verification disabled."),
+            ("DC2728", "httpx.HTTPTransport", "verify", False, "high", "HTTP transport certificate verification disabled."),
+            ("DC2729", "httpx.AsyncHTTPTransport", "verify", False, "high", "Async HTTP transport certificate verification disabled."),
+            ("DC2730", "httpx.Client", "trust_env", True, "low", "Environment proxy and CA configuration trusted."),
+            ("DC2731", "httpx.AsyncClient", "trust_env", True, "low", "Async client trusts environment proxy and CA configuration."),
+            ("DC2732", "paramiko.SSHClient.connect", "look_for_keys", True, "low", "Automatic local SSH key discovery requires credential review."),
+            ("DC2733", "asyncssh.connect", "agent_forwarding", True, "medium", "SSH agent forwarding explicitly enabled."),
+            ("DC2734", "asyncssh.connect", "server_host_key_algs", [], "low", "Empty SSH host-key algorithm list requires review."),
+            ("DC2735", "docker.DockerClient", "tls", False, "medium", "Docker client TLS explicitly disabled; review endpoint transport."),
+            ("DC2736", "docker.APIClient", "tls", False, "medium", "Docker API TLS explicitly disabled; review endpoint transport."),
+            ("DC2737", "docker.tls.TLSConfig", "verify", False, "high", "Docker TLS certificate verification disabled."),
+            ("DC2738", "redis.Redis", "ssl_cert_reqs", "none", "high", "Redis TLS certificate verification disabled."),
+            ("DC2739", "redis.Redis", "ssl_check_hostname", False, "medium", "Redis TLS hostname verification disabled."),
+            ("DC2740", "pymongo.MongoClient", "tlsAllowInvalidCertificates", True, "high", "MongoDB accepts invalid TLS certificates."),
+            ("DC2741", "pymongo.MongoClient", "tlsAllowInvalidHostnames", True, "high", "MongoDB accepts invalid TLS hostnames."),
+            ("DC2742", "pymongo.MongoClient", "tlsInsecure", True, "high", "MongoDB insecure TLS mode enabled."),
+            ("DC2743", "psycopg.connect", "sslmode", "disable", "medium", "PostgreSQL TLS disabled."),
+            ("DC2744", "psycopg2.connect", "sslmode", "allow", "low", "PostgreSQL permits unencrypted connections."),
+            ("DC2745", "mysql.connector.connect", "ssl_disabled", True, "medium", "MySQL TLS explicitly disabled."),
+            ("DC2746", "mysql.connector.connect", "ssl_verify_cert", False, "medium", "MySQL certificate verification disabled."),
+            ("DC2747", "mysql.connector.connect", "ssl_verify_identity", False, "medium", "MySQL hostname verification disabled."),
+            ("DC2748", "starlette.responses.Response.set_cookie", "httponly", False, "low", "Cookie accessible to scripts; review sensitivity."),
+            ("DC2749", "starlette.responses.Response.set_cookie", "secure", False, "low", "Cookie lacks secure transport restriction."),
+            ("DC2750", "starlette.middleware.sessions.SessionMiddleware", "https_only", False, "medium", "Session cookie HTTPS restriction disabled."),
+            ("DC2751", "starlette.middleware.sessions.SessionMiddleware", "same_site", "none", "low", "Cross-site session cookie permitted; review CSRF controls."),
+            ("DC2752", "starlette.middleware.trustedhost.TrustedHostMiddleware", "allowed_hosts", ["*"], "medium", "Trusted-host middleware accepts all hosts."),
+            ("DC2753", "starlette.middleware.cors.CORSMiddleware", "allow_origins", ["*"], "low", "Wildcard CORS origins; review exposure."),
+            ("DC2754", "flask_cors.CORS", "supports_credentials", True, "low", "Credentialed CORS requires restrictive origins."),
+            ("DC2755", "werkzeug.wrappers.Response.set_cookie", "httponly", False, "low", "Cookie accessible to scripts; review sensitivity."),
+            ("DC2756", "werkzeug.wrappers.Response.set_cookie", "secure", False, "low", "Cookie lacks secure transport restriction."),
+            ("DC2757", "transformers.AutoConfig.from_pretrained", "trust_remote_code", True, "medium", "Remote configuration code explicitly trusted."),
+            ("DC2758", "transformers.AutoModelForCausalLM.from_pretrained", "trust_remote_code", True, "medium", "Remote language model code explicitly trusted."),
+            ("DC2759", "onnxruntime.SessionOptions", "enable_profiling", True, "low", "Profiling enabled; review sensitive model metadata and output location."),
+        ):
+            if name != api or key not in kw:
+                continue
+            value = kw[key]
+            if isinstance(expected, list):
+                matches = isinstance(value, (ast.List, ast.Tuple)) and len(value.elts) == len(expected) and all(isinstance(item, ast.Constant) and type(item.value) is type(want) and item.value == want for item, want in zip(value.elts, expected))
+            else:
+                matches = isinstance(value, ast.Constant) and type(value.value) is type(expected) and value.value == expected
+            if matches:
+                yield issue(rule, node, severity, message, 'Review deployment context and configure appropriate security controls.')

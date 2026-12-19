@@ -119,3 +119,48 @@ All are low-confidence-in-impact review signals, not demonstrated vulnerabilitie
 - DC2719: fastapi.FastAPI (debug) — FastAPI debug responses enabled.
 
 These checks are literal or qualified-constant signals, not proof of exploitability. Library versions, umask and deployment context may change impact. Extended security IDs avoid dependency IDs DC301–DC302.
+
+## Library configuration matrix
+
+- DC2720 (low): ssl.SSLContext.wrap_socket, do_handshake_on_connect — TLS handshake deferred; ensure it precedes application traffic.
+- DC2721 (low): ssl.create_default_context, cafile — Empty CA file path requires configuration review.
+- DC2722 (high): aiohttp.ClientSession.get, ssl — Request TLS verification disabled.
+- DC2723 (high): aiohttp.ClientSession.post, ssl — Request TLS verification disabled.
+- DC2724 (high): aiohttp.ClientSession.request, ssl — Request TLS verification disabled.
+- DC2725 (high): urllib3.HTTPSConnectionPool, cert_reqs — HTTPS pool certificate verification disabled.
+- DC2726 (high): urllib3.HTTPSConnectionPool, assert_hostname — HTTPS pool hostname verification disabled.
+- DC2727 (high): urllib3.PoolManager, assert_hostname — Pool hostname verification disabled.
+- DC2728 (high): httpx.HTTPTransport, verify — HTTP transport certificate verification disabled.
+- DC2729 (high): httpx.AsyncHTTPTransport, verify — Async HTTP transport certificate verification disabled.
+- DC2730 (low): httpx.Client, trust_env — Environment proxy and CA configuration trusted.
+- DC2731 (low): httpx.AsyncClient, trust_env — Async client trusts environment proxy and CA configuration.
+- DC2732 (low): paramiko.SSHClient.connect, look_for_keys — Automatic local SSH key discovery requires credential review.
+- DC2733 (medium): asyncssh.connect, agent_forwarding — SSH agent forwarding explicitly enabled.
+- DC2734 (low): asyncssh.connect, server_host_key_algs — Empty SSH host-key algorithm list requires review.
+- DC2735 (medium): docker.DockerClient, tls — Docker client TLS explicitly disabled; review endpoint transport.
+- DC2736 (medium): docker.APIClient, tls — Docker API TLS explicitly disabled; review endpoint transport.
+- DC2737 (high): docker.tls.TLSConfig, verify — Docker TLS certificate verification disabled.
+- DC2738 (high): redis.Redis, ssl_cert_reqs — Redis TLS certificate verification disabled.
+- DC2739 (medium): redis.Redis, ssl_check_hostname — Redis TLS hostname verification disabled.
+- DC2740 (high): pymongo.MongoClient, tlsAllowInvalidCertificates — MongoDB accepts invalid TLS certificates.
+- DC2741 (high): pymongo.MongoClient, tlsAllowInvalidHostnames — MongoDB accepts invalid TLS hostnames.
+- DC2742 (high): pymongo.MongoClient, tlsInsecure — MongoDB insecure TLS mode enabled.
+- DC2743 (medium): psycopg.connect, sslmode — PostgreSQL TLS disabled.
+- DC2744 (low): psycopg2.connect, sslmode — PostgreSQL permits unencrypted connections.
+- DC2745 (medium): mysql.connector.connect, ssl_disabled — MySQL TLS explicitly disabled.
+- DC2746 (medium): mysql.connector.connect, ssl_verify_cert — MySQL certificate verification disabled.
+- DC2747 (medium): mysql.connector.connect, ssl_verify_identity — MySQL hostname verification disabled.
+- DC2748 (low): starlette.responses.Response.set_cookie, httponly — Cookie accessible to scripts; review sensitivity.
+- DC2749 (low): starlette.responses.Response.set_cookie, secure — Cookie lacks secure transport restriction.
+- DC2750 (medium): starlette.middleware.sessions.SessionMiddleware, https_only — Session cookie HTTPS restriction disabled.
+- DC2751 (low): starlette.middleware.sessions.SessionMiddleware, same_site — Cross-site session cookie permitted; review CSRF controls.
+- DC2752 (medium): starlette.middleware.trustedhost.TrustedHostMiddleware, allowed_hosts — Trusted-host middleware accepts all hosts.
+- DC2753 (low): starlette.middleware.cors.CORSMiddleware, allow_origins — Wildcard CORS origins; review exposure.
+- DC2754 (low): flask_cors.CORS, supports_credentials — Credentialed CORS requires restrictive origins.
+- DC2755 (low): werkzeug.wrappers.Response.set_cookie, httponly — Cookie accessible to scripts; review sensitivity.
+- DC2756 (low): werkzeug.wrappers.Response.set_cookie, secure — Cookie lacks secure transport restriction.
+- DC2757 (medium): transformers.AutoConfig.from_pretrained, trust_remote_code — Remote configuration code explicitly trusted.
+- DC2758 (medium): transformers.AutoModelForCausalLM.from_pretrained, trust_remote_code — Remote language model code explicitly trusted.
+- DC2759 (low): onnxruntime.SessionOptions, enable_profiling — Profiling enabled; review sensitive model metadata and output location.
+
+These IDs represent API-specific checks, not distinct vulnerability classes. Some options are legitimate in context; low-severity signals require review. Qualified names and literal options only; instance resolution is not provided by this matrix.
